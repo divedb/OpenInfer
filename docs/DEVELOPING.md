@@ -81,7 +81,9 @@ tests (§14.3). The presets set `OPENINFER_SANITIZER`; the flags live in
 at startup with "unexpected memory mapping" / `DEADLYSIGNAL`. The fix is a
 one-time `sudo sysctl vm.mmap_rnd_bits=28` (reverts on reboot unless written
 to `/etc/sysctl.d/`). CUDA builds use ASAN only — the driver produces TSAN
-false positives.
+false positives. The third-party coro_http smoke test also skips under TSAN:
+yalantinglibs' coroutine runtime reports races in its own shutdown path
+(roadmap M01-T03 note; the M07-T02 spike re-evaluates).
 
 ## ccache
 

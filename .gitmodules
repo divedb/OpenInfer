@@ -4,3 +4,24 @@
 [submodule "infire"]
 	path = infire
 	url = https://github.com/divedb/infire.git
+[submodule "third_party/abseil-cpp"]
+	path = third_party/abseil-cpp
+	url = https://github.com/abseil/abseil-cpp.git
+[submodule "third_party/googletest"]
+	path = third_party/googletest
+	url = https://github.com/google/googletest.git
+[submodule "third_party/benchmark"]
+	path = third_party/benchmark
+	url = https://github.com/google/benchmark.git
+[submodule "third_party/CLI11"]
+	path = third_party/CLI11
+	url = https://github.com/CLIUtils/CLI11.git
+[submodule "third_party/nlohmann_json"]
+	path = third_party/nlohmann_json
+	url = https://github.com/nlohmann/json.git
+[submodule "third_party/minja"]
+	path = third_party/minja
+	url = https://github.com/google/minja.git
+[submodule "third_party/yalantinglibs"]
+	path = third_party/yalantinglibs
+	url = https://github.com/alibaba/yalantinglibs.git

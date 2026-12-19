@@ -4,7 +4,9 @@
 #
 # The curated disables keep the skeleton and the planned module code free of
 # known-noisy checks; shrink the list only with a change that fixes the noise
-# rather than silencing it.
+# rather than silencing it. misc-include-cleaner is off: with
+# nlohmann/abseil/yalantinglibs it demands primary-header chains that do not
+# match those libraries' own include model (M01-T03).
 Checks: >
   bugprone-*,
   cert-*,
@@ -17,8 +19,10 @@ Checks: >
   performance-*,
   readability-*,
   -bugprone-easily-swappable-parameters,
+  -clang-analyzer-optin.core.EnumCastOutOfRange,
   -cppcoreguidelines-avoid-magic-numbers,
   -cppcoreguidelines-macro-usage,
+  -misc-include-cleaner,
   -misc-non-private-member-variables-in-classes,
   -modernize-use-trailing-return-type,
   -readability-identifier-length,

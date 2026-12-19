@@ -10,3 +10,23 @@ openinfer_target_warnings(smoke_test)
 openinfer_target_sanitizers(smoke_test)
 add_test(NAME smoke_test COMMAND smoke_test)
 set_tests_properties(smoke_test PROPERTIES LABELS "unit")
+
+# M01-T03 third-party smoke: one use of each approved dependency (§12).
+add_executable(third_party_smoke_test third_party_smoke_test.cc)
+target_link_libraries(third_party_smoke_test
+                      PRIVATE GTest::gtest_main
+                              absl::status absl::statusor absl::strings
+                              nlohmann_json::nlohmann_json
+                              CLI11::CLI11
+                              openinfer::minja
+                              openinfer::coro_http)
+openinfer_target_warnings(third_party_smoke_test)
+openinfer_target_sanitizers(third_party_smoke_test)
+if(OPENINFER_SANITIZER STREQUAL "thread")
+  # The TSAN scope is our own concurrency code (roadmap §14.3);
+  # yalantinglibs' coroutine runtime reports races in its own shutdown path
+  # (seen in M01-T03). The M07-T02 serving spike re-evaluates.
+  target_compile_definitions(third_party_smoke_test PRIVATE OPENINFER_TSAN=1)
+endif()
+add_test(NAME third_party_smoke_test COMMAND third_party_smoke_test)
+set_tests_properties(third_party_smoke_test PROPERTIES LABELS "unit")

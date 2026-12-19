@@ -5,11 +5,18 @@ Upgrades follow Section 13.6. Licenses are copied under `third_party/LICENSES/`.
 
 | Name | Upstream | Upstream commit | Our branch | License (SPDX) | Purpose | Consumed by | Date | Owner |
 |---|---|---|---|---|---|---|---|---|
-| tokenizers-cpp | https://github.com/mlc-ai/tokenizers-cpp | `c586c52` (v0.1.1-11-gc586c52) | `openinfer` at `4b1f956`, pushed to the fork https://github.com/divedb/tokenizers-cpp | Apache-2.0 | C ABI over the HF Rust `tokenizers` crate; `rust/Cargo.toml` pins `tokenizers = 0.21.2, default-features = false, features = ["onig"]` — the same pin as the reference `infire/` workspace, so encode/decode parity holds by construction (ADR-006) | `tokenizer` module (M04-T01); only `libtokenizers_c.a` and `include/tokenizers_c.h` are used | 2026-12-19 | openinfer |
+| tokenizers-cpp | https://github.com/mlc-ai/tokenizers-cpp | `c586c52` (v0.1.1-11-gc586c52) | `openinfer` at `9d14cd8`, pushed to the fork https://github.com/divedb/tokenizers-cpp | Apache-2.0 | C ABI over the HF Rust `tokenizers` crate; `rust/Cargo.toml` pins `tokenizers = 0.21.2, default-features = false, features = ["onig"]` — the same pin as the reference `infire/` workspace, so encode/decode parity holds by construction (ADR-006) | `tokenizer` module (M04-T01); only `libtokenizers_c.a` and `include/tokenizers_c.h` are used | 2026-12-19 | openinfer |
+| abseil-cpp | https://github.com/abseil/abseil-cpp | `2065f4d` (LTS `20260817.0`) | — | Apache-2.0 | Status/StatusOr, synchronisation, containers, logging, strings (ADR-002) | `base` and most modules (M02+) | 2026-12-19 | openinfer |
+| googletest | https://github.com/google/googletest | `063de7e` (`v1.18.0`) | — | BSD-3-Clause | Unit/integration tests; the only GoogleTest in the tree | `tests/**` | 2026-12-19 | openinfer |
+| benchmark | https://github.com/google/benchmark | `192ef10` (`v1.9.5`) | — | Apache-2.0 | Micro-benchmark suites | `benchmarks/**` | 2026-12-19 | openinfer |
+| CLI11 | https://github.com/CLIUtils/CLI11 | `cbd58a3` (`v2.7.2`) | — | BSD-3-Clause | Server command-line parsing | `serving` (M06) | 2026-12-19 | openinfer |
+| nlohmann_json | https://github.com/nlohmann/json | `55f9368` (`v3.12.0`) | — | MIT | The one JSON library (config, schemas, chat templates) | `config`, `model`, `chat`, `serving` | 2026-12-19 | openinfer |
+| minja | https://github.com/google/minja | `021c229` (reviewed commit; no tags upstream) | — | MIT | Chat-template Jinja engine; header-only, its bundled nlohmann copy stays internal | `chat` (M04) | 2026-12-19 | openinfer |
+| yalantinglibs | https://github.com/alibaba/yalantinglibs | `a920fce` (`v0.3.0`) | — | Apache-2.0 (+ NOTICE) | coro_http server/client; consumed header-only through the `openinfer::coro_http` interface target — the monorepo's top-level CMakeLists builds nothing when consumed as a subdirectory, and coro_http has no compiled sources | `serving` (M07; spike M07-T02 re-evaluates) | 2026-12-19 | openinfer |
 
 ## tokenizers-cpp notes
 
-- **Fork branch `openinfer`** (two commits on top of `c586c52`):
+- **Fork branch `openinfer`** (three commits on top of `c586c52`):
   1. `61a32e5` — harden the C ABI: fallible entry points return
      `TOKENIZERS_OK`/`TOKENIZERS_ERR` with the message in
      `tokenizers_last_error_message` (no Rust panic crosses the FFI);
@@ -20,6 +27,11 @@ Upgrades follow Section 13.6. Licenses are copied under `third_party/LICENSES/`.
   2. `4b1f956` — committed `rust/Cargo.lock` (the upstream `.gitignore`
      excluded it) so the dependency tree is pinned and `cargo vendor` can
      make builds offline.
+  3. `9d14cd8` — vendored the crate registry (`rust/vendor`, 58 MB) plus
+     `rust/.cargo/config.toml` redirecting crates-io to it; verified with an
+     empty `CARGO_HOME`: `cargo build --release --locked --offline` succeeds
+     from a fresh clone (M01-T03 offline acceptance). The vendored crates
+     ship their own license texts in `rust/vendor/<crate>/`.
 - Fork: https://github.com/divedb/tokenizers-cpp (forked from
   mlc-ai/tokenizers-cpp). Branch `openinfer` (`4b1f956`) pushed 2026-12-19 and
   verified fetchable over HTTPS; the superproject's `.gitmodules` points at the

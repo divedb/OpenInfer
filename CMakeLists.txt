@@ -15,6 +15,7 @@ include(OpeninferWarnings)
 include(OpeninferModules)
 include(Sanitizers)
 include(CheckLayering)
+include(ThirdParty)
 
 add_subdirectory(src/openinfer)
 add_subdirectory(apps)

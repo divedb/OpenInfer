@@ -1363,7 +1363,7 @@ The order follows the dependency graph (Section 11) and risk:
 1. **Baseline first** (M00): fixtures and performance numbers from the reference. GPU parts need Hopper access, but the CPU parts can start now.
 2. **Host-only foundation** (M01–M07): it can be fully built and validated on the local machine (GCC 13.3, no Hopper GPU). Test infrastructure and differential harnesses come before the GPU work. The scheduler and serving are validated end-to-end with fake executors before any GPU code exists.
 3. **GPU stack bottom-up** (M08–M11): CUDA wrappers → runtime core → operator contracts → Llama 3 single GPU. Run functional tests on SM80 first. Verify reference parity on SM90a when available.
-4. **Scale-out and model breadth** (M12–M14): multi-GPU, then Llama 4, then Kimi (highest complexity; needs 8×H200).
+4. **Scale-out and model breadth** (M12–M14): multi-GPU, then Llama 4, then ~~Kimi~~ (Kimi **deferred 2026-12-19**; the extension track M19 — Qwen dense/MoE — takes its place in the roadmap sequence after M13).
 5. **Optional surfaces** (M15 Python, M16 disagg), then **parity/performance** (M17) and **production readiness** (M18).
 
 Every task leaves the tree building and its tests green (global DoD, Section 24).
@@ -1408,7 +1408,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 
 #### M00-T03 — GPU golden outputs from the reference
 - **Objective:** Capture reference GPU behaviour for parity.
-- **Scope:** Greedy and seeded token streams for a 50-prompt set (golden prompts, haystack variants, multilingual, long contexts) on Llama-3.1-8B TP1. Llama-4-Scout TP4 and PP4. Kimi K2 decode TP8/PP1 and prefill profiles. Startup log lines (memory, "cache pages N"). Run the reference e2e suite (`e2e_llama3_basic`, `e2e_llama3_penalties`, `e2e_llama3_needle_in_haystack`) and record the results.
+- **Scope:** Greedy and seeded token streams for a 50-prompt set (golden prompts, haystack variants, multilingual, long contexts) on Llama-3.1-8B TP1. Llama-4-Scout TP4 and PP4. ~~Kimi K2 decode TP8/PP1 and prefill profiles~~ (**dropped 2026-12-19**, Q-11/Q-03: Kimi deferred, no affordable hardware). Startup log lines (memory, "cache pages N"). Run the reference e2e suite (`e2e_llama3_basic`, `e2e_llama3_penalties`, `e2e_llama3_needle_in_haystack`) and record the results.
 - **Prerequisites:** M00-T01, Hopper access ([Q] Q-03), model checkpoints ([Q] Q-05).
 - **Original refs:** `infire/tests/inference.rs`, `infire-server/src/main.rs` tests.
 - **New files:** `reference/harness/src/gpu_golden.rs`, `tests/golden/gpu/<model>/<topology>/*.jsonl`.
@@ -2087,7 +2087,7 @@ For M12–M14, the SM80 cases in Section 18.3 are functional tests. They can sta
 
 ---
 
-### M14 — Kimi K2
+### M14 — Kimi K2 — **DEFERRED 2026-12-19** (owner cost decision, Q-11/Q-03): bf16 validation needs ~24×H20 (or 16×H20 with fp8 weights the reference does not execute, §3.5). The tasks below remain the plan of record for when it returns; Q-17 synthetic configs then become the fallback validation. Nothing in M01–M13 depends on this milestone; the Qwen MoE track (M19) reuses the generic MoE kernel families it needs.
 
 #### M14-T01 — MLA attention
 - **Objective:** Port Kimi MLA (absorbed latent).
@@ -2223,9 +2223,56 @@ For M12–M14, the SM80 cases in Section 18.3 are functional tests. They can sta
 - **DoD:** Global DoD.
 
 #### M18-T04 — Release qualification
-- **Scope:** Final sanitizer and static-analysis sweep, license audit, version tagging, a rollback plan (the Rust server stays deployable).
+- **Scope:** Final sanitizer and static-analysis sweep, license audit, version tagging, a rollback plan (the R
 - **Prerequisites:** M18-T01..T03, M17-T02.
 - **Acceptance:** Sign-off checklist complete.
+- **DoD:** Global DoD.
+
+### M19 — Extension Architectures (Qwen first) — beyond-parity track
+
+Added 2026-12-19 (Q-11 answered). These models have **no Rust reference**, so
+there are no golden fixtures: the oracle is cross-engine comparison against
+SGLang/vLLM plus determinism and operator contracts — weaker evidence than
+the reference-parity milestones, and labelled as such. Kimi K2 (M14) is
+deferred; its MoE/MLA kernel families are picked up here only where the Qwen
+track needs them.
+
+#### M19-T01 — Qwen3 dense
+- **Objective:** Serve a Qwen3 dense model (4B/8B single GPU, 14B/32B TP2+).
+- **Scope:** `model_type` config parsing, weight-name mapping (tied
+  embeddings), QK-norm, llama-family layer reuse (`llama3_layer` +
+  normalisation deltas), chat template through minja, e2e smoke.
+- **Prerequisites:** M11 (single-GPU executor), M13 pattern.
+- **Tests:** Determinism; operator contracts; cross-engine vs SGLang/vLLM.
+- **Acceptance:** Greedy agreement with SGLang/vLLM on the fixed prompt
+  suite (identical tokens ≥ 95% of prompts; deviations logged and
+  explained), local 4080 SUPER or single rented GPU.
+- **DoD:** Global DoD.
+
+#### M19-T02 — Qwen3 MoE
+- **Objective:** Serve Qwen3-A22B MoE variants (30B-A3B on one 96 GB GPU;
+  235B-A22B TP8 on a rented H20 node).
+- **Scope:** Router + top-k + grouped-expert execution; reuse and extend the
+  reference's MoE kernel families (shuffle/unshuffle, fused MLP); expert
+  parallelism where TP8 demands it.
+- **Prerequisites:** M19-T01, M12 (multi-GPU).
+- **Tests:** Cross-engine comparison (SGLang/vLLM run the same MoE models),
+  determinism, expert-routing unit tests against HF reference logits.
+- **Acceptance:** Greedy agreement as in M19-T01 at both scales.
+- **DoD:** Global DoD.
+
+#### M19-T03 — Cross-engine differential harness
+- **Scope:** `tools/diff_engines/`: fixed prompt suites, runner wrappers for
+  SGLang and vLLM (OpenAI-compatible endpoints), greedy-stream capture,
+  token-level diff with alignment, report. Works for any served model.
+- **Prerequisites:** M19-T01.
+- **Acceptance:** One command produces a signed comparison report.
+- **DoD:** Global DoD.
+
+#### M19-T04 — GLM and DeepSeek-V3.1 (later, optional)
+- **Scope:** GLM-4/4.5 family (partial RoPE); DeepSeek-V3.1 reuses the
+  deferred Kimi MLA machinery if it has landed, else its own port.
+- **Prerequisites:** M19-T02; for DeepSeek also M14 revival or equivalent.
 - **DoD:** Global DoD.
 
 ---
@@ -2250,10 +2297,10 @@ For M12–M14, the SM80 cases in Section 18.3 are functional tests. They can sta
 | M11 | Llama 3 single GPU | SM 8.x then 1× Hopper | M10-T04 or T05 per target, M07, M00-T03/T04 for Hopper | SM80 functional tests, Hopper greedy parity + needle |
 | M12 | Multi-GPU | 2–8× Hopper | M11 | TP/PP parity |
 | M13 | Llama 4 | 4× Hopper | M12 | Scout parity + needle |
-| M14 | Kimi K2 | 8× H200 | M12, M13 | Kimi parity + needle |
+| M14 | Kimi K2 — **DEFERRED 2026-12-19** | ~~8× H200~~ | M12, M13 | ~~Kimi parity + needle~~ (Q-11/Q-03: cost; revive with Q-17 synthetic configs) |
 | M15 | Python | 1× Hopper | M11 | pytest suites green |
-| M16 | Disagg PD | 2×8 H200 + RDMA | M14, M07 | Interop both directions |
-| M17 | Parity & performance | E1–E3 | M14 (+M15/M16) | Section 19.4 gates |
+| M16 | Disagg PD | 2×8 H200 + RDMA | M07 (rescoped 2026-12-19: Llama 3/4 carry the validation since M14 is deferred) | Interop both directions |
+| M17 | Parity & performance | E1–E3 | M13 (rescoped 2026-12-19: gates evaluated on Llama 3/4; +M15/M16 if landed) | Section 19.4 gates |
 | M18 | Production readiness | E1–E3 | M17 | Release sign-off |
 
 ### 22.2 Task dependency graph
@@ -2384,7 +2431,7 @@ flowchart LR
 |---|---|---|---|
 | Q-01 | Is GCC 13.3 + Clang 18 an acceptable minimum, or should the baseline be GCC 14+ (more C++23 library features)? | Feature policy, CI images | M01 |
 | Q-02 | Which models and topologies are in scope for the first release: all (Llama 3, Llama 4, Kimi), or Llama 3 first? | Milestone scope (M13/M14) | M01 |
-| Q-03 | What Hopper hardware is available (1× H100? 4× H100? 8× H200?) and when? The local GPU is an RTX 4080 SUPER (SM89) and cannot run the reference kernels | Blocks Rust GPU baselines and Hopper parity | M00-T03 |
+| Q-03 | What Hopper hardware is available (1× H100? 4× H100? 8× H200?) and when? The local GPU is an RTX 4080 SUPER (SM89) and cannot run the reference kernels **Partially answered 2026-12-19 (cost decision):** no H200 access is being pursued for now. Near-term GPU work rides the local RTX 4080 SUPER through the experimental SM80 track (ADR-014, Section 14.7); renting an 8×H20 node (CC 9.0, `sm_90a`-capable, 96 GB) remains the fallback when Hopper-only work becomes necessary — Kimi-scale validation is explicitly out of scope (deferred, see Q-11). Note for that fallback: an 8×H200 TP8/PP1 profile cannot hold Kimi's bf16 weights (§3.5 says only bf16 executes) — verify the reference's real checkpoint dtype then. | Blocks Rust GPU baselines and Hopper parity | M00-T03 |
 | Q-04 | What tokenizer type does the deployed Kimi K2 checkpoint use (`tokenizer.json` BPE vs tiktoken-style)? Are any other tokenizer components needed? **Answered (2026-12-19):** tiktoken-style — Kimi K2 ships `tiktoken.model` (163 584 mergeable ranks) + `tokenization_kimi.py` and **no** HF `tokenizer.json`; serving with the reference therefore requires a converted file. `tools/convert_kimi_tiktoken.py` produces one (all-split merge table in rank order, the `pat_str` `Split` + `ByteLevel` pre-tokenizer, 256 added tokens) and is validated id-for-id against tiktoken over the fixture corpus (378 texts × both special settings, 0 mismatches). No other components needed (plain BPE, no normalizer). | Tokenizer scope | M04 |
 | Q-05 | Which exact checkpoints/revisions are the parity references (Llama-3.1-8B-Instruct, Llama-4-Scout-17B-16E-Instruct, Kimi K2.7 Code)? **Partially answered (2026-12-19):** tokenizer/config/chat-template files obtained from ModelScope (`LLM-Research/Meta-Llama-3.1-8B-Instruct`, `LLM-Research/Llama-4-Scout-17B-16E-Instruct`, `moonshotai/Kimi-K2-Instruct`; digests pinned in `tests/golden`) and the CPU fixtures regenerated from them. The weight checkpoints for the GPU tasks are still to be fetched (paths in `tests/golden/README.md`). | Fixture reproducibility | M00-T03 |
 | Q-06 | Are Python bindings and disaggregated PD required deliverables or optional? Is RDMA hardware available for PD? | M15/M16 scope | M01 |
@@ -2392,13 +2439,13 @@ flowchart LR
 | Q-08 | Confirm yalantinglibs for serving (vs Boost.Beast/drogon) after the M07-T02 spike | Serving stack | M07 |
 | Q-09 | Should reference quirks be preserved exactly (any method/path accepted; non-streaming OpenAI paths return the raw `PromptResponse`; catch-all 400)? Approve CC-1…CC-5 and the shutdown timeout default | API compatibility | M07 |
 | Q-10 | Project location and naming: C++ at the repository root with `infire/` as the reference (proposed), or a subdirectory? Project/namespace name `infire` vs `openinfer`? **Answered 2026-12-19 (M01-T01, revised on review the same day):** C++ at the repository root, `infire/` as the untouched reference; `project(openinfer)`, namespace `openinfer::*`, repository/org name OpenInfer. The skeleton first landed with the `infire` namespace; renamed to `openinfer` on review so the port's identifiers never collide with the reference's. | Layout | M01-T01 |
-| Q-11 | Are the `TODO.md` model additions (Qwen3, GLM, DeepSeek-V3.1, GLM-5.3) part of this rewrite's scope? | Scope | M01 |
+| Q-11 | Are the `TODO.md` model additions (Qwen3, GLM, DeepSeek-V3.1, GLM-5.3) part of this rewrite's scope? **Answered 2026-12-19 (owner decision):** yes, as a *beyond-parity* extension track after the core parity milestones — Qwen first (dense and MoE, new M19), GLM and DeepSeek-V3.1 later. These models have no Rust reference, so the oracle is cross-engine comparison against SGLang/vLLM (greedy-output agreement on fixed prompt suites, logprob tolerance where feasible) plus determinism and operator-contract tests — explicitly weaker than the reference's golden fixtures. Kimi K2 implementation is **deferred** (M14 postponed: bf16 needs ~1.9 TB → 24×H20, fp8 ~0.95 TB → 16×H20 — too expensive to validate now); if it returns, Q-17's synthetic configs are the fallback. | Scope | M01 |
 | Q-12 | Link CUDA libraries directly (proposed) or `dlopen` them at runtime like cudarc's `dynamic-loading`? | Deployment flexibility | M08 |
 | Q-13 | Confirm the performance parity thresholds (Section 19.4) | Acceptance | M00-T04 |
 | Q-14 | How should crate-private reference functions (e.g. `compute_rope_factors`, `mla_split_profile`) be covered by fixtures without modifying `infire/`? Options: port the reference unit-test expectations literally, or copy the function into the harness with attribution. **Answered 2026-12-19 (owner decision):** neither — make them public in our reference fork instead. `infire` is pinned to branch `openinfer` on `divedb/infire` (`43bb9ec`, a four-line visibility-only diff over upstream `eab0079` that publishes `mod rope`/`mod arch` and the two RoPE functions); the harness calls the reference crate directly, the verbatim-copy machinery was deleted, and the affected fixtures now carry `"provenance": "public_api"`. Justification: this is a full C++ rewrite and the Rust tree is scaffolding that gets dropped at parity, so a fork-tracked, documented visibility diff costs less than copy machinery. `mla_split_profile` (in the large private `cuda` module) gets the same treatment when the Kimi kernel fixtures land (M10/M14); the kernel-launch anchor blocks in the harness remain verbatim text comparisons, which is curation evidence, not execution. | Fixture coverage | M00-T02 |
 | Q-15 | Which CI system and observability requirements (Prometheus metrics, OpenTelemetry)? | M01-T04, M18-T03 | M01 |
 | Q-16 | Does any reference code path rely on the shared `sync` event between `WorkStreamSet::split()` children (TD-09), or can children use separate events? | Correctness of the TD-09 fix | M09-T04 |
-| Q-17 | Can small synthetic Kimi configurations satisfy the kernel constraints (heads per rank ≤ 64, dims 512/64/128) to allow parity tests without the full checkpoint? | Kimi test strategy | M14 |
+| Q-17 | Can small synthetic Kimi configurations satisfy the kernel constraints (heads per rank ≤ 64, dims 512/64/128) to allow parity tests without the full checkpoint? **Deferred with Kimi (M14 postponed, 2026-12-19):** becomes the fallback if/when Kimi returns; not needed for the current scope. | Kimi test strategy | M14 |
 
 ### 25.2 Architectural Decision Records
 
@@ -2516,11 +2563,11 @@ Only check a box after its acceptance criteria and the Global DoD are independen
 - [ ] M13-T02: bf16 MoE
 - [ ] M13-T03: Llama-4-Scout validation
 
-### M14 — Kimi K2
-- [ ] M14-T01: MLA attention
-- [ ] M14-T02: INT4 MoE
-- [ ] M14-T03: Kimi layer, execution policy, H200 profile
-- [ ] M14-T04: Kimi K2 validation on 8×H200
+### M14 — Kimi K2 — DEFERRED 2026-12-19 (cost, Q-11/Q-03)
+- [~] M14-T01: MLA attention — deferred with the milestone
+- [~] M14-T02: INT4 MoE — deferred with the milestone
+- [~] M14-T03: Kimi layer, execution policy, H200 profile — deferred
+- [~] M14-T04: Kimi K2 validation on 8×H200 — deferred (bf16 needs ~24×H20; the plan of record stands for revival)
 
 ### M15 — Python Bindings (optional)
 - [ ] M15-T01: nanobind module with API parity
@@ -2540,6 +2587,12 @@ Only check a box after its acceptance criteria and the Global DoD are independen
 - [ ] M18-T02: Container image and deployment parity
 - [ ] M18-T03: Observability
 - [ ] M18-T04: Release qualification
+
+### M19 — Extension Architectures (Qwen first) — beyond parity (added 2026-12-19, Q-11)
+- [ ] M19-T01: Qwen3 dense (cross-engine oracle: SGLang/vLLM)
+- [ ] M19-T02: Qwen3 MoE (30B-A3B single 96 GB GPU; 235B-A22B TP8)
+- [ ] M19-T03: Cross-engine differential harness (`tools/diff_engines/`)
+- [ ] M19-T04: GLM / DeepSeek-V3.1 (later, optional)
 
 ### Milestone status
 
@@ -2581,3 +2634,4 @@ Only check a box after its acceptance criteria and the Global DoD are independen
 | 2026-12-19 | Q-14 answered (owner decision, replaces the verbatim-copy proposal): the reference is now our fork — `infire` submodule pinned to branch `openinfer` on `divedb/infire` (`43bb9ec`, four-line visibility-only diff over `eab0079` publishing `rope`/`arch`). The harness calls `infire::rope`/`infire::arch` directly, the copy machinery is deleted, and `rope/rope_factors.json` + `kv_pages/kv_geometry.json` carry `public_api` provenance (numerical content verified unchanged; only those two lines and the manifest reference commit differ). `mla_split_profile` follows the same pattern when Kimi kernel fixtures land. Freeze policy updated accordingly (header, §9, Global DoD); regen `--check` green, 8 self-tests green. |
 | 2026-12-19 | M01-T02 implemented: `tools/dev/setup_ubuntu.sh` (clang 18.1.3, format/tidy, ccache, sanitizer runtimes incl. `libclang-rt-18-dev`), the full §14.2 preset matrix (12 configure presets; host test presets select `unit|differential`), `cmake/Sanitizers.cmake` (`OPENINFER_SANITIZER` per target), ccache auto-detection, `.clang-format`/`.clang-tidy`, `docs/DEVELOPING.md`. Acceptance: all six host presets green (GCC debug/release, Clang debug, ASAN/UBSAN/TSAN — TSAN needs the WSL `vm.mmap_rnd_bits=28` sysctl, documented); clang-format/tidy clean on the skeleton after fixing a real `bugprone-exception-escape`. Compatibility correction in §14.5: clang-18 + libstdc++-13 cannot use `<expected>` (gated on `__cpp_concepts ≥ 202002L`, clang reports 201907L) — moot under ADR-002 (`absl::Status`). |
 | 2026-12-19 | M01-T03 implemented: seven release-tagged submodules (abseil 20260817.0, googletest 1.18.0, benchmark 1.9.5, CLI11 2.7.2, nlohmann/json 3.12.0, yalantinglibs 0.3.0, minja @ reviewed 021c229) + `cmake/ThirdParty.cmake` (EXCLUDE_FROM_ALL **SYSTEM**, upstream tests/installs off; coro_http/minja via header-only interface targets) + `tests/unit/third_party_smoke_test.cc` (one use per library incl. a coro_http localhost round-trip) + `benchmarks/third_party_bench` + `THIRD_PARTY_NOTICES.md` + LICENSES/VERSIONS complete. tokenizers-cpp fork: `cargo vendor` (9d14cd8, pushed) — empty-CARGO_HOME offline build verified. Findings recorded: cross-directory includes need the SYSTEM subdirectory flag (122-warning abseil flood otherwise); CLI11's vector parse overload strips no argv[0]; yalantinglibs' coroutine runtime trips TSAN internally (test skips there, M07-T02 revisits). All six host presets 100%; cold build 30.6 s. |
+| 2026-12-19 | Scope decision (owner): **Kimi K2 implementation deferred** (M14 marked DEFERRED — bf16 validation ≈ 1.9 TB → 24×H20 / fp8 ≈ 0.95 TB → 16×H20, unaffordable; also flagged: the §10.12 "TP8/PP1 on 8×H200" profile cannot hold bf16 weights given §3.5's bf16-only gate — checkpoint dtype to verify on revival). Q-11 answered: Qwen (dense, then MoE) + GLM/DeepSeek-V3.1 become a **beyond-parity extension track, new milestone M19**, with SGLang/vLLM cross-engine comparison as the oracle (weaker than reference fixtures, labelled as such). M00-T03 drops its Kimi part; M16/M17 prerequisites rescoped onto Llama 3/4; Q-17 deferred with M14. Q-03 partially answered: near-term GPU work rides the local RTX 4080 SUPER (SM80 track, ADR-014); an 8×H20 rental stays the Hopper fallback. |

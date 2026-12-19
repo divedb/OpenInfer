@@ -1,0 +1,4 @@
+# Google C++ Style Guide (roadmap §14.3); the 80-column limit is the Google
+# default. clang-format-18 is the reference implementation.
+BasedOnStyle: Google
+Standard: c++20

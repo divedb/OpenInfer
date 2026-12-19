@@ -7,5 +7,6 @@ target_link_libraries(smoke_test
                               openinfer_tokenizer openinfer_chat openinfer_engine
                               openinfer_scheduler openinfer_serving)
 openinfer_target_warnings(smoke_test)
+openinfer_target_sanitizers(smoke_test)
 add_test(NAME smoke_test COMMAND smoke_test)
 set_tests_properties(smoke_test PROPERTIES LABELS "unit")

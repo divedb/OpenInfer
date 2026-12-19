@@ -6,13 +6,8 @@ option(OPENINFER_WERROR "Treat compiler warnings as errors (CI sets this)" OFF)
 option(OPENINFER_LTO "Link-time optimisation in release; measure before enabling" OFF)
 
 set(OPENINFER_SANITIZER "none" CACHE STRING
-    "Sanitizer build: none|address|undefined|thread (wired up in M01-T02)")
+    "Sanitizer build: none|address|undefined|thread (host presets only)")
 set_property(CACHE OPENINFER_SANITIZER PROPERTY STRINGS none address undefined thread)
-if(NOT OPENINFER_SANITIZER STREQUAL "none")
-  message(FATAL_ERROR
-          "OPENINFER_SANITIZER='${OPENINFER_SANITIZER}' is reserved; sanitizer support "
-          "lands in M01-T02 (roadmap §14.1)")
-endif()
 
 option(OPENINFER_ENABLE_DISAGG "Build the disaggregated prefill/decode module" OFF)
 option(OPENINFER_ENABLE_PYTHON "Build the Python bindings" OFF)
@@ -35,3 +30,14 @@ endif()
 option(OPENINFER_ENABLE_CUDA "Build the CUDA-dependent modules (cuda, kernels, runtime)"
        ${_openinfer_cuda_default})
 unset(_openinfer_cuda_default)
+
+# ccache hook (roadmap M01-T02): prefix every compilation with ccache when it
+# is on PATH and not disabled. Presets and CI inherit this automatically.
+option(OPENINFER_USE_CCACHE "Use ccache for compilations when available" ON)
+if(OPENINFER_USE_CCACHE AND NOT DEFINED CMAKE_CXX_COMPILER_LAUNCHER)
+  find_program(OPENINFER_CCACHE_PROGRAM ccache)
+  if(OPENINFER_CCACHE_PROGRAM)
+    set(CMAKE_CXX_COMPILER_LAUNCHER "${OPENINFER_CCACHE_PROGRAM}")
+    message(STATUS "ccache: ${OPENINFER_CCACHE_PROGRAM}")
+  endif()
+endif()

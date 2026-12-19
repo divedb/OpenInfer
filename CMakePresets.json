@@ -3,42 +3,249 @@
   "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
   "configurePresets": [
     {
-      "name": "host-gcc-debug",
-      "displayName": "Host only / GCC / Debug",
-      "description": "Roadmap 14.2: works on the local machine today, no CUDA. Build trees live outside the repository.",
+      "name": "base-gcc",
+      "hidden": true,
       "generator": "Ninja",
       "binaryDir": "$env{HOME}/.cache/openinfer/build/${presetName}",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
-        "OPENINFER_ENABLE_CUDA": "OFF"
-      }
+      "cacheVariables": { "CMAKE_CXX_COMPILER": "g++" }
+    },
+    {
+      "name": "base-host-gcc",
+      "hidden": true,
+      "inherits": "base-gcc",
+      "cacheVariables": { "OPENINFER_ENABLE_CUDA": "OFF" }
+    },
+    {
+      "name": "base-clang",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "$env{HOME}/.cache/openinfer/build/${presetName}",
+      "cacheVariables": { "CMAKE_CXX_COMPILER": "clang++-18" }
+    },
+    {
+      "name": "base-host-clang",
+      "hidden": true,
+      "inherits": "base-clang",
+      "cacheVariables": { "OPENINFER_ENABLE_CUDA": "OFF" }
+    },
+
+    {
+      "name": "host-gcc-debug",
+      "displayName": "Host only / GCC / Debug",
+      "description": "Works without CUDA or clang on the local machine.",
+      "inherits": "base-host-gcc",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
     },
     {
       "name": "host-gcc-release",
       "displayName": "Host only / GCC / Release",
-      "description": "Host-only release build.",
-      "generator": "Ninja",
-      "binaryDir": "$env{HOME}/.cache/openinfer/build/${presetName}",
+      "inherits": "base-host-gcc",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "host-clang-debug",
+      "displayName": "Host only / Clang 18 / Debug",
+      "description": "libstdc++ (no libc++ requirement, roadmap 14.5).",
+      "inherits": "base-host-clang",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "host-asan",
+      "displayName": "Host only / Clang / Debug / ASAN",
+      "inherits": "base-host-clang",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "OPENINFER_SANITIZER": "address"
+      }
+    },
+    {
+      "name": "host-ubsan",
+      "displayName": "Host only / Clang / Debug / UBSAN",
+      "inherits": "base-host-clang",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "OPENINFER_SANITIZER": "undefined"
+      }
+    },
+    {
+      "name": "host-tsan",
+      "displayName": "Host only / Clang / Debug / TSAN",
+      "inherits": "base-host-clang",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "OPENINFER_SANITIZER": "thread"
+      }
+    },
+
+    {
+      "name": "cuda-gcc-relwithdebinfo",
+      "displayName": "CUDA / GCC / RelWithDebInfo",
+      "description": "Requires a CUDA 13 toolkit (M01-T05); the modules stay sourceless until then.",
+      "inherits": "base-gcc",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "OPENINFER_ENABLE_CUDA": "ON"
+      }
+    },
+    {
+      "name": "cuda-gcc-release",
+      "displayName": "CUDA / GCC / Release (production)",
+      "description": "Production profile: SM80 kernels and the disagg test profile compiled out.",
+      "inherits": "base-gcc",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "OPENINFER_ENABLE_CUDA": "OFF"
+        "OPENINFER_ENABLE_CUDA": "ON",
+        "OPENINFER_ENABLE_SM80_KERNELS": "OFF",
+        "OPENINFER_ENABLE_DISAGG_TEST_PROFILE": "OFF"
+      }
+    },
+    {
+      "name": "cuda-dev-sm80",
+      "displayName": "CUDA / GCC / RelWithDebInfo / SM80 dev",
+      "description": "Development switches for SM 8.0/8.6/8.9: experimental SM80 kernels plus the disaggregation test profile (ADRs 014/015).",
+      "inherits": "base-gcc",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "OPENINFER_ENABLE_CUDA": "ON",
+        "OPENINFER_ENABLE_SM80_KERNELS": "ON",
+        "OPENINFER_ENABLE_DISAGG_TEST_PROFILE": "ON"
+      }
+    },
+    {
+      "name": "cuda-clang-relwithdebinfo",
+      "displayName": "CUDA / Clang 18 / RelWithDebInfo",
+      "inherits": "base-clang",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "OPENINFER_ENABLE_CUDA": "ON"
+      }
+    },
+    {
+      "name": "cuda-asan",
+      "displayName": "CUDA / Clang / Debug / ASAN",
+      "description": "ASAN only for CUDA (the driver trips TSAN); protect_shadow_gap is required alongside the CUDA driver.",
+      "inherits": "base-clang",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "OPENINFER_ENABLE_CUDA": "ON",
+        "OPENINFER_SANITIZER": "address"
+      },
+      "environment": { "ASAN_OPTIONS": "protect_shadow_gap=0" }
+    },
+    {
+      "name": "full",
+      "displayName": "CUDA + Python + disagg / GCC / RelWithDebInfo",
+      "inherits": "base-gcc",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "OPENINFER_ENABLE_CUDA": "ON",
+        "OPENINFER_ENABLE_PYTHON": "ON",
+        "OPENINFER_ENABLE_DISAGG": "ON"
       }
     }
   ],
   "buildPresets": [
     { "name": "host-gcc-debug", "configurePreset": "host-gcc-debug" },
-    { "name": "host-gcc-release", "configurePreset": "host-gcc-release" }
+    { "name": "host-gcc-release", "configurePreset": "host-gcc-release" },
+    { "name": "host-clang-debug", "configurePreset": "host-clang-debug" },
+    { "name": "host-asan", "configurePreset": "host-asan" },
+    { "name": "host-ubsan", "configurePreset": "host-ubsan" },
+    { "name": "host-tsan", "configurePreset": "host-tsan" },
+    { "name": "cuda-gcc-relwithdebinfo", "configurePreset": "cuda-gcc-relwithdebinfo" },
+    { "name": "cuda-gcc-release", "configurePreset": "cuda-gcc-release" },
+    { "name": "cuda-dev-sm80", "configurePreset": "cuda-dev-sm80" },
+    { "name": "cuda-clang-relwithdebinfo", "configurePreset": "cuda-clang-relwithdebinfo" },
+    { "name": "cuda-asan", "configurePreset": "cuda-asan" },
+    { "name": "full", "configurePreset": "full" }
   ],
   "testPresets": [
     {
       "name": "host-gcc-debug",
       "configurePreset": "host-gcc-debug",
       "output": { "outputOnFailure": true },
-      "execution": { "noTestsAction": "error" }
+      "execution": {
+        "noTestsAction": "error",
+        "tests": { "labels": "unit|differential" }
+      }
     },
     {
       "name": "host-gcc-release",
       "configurePreset": "host-gcc-release",
+      "output": { "outputOnFailure": true },
+      "execution": {
+        "noTestsAction": "error",
+        "tests": { "labels": "unit|differential" }
+      }
+    },
+    {
+      "name": "host-clang-debug",
+      "configurePreset": "host-clang-debug",
+      "output": { "outputOnFailure": true },
+      "execution": {
+        "noTestsAction": "error",
+        "tests": { "labels": "unit|differential" }
+      }
+    },
+    {
+      "name": "host-asan",
+      "configurePreset": "host-asan",
+      "output": { "outputOnFailure": true },
+      "execution": {
+        "noTestsAction": "error",
+        "tests": { "labels": "unit|differential" }
+      }
+    },
+    {
+      "name": "host-ubsan",
+      "configurePreset": "host-ubsan",
+      "output": { "outputOnFailure": true },
+      "execution": {
+        "noTestsAction": "error",
+        "tests": { "labels": "unit|differential" }
+      }
+    },
+    {
+      "name": "host-tsan",
+      "configurePreset": "host-tsan",
+      "output": { "outputOnFailure": true },
+      "execution": {
+        "noTestsAction": "error",
+        "tests": { "labels": "unit|differential" }
+      }
+    },
+    {
+      "name": "cuda-gcc-relwithdebinfo",
+      "configurePreset": "cuda-gcc-relwithdebinfo",
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
+    {
+      "name": "cuda-gcc-release",
+      "configurePreset": "cuda-gcc-release",
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
+    {
+      "name": "cuda-dev-sm80",
+      "configurePreset": "cuda-dev-sm80",
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
+    {
+      "name": "cuda-clang-relwithdebinfo",
+      "configurePreset": "cuda-clang-relwithdebinfo",
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
+    {
+      "name": "cuda-asan",
+      "configurePreset": "cuda-asan",
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
+    {
+      "name": "full",
+      "configurePreset": "full",
       "output": { "outputOnFailure": true },
       "execution": { "noTestsAction": "error" }
     }

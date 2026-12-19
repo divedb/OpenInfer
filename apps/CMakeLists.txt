@@ -4,3 +4,4 @@
 add_executable(openinfer_server openinfer_server.cc)
 target_link_libraries(openinfer_server PRIVATE openinfer_serving)
 openinfer_target_warnings(openinfer_server)
+openinfer_target_sanitizers(openinfer_server)

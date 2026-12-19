@@ -13,6 +13,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(OpeninferOptions)
 include(OpeninferWarnings)
 include(OpeninferModules)
+include(Sanitizers)
 include(CheckLayering)
 
 add_subdirectory(src/openinfer)

@@ -1,0 +1,112 @@
+# Developing OpenInfer
+
+Daily workflow for the C++ tree. The plan of record is `roadmap.md`
+(sections 9, 14); this file is the practical companion.
+
+## Prerequisites
+
+Ubuntu 24.04 baseline (roadmap §14.5): GCC ≥ 13.3, Clang ≥ 18 with
+libstdc++, CMake ≥ 3.28, Ninja, ccache, and the sanitizer runtimes:
+
+```sh
+sudo bash tools/dev/setup_ubuntu.sh
+```
+
+Not covered by the script:
+
+- **Rust (cargo)** — build prerequisite for `third_party/tokenizers-cpp`
+  (ADR-006). Install via <https://rustup.rs> (user-local `~/.cargo`).
+  Offline builds vendor the crate registry (M01-T03).
+- **CUDA 13 toolkit** — only for the `cuda-*` presets (M01-T05). The
+  `host-*` presets never need it.
+
+Reference sources and golden fixtures: after cloning,
+
+```sh
+git submodule update --init
+```
+
+fetches `infire/` (pinned to the `openinfer` fork branch) and
+`third_party/tokenizers-cpp` (our fork, see `third_party/VERSIONS.md`).
+
+## Presets
+
+All build trees live **outside the repository**, under
+`~/.cache/openinfer/build/<preset>`.
+
+| Preset | Compiler | Type | Notes |
+|---|---|---|---|
+| `host-gcc-debug` | GCC | Debug | works with no CUDA, no clang |
+| `host-gcc-release` | GCC | Release | host-only |
+| `host-clang-debug` | Clang 18 | Debug | libstdc++ |
+| `host-asan` / `host-ubsan` / `host-tsan` | Clang 18 | Debug | sanitizers, host-only |
+| `cuda-gcc-relwithdebinfo` | GCC | RelWithDebInfo | needs CUDA 13 |
+| `cuda-gcc-release` | GCC | Release | production (SM80 + disagg test profile off) |
+| `cuda-dev-sm80` | GCC | RelWithDebInfo | SM80 kernels + disagg test profile on (ADRs 014/015) |
+| `cuda-clang-relwithdebinfo` | Clang 18 | RelWithDebInfo | |
+| `cuda-asan` | Clang 18 | Debug | `ASAN_OPTIONS=protect_shadow_gap=0` is preset-built-in |
+| `full` | GCC | RelWithDebInfo | CUDA + Python + disagg |
+
+```sh
+cmake --preset host-gcc-debug       # configure
+cmake --build --preset host-gcc-debug
+ctest --preset host-gcc-debug       # labels: unit | differential on host presets
+```
+
+Host test presets select the `unit` and `differential` labels; the GPU
+labels (`gpu`, `gpu_sm80`, `multi_gpu`, `model`, `slow`) arrive with their
+milestones.
+
+## Quality gates
+
+```sh
+# Formatting (Google style, 80 columns; .clang-format)
+clang-format-18 --dry-run --Werror $(git ls-files '*.cc' '*.h')
+
+# Static analysis (.clang-tidy) — run against a configured build tree
+clang-tidy-18 -p ~/.cache/openinfer/build/host-gcc-debug \
+    $(git ls-files '*.cc')
+```
+
+Warnings are errors in CI (`OPENINFER_WERROR=ON`); keep local presets
+warning-free anyway — the warning set is in `cmake/OpeninferWarnings.cmake`.
+
+### Sanitizers
+
+ASAN+UBSAN run per change on host tests, TSAN on the concurrency-facing
+tests (§14.3). The presets set `OPENINFER_SANITIZER`; the flags live in
+`cmake/Sanitizers.cmake`.
+
+**WSL2 note:** on kernels with 32-bit ASLR entropy, the sanitizers can abort
+at startup with "unexpected memory mapping" / `DEADLYSIGNAL`. The fix is a
+one-time `sudo sysctl vm.mmap_rnd_bits=28` (reverts on reboot unless written
+to `/etc/sysctl.d/`). CUDA builds use ASAN only — the driver produces TSAN
+false positives.
+
+## ccache
+
+Enabled automatically when `ccache` is on `PATH` (see
+`cmake/OpeninferOptions.cmake`); opt out with `-DOPENINFER_USE_CCACHE=OFF`.
+Statistics: `ccache --show-stats`.
+
+## Golden fixtures
+
+The C++ tree is validated against `tests/golden` generated from the frozen
+Rust reference. Regeneration and self-tests (needs cargo):
+
+```sh
+tools/regen_golden.sh          # regenerate tests/golden
+tools/regen_golden.sh --check  # verify committed fixtures
+tools/regen_golden.sh --test   # harness self-tests
+```
+
+See `tests/golden/README.md` for the fixture inventory and the review rule
+for regeneration diffs.
+
+## Repository rules
+
+- `infire/` is the reference submodule — pinned to the `openinfer` fork
+  branch, no local edits (`git -C infire status` shows only `?? TODO.md`).
+- Build artefacts stay outside the repository (`~/.cache/openinfer/...`).
+- Host-only code never links the CUDA-facing modules; the configure-time
+  audit in `cmake/CheckLayering.cmake` enforces the direct edges.

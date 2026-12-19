@@ -1,10 +1,10 @@
 //! RoPE inverse-frequency tables and YaRN concentration factors.
 //!
-//! `infire::rope` is a private module, so the tables come from the harness's
-//! byte-identical copy of `infire/src/rope.rs` (see `reference/`).
+//! `infire::rope` is public in our reference fork (roadmap Q-14), so the
+//! tables come from the reference crate directly.
 
 use crate::json::J;
-use crate::reference::rope::{compute_rope_factors, rope_concentration_factor};
+use infire::rope::{compute_rope_factors, rope_concentration_factor};
 use crate::{Context, Result, ensure, obj};
 
 const PATH: &str = "rope/rope_factors.json";
@@ -13,7 +13,6 @@ const PATH: &str = "rope/rope_factors.json";
 const PER_LINE: usize = 16;
 
 pub fn generate(ctx: &mut Context) -> Result<()> {
-    crate::reference::verify(&ctx.reference_dir)?;
     let configs = crate::kv_pages::parsed_configs(&ctx.reference_dir)?;
     let mut rows = Vec::new();
     for parsed in &configs {
@@ -51,7 +50,7 @@ pub fn generate(ctx: &mut Context) -> Result<()> {
     let fixture = J::obj(vec![
         ("schema".into(), J::str("infire.golden.rope/1")),
         ("source".into(), J::str("infire/infire/src/rope.rs")),
-        ("provenance".into(), J::str("verbatim_copy")),
+        ("provenance".into(), J::str("public_api")),
         (
             "semantics".into(),
             obj! {

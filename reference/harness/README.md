@@ -38,12 +38,11 @@ fixtures themselves.
 ## Rules the harness follows
 
 - **Public API only.** Everything the reference computes comes through an
-  exported function. The exceptions are the files in `src/reference/`, which
-  are copies of private reference code; `reference::verify` compares the
-  full-file copies with the reference on every generation and in the tests,
-  and the kernel launch table compares its two copied blocks with their
-  lines. Fixtures made from a copy say so with `"provenance": "verbatim_copy"`
-  (roadmap question Q-14).
+  exported function — since the reference fork published the `rope` and
+  `arch` modules (roadmap Q-14), that includes the RoPE tables and the KV
+  geometry. The remaining file in `src/reference/` holds the kernel-launch
+  anchor blocks, which the kernel launch table compares with their lines;
+  those are curation evidence read from the source, not executed code.
 - **Nothing depends on the machine.** No timestamps, no absolute paths, no
   hash-map iteration order, no wall clock. `json.rs` writes JSON with the
   keys in insertion order and every `f32` as its bit pattern. Two generators

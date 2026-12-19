@@ -1,5 +1,5 @@
 //! KV page fixtures: scripted `KVPageManager` sequences through the public
-//! crate, and the per-architecture KV geometry from the verbatim `arch.rs` copy.
+//! crate, and the per-architecture KV geometry from the public `infire::arch` module.
 
 use std::path::Path;
 
@@ -7,7 +7,7 @@ use infire::{KVCachePage, KVCacheSlot, KVPageManager};
 use infire_model_bundle::{ModelConfig, ModelType};
 
 use crate::json::J;
-use crate::reference::arch::{KimiK2, KVCacheConfig, LLama3, LLama4};
+use infire::arch::{KimiK2, KVCacheConfig, LLama3, LLama4};
 use crate::{Context, Result, ensure, obj};
 
 const PAGES_PATH: &str = "kv_pages/page_manager.json";
@@ -68,7 +68,6 @@ struct Scenario {
 }
 
 pub fn generate(ctx: &mut Context) -> Result<()> {
-    crate::reference::verify(&ctx.reference_dir)?;
     generate_pages(ctx)?;
     generate_geometry(ctx)?;
     generate_fp8_env(ctx)
@@ -435,7 +434,7 @@ fn generate_geometry(ctx: &mut Context) -> Result<()> {
                  new_cuda_executor in infire/infire/src/cuda.rs selects the implementation",
             ),
         ),
-        ("provenance".into(), J::str("verbatim_copy")),
+        ("provenance".into(), J::str("public_api")),
         (
             "semantics".into(),
             obj! {

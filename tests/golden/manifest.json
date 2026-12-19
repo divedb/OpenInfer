@@ -3,7 +3,7 @@
   "generator": "reference/harness (infire-harness 0.1.0)",
   "reference": {
     "path": "infire",
-    "commit": "eab00796fc483c44d02a6d22a938896f872643e2",
+    "commit": "43bb9ec89ecd09c9f4c64a6f7944fdb2b687374f",
     "tree": "clean except untracked `TODO.md`",
     "cargo_lock_sha256": "1d2295b3fb801ae0112acff1f1cbbe93a66333f0f0eff2ebf172ddcb12abc8e6"
   },
@@ -26,7 +26,7 @@
   },
   "pending": [],
   "file_count": 79,
-  "total_bytes": 35438720,
+  "total_bytes": 35438714,
   "files": [
     {
       "path": "batch_traces/admission_closed_before_any_task.json",
@@ -465,8 +465,8 @@
     },
     {
       "path": "kv_pages/kv_geometry.json",
-      "sha256": "28c5b65c98ef3a331fddce324c13ed205f7a48ec23e9bff0dbb22b2a0f9ebfcd",
-      "bytes": 22985,
+      "sha256": "76b0e384f075fffed4432763631abd309654c7edab6c0de2113ef99a3f38960d",
+      "bytes": 22982,
       "records": {
         "configs": 24
       }
@@ -492,8 +492,8 @@
     },
     {
       "path": "rope/rope_factors.json",
-      "sha256": "aaaeeb1a89c3f66e64b3c2807b302376d0677797ce3f91ff12a827b6a4f84bcc",
-      "bytes": 31261,
+      "sha256": "890a43350d102be1e5dc54dd4ad39e58c98f41909a2aaac0894e2d6ad355092e",
+      "bytes": 31258,
       "records": {
         "configs": 24
       }

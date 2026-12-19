@@ -2,7 +2,7 @@
 
 > **Status:** Planning and baseline work. M00-T01 is complete. Section 26 tracks implementation.
 > **Document owner:** Rewrite lead. This file is the single source of truth for the rewrite.
-> **Reference implementation:** `infire/` (Rust + CUDA, git commit `eab0079`, workspace version `2025.4.0`). It must stay unmodified and buildable throughout the rewrite.
+> **Reference implementation:** `infire/` (Rust + CUDA, submodule of `github.com/divedb/infire`). Since 2026-12-19 it is pinned to our fork branch `openinfer` (`43bb9ec`, a four-line visibility-only diff over upstream `eab0079`: `pub mod rope`, `pub mod arch`, two `pub fn`) so the fixture harness can call the RoPE/KV-geometry code directly (Q-14). Policy: no local edits — reference changes happen only as commits on that branch with a documented diff — and the Rust tree is dropped entirely once the C++ port reaches parity.
 > **Analysis date:** 2026-12-19.
 
 Evidence labels used throughout this document:
@@ -548,7 +548,7 @@ flowchart TB
 
 ```text
 OpenInfer/                          # repository root (C++ project root) [P]
-├── infire/                         # ORIGINAL Rust reference — never modified
+├── infire/                         # Rust reference (submodule, fork branch `openinfer`; no local edits)
 ├── reference/                      # Rust harness crates that depend on ../infire/* by path (M00-T02)
 │   └── harness/                    #   golden-fixture generators, fake-executor HTTP server
 ├── CMakeLists.txt
@@ -2368,7 +2368,7 @@ flowchart LR
 - [ ] No new global mutable state. Configuration flows through `RuntimeOptions`.
 - [ ] Ownership, lifetime and thread-safety are documented in the headers.
 - [ ] Performance validated for host and SM90a hot paths with measurements in the PR description. SM80 functional work uses Section 20.3.
-- [ ] The reference `infire/` tree is unchanged (`git -C infire status --porcelain` shows only the pre-existing `?? TODO.md`).
+- [ ] The `infire` submodule is at the pinned `openinfer` fork commit (visibility-only diff over upstream `eab0079`, pushed to `divedb/infire`) and its working tree is unchanged (`git -C infire status --porcelain` shows only the pre-existing `?? TODO.md`).
 - [ ] `roadmap.md` progress tracker updated (Section 26), and new decisions recorded as ADRs.
 - [ ] The tree builds and tests green at the end of the task (no broken intermediate states).
 
@@ -2393,7 +2393,7 @@ flowchart LR
 | Q-11 | Are the `TODO.md` model additions (Qwen3, GLM, DeepSeek-V3.1, GLM-5.3) part of this rewrite's scope? | Scope | M01 |
 | Q-12 | Link CUDA libraries directly (proposed) or `dlopen` them at runtime like cudarc's `dynamic-loading`? | Deployment flexibility | M08 |
 | Q-13 | Confirm the performance parity thresholds (Section 19.4) | Acceptance | M00-T04 |
-| Q-14 | How should crate-private reference functions (e.g. `compute_rope_factors`, `mla_split_profile`) be covered by fixtures without modifying `infire/`? Options: port the reference unit-test expectations literally, or copy the function into the harness with attribution. **M00-T02 proposal (2026-12-19, awaiting approval):** the copy option, machine-checked — the harness keeps byte-identical copies with attribution in `reference/harness/src/reference/`, compares them with the reference on every generation and in its tests, and labels the resulting fixtures `"provenance": "verbatim_copy"`. `mla_split_profile` is not covered yet (no Kimi kernel fixtures in M00-T02). | Fixture coverage | M00-T02 |
+| Q-14 | How should crate-private reference functions (e.g. `compute_rope_factors`, `mla_split_profile`) be covered by fixtures without modifying `infire/`? Options: port the reference unit-test expectations literally, or copy the function into the harness with attribution. **Answered 2026-12-19 (owner decision):** neither — make them public in our reference fork instead. `infire` is pinned to branch `openinfer` on `divedb/infire` (`43bb9ec`, a four-line visibility-only diff over upstream `eab0079` that publishes `mod rope`/`mod arch` and the two RoPE functions); the harness calls the reference crate directly, the verbatim-copy machinery was deleted, and the affected fixtures now carry `"provenance": "public_api"`. Justification: this is a full C++ rewrite and the Rust tree is scaffolding that gets dropped at parity, so a fork-tracked, documented visibility diff costs less than copy machinery. `mla_split_profile` (in the large private `cuda` module) gets the same treatment when the Kimi kernel fixtures land (M10/M14); the kernel-launch anchor blocks in the harness remain verbatim text comparisons, which is curation evidence, not execution. | Fixture coverage | M00-T02 |
 | Q-15 | Which CI system and observability requirements (Prometheus metrics, OpenTelemetry)? | M01-T04, M18-T03 | M01 |
 | Q-16 | Does any reference code path rely on the shared `sync` event between `WorkStreamSet::split()` children (TD-09), or can children use separate events? | Correctness of the TD-09 fix | M09-T04 |
 | Q-17 | Can small synthetic Kimi configurations satisfy the kernel constraints (heads per rank ≤ 64, dims 512/64/128) to allow parity tests without the full checkpoint? | Kimi test strategy | M14 |
@@ -2425,7 +2425,7 @@ Only check a box after its acceptance criteria and the Global DoD are independen
 
 ### M00 — Baseline and Reference Harness
 - [x] M00-T01: Freeze the reference and run its CPU-only test suites — 2026-12-19, see `docs/reference/BASELINE.md`
-- [x] M00-T02: Reference harness for CPU golden fixtures — 2026-12-19, real-tokenizer fixtures added same day. `reference/harness` (9 generators, public API only), 79 fixtures in `tests/golden` from reference `eab0079` (35 MB, byte-identical on regeneration), `tools/regen_golden.sh`; `--check` and `--test` (9 self-tests) pass. Fixtures committed in the repository's first commit (`a894c21`). Q-04/Q-05 answered for the tokenizer side (ModelScope files, Kimi tiktoken conversion); Q-14 resolved by verbatim copies for this task.
+- [x] M00-T02: Reference harness for CPU golden fixtures — 2026-12-19, real-tokenizer fixtures added same day. `reference/harness` (9 generators, public API only), 79 fixtures in `tests/golden` from reference `eab0079` (35 MB, byte-identical on regeneration), `tools/regen_golden.sh`; `--check` and `--test` (9 self-tests) pass. Fixtures committed in the repository's first commit (`a894c21`). Q-04/Q-05 answered for the tokenizer side (ModelScope files, Kimi tiktoken conversion); Q-14 first resolved by verbatim copies, then same-day revised to public modules in the reference fork (harness calls `infire::rope`/`infire::arch` directly; rope and kv-geometry fixtures carry `public_api` provenance).
 - [ ] M00-T03: GPU golden outputs from the reference
 - [ ] M00-T04: Performance baseline of the reference
 
@@ -2576,3 +2576,4 @@ Only check a box after its acceptance criteria and the Global DoD are independen
 | 2026-12-19 | M01-T01 implemented: C++23/CMake 3.28 skeleton — root `CMakeLists.txt`, `cmake/{OpeninferOptions,OpeninferWarnings,OpeninferModules,CheckLayering}.cmake`, 13 empty module libraries with the §11 edges, `apps/openinfer_server.cc` stub, smoke test, minimal presets (`host-gcc-debug`/`host-gcc-release`, build trees outside the repository). Q-10 answered / ADR-012 approved (C++ at the root, `project(openinfer)`, namespace `openinfer::*`, repo OpenInfer). GCC 13 C++23 facts recorded in §14.5 (`__cplusplus == 202100L`, `__cpp_lib_format == 202110L`). Build lessons: CMake 3.28 rejects sourceless STATIC libraries (placeholder TU generated in the build tree); `add_test` needs top-level `enable_testing()`; the configure-time layering audit must read `LINK_LIBRARIES` (`LINK_LIBS` is generate-time only) — negative-tested. |
 | 2026-12-19 | Repository initialised: first commit `a894c21` (roadmap, harness, 79 fixtures, tools, tokenizers-cpp submodule, M01-T01 skeleton); `infire/` registered as a submodule (github.com/divedb/infire @ `eab0079`). Q-10 revised on review: the port's C++ identifiers take `openinfer` — namespace `openinfer::*`, targets `openinfer_<module>`, options `OPENINFER_*`, `project(openinfer)`, `src/openinfer/`, include guards `OPENINFER_<PATH>_H_`, `apps/openinfer_server.cc`. The reference's own names keep `infire` (submodule path, Rust crates, `INFIRE_*` env vars). Both presets re-verified green after the rename; layering audit re-negative-tested. |
 | 2026-12-19 | tokenizers-cpp fork branch `openinfer` pushed to github.com/divedb/tokenizers-cpp (verified fetchable over HTTPS: `4b1f956`); `.gitmodules` now points at the fork so fresh clones resolve the pinned commit. Fork URL recorded in `third_party/VERSIONS.md`. |
+| 2026-12-19 | Q-14 answered (owner decision, replaces the verbatim-copy proposal): the reference is now our fork — `infire` submodule pinned to branch `openinfer` on `divedb/infire` (`43bb9ec`, four-line visibility-only diff over `eab0079` publishing `rope`/`arch`). The harness calls `infire::rope`/`infire::arch` directly, the copy machinery is deleted, and `rope/rope_factors.json` + `kv_pages/kv_geometry.json` carry `public_api` provenance (numerical content verified unchanged; only those two lines and the manifest reference commit differ). `mla_split_profile` follows the same pattern when Kimi kernel fixtures land. Freeze policy updated accordingly (header, §9, Global DoD); regen `--check` green, 8 self-tests green. |

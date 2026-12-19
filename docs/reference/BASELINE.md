@@ -12,6 +12,14 @@ are deferred to M00-T03, which needs Hopper hardware ([Q] Q-03).
 | Item | Value |
 |---|---|
 | Repository | `infire/` (nested git repository, untracked by the parent repo) |
+
+*Update (2026-12-19, after the baseline run):* `infire/` is now a submodule of
+the parent repo, pinned to our fork branch `openinfer` on
+`github.com/divedb/infire` (`43bb9ec`) — a four-line visibility-only diff over
+the `eab0079` recorded above (`pub mod rope`, `pub mod arch`, two `pub fn`),
+applied so the fixture harness can call that code directly (roadmap Q-14).
+Visibility keywords do not affect compilation output or behaviour, so the
+baseline results in this file remain valid for the fork commit.
 | Commit | `eab00796fc483c44d02a6d22a938896f872643e2` ("Initial commit", 2026-11-30 14:48:45 +0100) |
 | Workspace version | `2025.4.0` |
 | `Cargo.lock` SHA-256 | `1d2295b3fb801ae0112acff1f1cbbe93a66333f0f0eff2ebf172ddcb12abc8e6` |

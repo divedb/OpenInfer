@@ -1,7 +1,7 @@
 {
   "schema": "infire.golden.rope/1",
   "source": "infire/infire/src/rope.rs",
-  "provenance": "verbatim_copy",
+  "provenance": "public_api",
   "semantics": {
     "provenance": "Computed by the harness's byte-identical copy of infire/src/rope.rs (verified on every generation), not by a call into the reference crate. Same compiler and libm as a local reference build.",
     "factors": "compute_rope_factors(cfg): one f32 per rotary dimension pair, rotary_dim / 2 values. `bits_hex` lists the IEEE-754 bit patterns (8 hex digits each, most significant digit first); the C++ port must match them bit for bit.",

@@ -125,12 +125,6 @@ fn manifest_pins_the_reference_and_lists_every_file() {
 }
 
 #[test]
-fn verbatim_copies_match_the_reference() {
-    let reference = infire_harness::util::default_reference_dir();
-    infire_harness::reference::verify(&reference).expect("copies differ from the reference");
-}
-
-#[test]
 fn launch_copies_match_the_reference() {
     // The kernel launch table compares its copies and its evidence anchors on
     // every run; a failure there fails the generation.

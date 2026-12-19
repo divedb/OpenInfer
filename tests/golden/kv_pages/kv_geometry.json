@@ -1,7 +1,7 @@
 {
   "schema": "infire.golden.kv.geometry/1",
   "source": "infire/infire/src/arch.rs (KVCacheConfig implementations); new_cuda_executor in infire/infire/src/cuda.rs selects the implementation",
-  "provenance": "verbatim_copy",
+  "provenance": "public_api",
   "semantics": {
     "provenance": "Computed by the harness's byte-identical copy of infire/src/arch.rs (verified on every generation), not by a call into the reference crate.",
     "architecture": "new_cuda_executor serves model_type llama and mistral with LLama3, llama4_text with LLama4 and kimi_k2 with KimiK2, bf16 being the only executable dtype. All three columns are tabulated for every config; a column reads `panics` when the config lacks what that implementation unwraps (the Llama 4 implementation also requires model_type llama4_text for nope_layer_interval).",

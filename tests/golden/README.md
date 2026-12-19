@@ -95,8 +95,7 @@ make a failing `--check` pass.
 
 | provenance          | meaning                                                                                     | files                                   |
 | ------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `public_api`        | Returned by a public function of a reference crate, called by the harness.                   | most fixtures                           |
-| `verbatim_copy`     | Private reference code was copied byte for byte into the harness and run. `reference::verify` compares the copies with the reference on every run. | `rope/rope_factors.json`, `kv_pages/kv_geometry.json` |
+| `public_api`        | Returned by a public function of a reference crate, called by the harness.                   | most fixtures, incl. `rope/rope_factors.json` and `kv_pages/kv_geometry.json` (their modules were made public in our reference fork, Q-14) |
 | `static_extraction` | Read from the reference source text by the harness, not executed.                             | `kernel_launch/sites.json`              |
 | `documentation`     | Read by a person from cited source lines. The harness re-checks every cited line and cross-checks the value against the extracted inventory on each run. | `kernel_launch/llama3_dense.json`       |
 

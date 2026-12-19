@@ -1,0 +1,60 @@
+{
+  "schema": "infire.golden.tokenizer.meta/1",
+  "tokenizer": {
+    "name": "llama4-mock",
+    "origin": "reference mock bundle",
+    "path": "infire/infire-model-bundle/tests/llama4-mock-bundle/tokenizer.json",
+    "sha256": "2689aeb28f0397f71094f93c36e59b5c3a5f172ee8348de3f8da458dcab9bb5f",
+    "vocab_size_with_added_tokens": 12,
+    "vocab_size_model_only": 12,
+    "identical_content_to": "llama3-mock",
+    "identical_content_note": "When set, this tokenizer.json parses to the same JSON as the named tokenizer's, so its fixtures would be the same: read them from that directory."
+  },
+  "added_tokens": {},
+  "truncation": null,
+  "padding": null,
+  "normalizer": null,
+  "pre_tokenizer": {
+    "pretokenizers": [
+      {
+        "behavior": "Isolated",
+        "invert": false,
+        "pattern": {
+          "Regex": "(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"
+        },
+        "type": "Split"
+      },
+      {
+        "add_prefix_space": false,
+        "trim_offsets": true,
+        "type": "ByteLevel",
+        "use_regex": false
+      }
+    ],
+    "type": "Sequence"
+  },
+  "post_processor": {
+    "add_prefix_space": true,
+    "trim_offsets": false,
+    "type": "ByteLevel",
+    "use_regex": true
+  },
+  "decoder": {
+    "add_prefix_space": true,
+    "trim_offsets": true,
+    "type": "ByteLevel",
+    "use_regex": true
+  },
+  "model": {
+    "byte_fallback": false,
+    "continuing_subword_prefix": null,
+    "dropout": null,
+    "end_of_word_suffix": null,
+    "fuse_unk": false,
+    "ignore_merges": true,
+    "merges": 0,
+    "type": "BPE",
+    "unk_token": null,
+    "vocab": 12
+  }
+}

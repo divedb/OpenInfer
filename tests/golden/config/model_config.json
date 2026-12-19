@@ -1,0 +1,2461 @@
+{
+  "schema": "infire.golden.config.model_config/1",
+  "source": "infire/infire-model-bundle/src/model_config.rs",
+  "semantics": {
+    "input_json": "The exact text given to the parser. Floats are parsed from this text, so the C++ port must parse the same text.",
+    "parsing": "ModelBundle::open on a temporary directory holding input_json as config.json, the llama3 mock tokenizer.json and the llama3 mock weights. This is the only public route to ModelConfig::parse, which tries the nested text_config first and falls back to the flat config, then parses the Kimi K2 fields separately.",
+    "synthetic_configs": "Real-model values follow the published Hugging Face configs where known, with every field ModelConfig requires (attention_dropout, rms_norm_eps, use_cache, ...). They have not been checked against the parity checkpoints (roadmap Q-05).",
+    "config.*": "Every public field of ModelConfig in struct order. f32 fields are {bits, value}; `bits` (0x-prefixed IEEE-754) is the value to compare, `value` is Rust's shortest representation.",
+    "config.debug": "Rust Debug formatting of the parsed ModelConfig, for humans.",
+    "config.derived": "The public accessors of ModelConfig. `is_eos` is probed with a fixed token list. `rotary_dim` is reported as the string \"panics\" when the config is Kimi K2 without its Kimi fields, because the reference unwraps kimik2_specific there.",
+    "error": "`debug` is the Debug formatting of infire_model_bundle::Error and `message` its Display text. The C++ port must reject the same inputs; the message wording is documentation, not a contract."
+  },
+  "cases": [
+    {
+      "name": "llama3_1_8b_instruct",
+      "note": "Llama 3.1 8B Instruct config.json (flat, llama3 rope scaling, eos list)",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "Llama",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 128000,
+          "eos_token_id": [128001, 128008, 128009],
+          "head_dim": null,
+          "hidden_act": "Silu",
+          "hidden_size": 4096,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 14336,
+          "max_position_embeddings": 131072,
+          "mlp_bias": false,
+          "num_attention_heads": 32,
+          "num_hidden_layers": 32,
+          "num_key_value_heads": 8,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Llama3",
+            "factor": {"bits": "0x41000000", "value": 8.0},
+            "low_freq_factor": {"bits": "0x3f800000", "value": 1.0},
+            "high_freq_factor": {"bits": "0x40800000", "value": 4.0},
+            "original_max_position_embeddings": 8192
+          },
+          "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 128256,
+          "llama3_specific": {
+            "tie_word_embeddings": false
+          },
+          "llama4_specific": null,
+          "kimik2_specific": null
+        },
+        "derived": {
+          "is_llama3": true,
+          "is_llama4": false,
+          "is_kimi_k2": false,
+          "head_dim": 128,
+          "rotary_dim": 128,
+          "nope_layer_interval": null,
+          "use_qk_norm": false,
+          "num_local_experts": null,
+          "num_experts_per_tok": null,
+          "intermediate_size_mlp": null,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 128000,
+              "is_eos": false
+            },
+            {
+              "token": 128001,
+              "is_eos": true
+            },
+            {
+              "token": 128008,
+              "is_eos": true
+            },
+            {
+              "token": 128009,
+              "is_eos": true
+            },
+            {
+              "token": 128255,
+              "is_eos": false
+            },
+            {
+              "token": 128256,
+              "is_eos": false
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: Llama, attention_dropout: 0.0, bos_token_id: 128000, eos_token_id: [128001, 128008, 128009], head_dim: None, hidden_act: Silu, hidden_size: 4096, initializer_range: 0.02, intermediate_size: 14336, max_position_embeddings: 131072, mlp_bias: Some(false), num_attention_heads: 32, num_hidden_layers: 32, num_key_value_heads: 8, rms_norm_eps: 1e-5, rope_scaling: Some(Llama3(RopeScalingLLama3 { factor: 8.0, low_freq_factor: 1.0, high_freq_factor: 4.0, original_max_position_embeddings: 8192 })), rope_theta: 500000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 128256, llama3_specific: Some(Llama3SpecificConfig { tie_word_embeddings: false }), llama4_specific: None, kimik2_specific: None }"
+      }
+    },
+    {
+      "name": "llama3_1_70b_instruct",
+      "note": "Llama 3.1 70B Instruct",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 8192,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 28672,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 64,\n  \"num_hidden_layers\": 80,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "Llama",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 128000,
+          "eos_token_id": [128001, 128008, 128009],
+          "head_dim": null,
+          "hidden_act": "Silu",
+          "hidden_size": 8192,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 28672,
+          "max_position_embeddings": 131072,
+          "mlp_bias": false,
+          "num_attention_heads": 64,
+          "num_hidden_layers": 80,
+          "num_key_value_heads": 8,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Llama3",
+            "factor": {"bits": "0x41000000", "value": 8.0},
+            "low_freq_factor": {"bits": "0x3f800000", "value": 1.0},
+            "high_freq_factor": {"bits": "0x40800000", "value": 4.0},
+            "original_max_position_embeddings": 8192
+          },
+          "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 128256,
+          "llama3_specific": {
+            "tie_word_embeddings": false
+          },
+          "llama4_specific": null,
+          "kimik2_specific": null
+        },
+        "derived": {
+          "is_llama3": true,
+          "is_llama4": false,
+          "is_kimi_k2": false,
+          "head_dim": 128,
+          "rotary_dim": 128,
+          "nope_layer_interval": null,
+          "use_qk_norm": false,
+          "num_local_experts": null,
+          "num_experts_per_tok": null,
+          "intermediate_size_mlp": null,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 128000,
+              "is_eos": false
+            },
+            {
+              "token": 128001,
+              "is_eos": true
+            },
+            {
+              "token": 128008,
+              "is_eos": true
+            },
+            {
+              "token": 128009,
+              "is_eos": true
+            },
+            {
+              "token": 128255,
+              "is_eos": false
+            },
+            {
+              "token": 128256,
+              "is_eos": false
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: Llama, attention_dropout: 0.0, bos_token_id: 128000, eos_token_id: [128001, 128008, 128009], head_dim: None, hidden_act: Silu, hidden_size: 8192, initializer_range: 0.02, intermediate_size: 28672, max_position_embeddings: 131072, mlp_bias: Some(false), num_attention_heads: 64, num_hidden_layers: 80, num_key_value_heads: 8, rms_norm_eps: 1e-5, rope_scaling: Some(Llama3(RopeScalingLLama3 { factor: 8.0, low_freq_factor: 1.0, high_freq_factor: 4.0, original_max_position_embeddings: 8192 })), rope_theta: 500000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 128256, llama3_specific: Some(Llama3SpecificConfig { tie_word_embeddings: false }), llama4_specific: None, kimik2_specific: None }"
+      }
+    },
+    {
+      "name": "llama3_2_1b",
+      "note": "Llama 3.2 1B: tied embeddings, factor 32 (small model for SM80 tests)",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 2048,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 8192,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 16,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 32.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": true,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "Llama",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 128000,
+          "eos_token_id": [128001, 128008, 128009],
+          "head_dim": null,
+          "hidden_act": "Silu",
+          "hidden_size": 2048,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 8192,
+          "max_position_embeddings": 131072,
+          "mlp_bias": false,
+          "num_attention_heads": 32,
+          "num_hidden_layers": 16,
+          "num_key_value_heads": 8,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Llama3",
+            "factor": {"bits": "0x42000000", "value": 32.0},
+            "low_freq_factor": {"bits": "0x3f800000", "value": 1.0},
+            "high_freq_factor": {"bits": "0x40800000", "value": 4.0},
+            "original_max_position_embeddings": 8192
+          },
+          "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 128256,
+          "llama3_specific": {
+            "tie_word_embeddings": true
+          },
+          "llama4_specific": null,
+          "kimik2_specific": null
+        },
+        "derived": {
+          "is_llama3": true,
+          "is_llama4": false,
+          "is_kimi_k2": false,
+          "head_dim": 64,
+          "rotary_dim": 64,
+          "nope_layer_interval": null,
+          "use_qk_norm": false,
+          "num_local_experts": null,
+          "num_experts_per_tok": null,
+          "intermediate_size_mlp": null,
+          "tie_word_embeddings": true,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 128000,
+              "is_eos": false
+            },
+            {
+              "token": 128001,
+              "is_eos": true
+            },
+            {
+              "token": 128008,
+              "is_eos": true
+            },
+            {
+              "token": 128009,
+              "is_eos": true
+            },
+            {
+              "token": 128255,
+              "is_eos": false
+            },
+            {
+              "token": 128256,
+              "is_eos": false
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: Llama, attention_dropout: 0.0, bos_token_id: 128000, eos_token_id: [128001, 128008, 128009], head_dim: None, hidden_act: Silu, hidden_size: 2048, initializer_range: 0.02, intermediate_size: 8192, max_position_embeddings: 131072, mlp_bias: Some(false), num_attention_heads: 32, num_hidden_layers: 16, num_key_value_heads: 8, rms_norm_eps: 1e-5, rope_scaling: Some(Llama3(RopeScalingLLama3 { factor: 32.0, low_freq_factor: 1.0, high_freq_factor: 4.0, original_max_position_embeddings: 8192 })), rope_theta: 500000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 128256, llama3_specific: Some(Llama3SpecificConfig { tie_word_embeddings: true }), llama4_specific: None, kimik2_specific: None }"
+      }
+    },
+    {
+      "name": "llama3_no_rope_scaling",
+      "note": "rope_scaling absent",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 8192,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "Llama",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 128000,
+          "eos_token_id": [128001, 128008, 128009],
+          "head_dim": null,
+          "hidden_act": "Silu",
+          "hidden_size": 4096,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 14336,
+          "max_position_embeddings": 8192,
+          "mlp_bias": false,
+          "num_attention_heads": 32,
+          "num_hidden_layers": 32,
+          "num_key_value_heads": 8,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": null,
+          "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 128256,
+          "llama3_specific": {
+            "tie_word_embeddings": false
+          },
+          "llama4_specific": null,
+          "kimik2_specific": null
+        },
+        "derived": {
+          "is_llama3": true,
+          "is_llama4": false,
+          "is_kimi_k2": false,
+          "head_dim": 128,
+          "rotary_dim": 128,
+          "nope_layer_interval": null,
+          "use_qk_norm": false,
+          "num_local_experts": null,
+          "num_experts_per_tok": null,
+          "intermediate_size_mlp": null,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 128000,
+              "is_eos": false
+            },
+            {
+              "token": 128001,
+              "is_eos": true
+            },
+            {
+              "token": 128008,
+              "is_eos": true
+            },
+            {
+              "token": 128009,
+              "is_eos": true
+            },
+            {
+              "token": 128255,
+              "is_eos": false
+            },
+            {
+              "token": 128256,
+              "is_eos": false
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: Llama, attention_dropout: 0.0, bos_token_id: 128000, eos_token_id: [128001, 128008, 128009], head_dim: None, hidden_act: Silu, hidden_size: 4096, initializer_range: 0.02, intermediate_size: 14336, max_position_embeddings: 8192, mlp_bias: Some(false), num_attention_heads: 32, num_hidden_layers: 32, num_key_value_heads: 8, rms_norm_eps: 1e-5, rope_scaling: None, rope_theta: 500000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 128256, llama3_specific: Some(Llama3SpecificConfig { tie_word_embeddings: false }), llama4_specific: None, kimik2_specific: None }"
+      }
+    },
+    {
+      "name": "mistral_7b_instruct_v0_3",
+      "note": "model_type mistral (Llama code path), single eos value, `dtype` alias, no mlp_bias",
+      "input_json": "{\n  \"architectures\": [\n    \"MistralForCausalLM\"\n  ],\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 1,\n  \"dtype\": \"bfloat16\",\n  \"eos_token_id\": 2,\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 32768,\n  \"model_type\": \"mistral\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_theta\": 1000000.0,\n  \"sliding_window\": null,\n  \"use_cache\": true,\n  \"vocab_size\": 32768\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "Mistral",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 1,
+          "eos_token_id": [2],
+          "head_dim": null,
+          "hidden_act": "Silu",
+          "hidden_size": 4096,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 14336,
+          "max_position_embeddings": 32768,
+          "mlp_bias": null,
+          "num_attention_heads": 32,
+          "num_hidden_layers": 32,
+          "num_key_value_heads": 8,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": null,
+          "rope_theta": {"bits": "0x49742400", "value": 1000000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 32768,
+          "llama3_specific": null,
+          "llama4_specific": null,
+          "kimik2_specific": null
+        },
+        "derived": {
+          "is_llama3": false,
+          "is_llama4": false,
+          "is_kimi_k2": false,
+          "head_dim": 128,
+          "rotary_dim": 128,
+          "nope_layer_interval": null,
+          "use_qk_norm": false,
+          "num_local_experts": null,
+          "num_experts_per_tok": null,
+          "intermediate_size_mlp": null,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 2,
+              "is_eos": true
+            },
+            {
+              "token": 32767,
+              "is_eos": false
+            },
+            {
+              "token": 32768,
+              "is_eos": false
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: Mistral, attention_dropout: 0.0, bos_token_id: 1, eos_token_id: [2], head_dim: None, hidden_act: Silu, hidden_size: 4096, initializer_range: 0.02, intermediate_size: 14336, max_position_embeddings: 32768, mlp_bias: None, num_attention_heads: 32, num_hidden_layers: 32, num_key_value_heads: 8, rms_norm_eps: 1e-5, rope_scaling: None, rope_theta: 1000000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 32768, llama3_specific: None, llama4_specific: None, kimik2_specific: None }"
+      }
+    },
+    {
+      "name": "llama4_scout",
+      "note": "Llama 4 Scout: nested text_config, head_dim set",
+      "input_json": "{\n  \"architectures\": [\n    \"Llama4ForConditionalGeneration\"\n  ],\n  \"boi_token_index\": 200080,\n  \"eoi_token_index\": 200081,\n  \"image_token_index\": 200092,\n  \"model_type\": \"llama4\",\n  \"text_config\": {\n    \"_attn_implementation_autoset\": true,\n    \"attention_bias\": false,\n    \"attention_chunk_size\": 8192,\n    \"attention_dropout\": 0.0,\n    \"bos_token_id\": 200000,\n    \"eos_token_id\": [\n      200001,\n      200007,\n      200008\n    ],\n    \"for_llm_compressor\": false,\n    \"head_dim\": 128,\n    \"hidden_act\": \"silu\",\n    \"hidden_size\": 5120,\n    \"initializer_range\": 0.02,\n    \"interleave_moe_layer_step\": 1,\n    \"intermediate_size\": 8192,\n    \"intermediate_size_mlp\": 16384,\n    \"max_position_embeddings\": 10485760,\n    \"model_type\": \"llama4_text\",\n    \"no_rope_layers\": [],\n    \"num_attention_heads\": 40,\n    \"num_experts_per_tok\": 1,\n    \"num_hidden_layers\": 48,\n    \"num_key_value_heads\": 8,\n    \"num_local_experts\": 16,\n    \"output_router_logits\": false,\n    \"pad_token_id\": 200018,\n    \"rms_norm_eps\": 0.00001,\n    \"rope_scaling\": {\n      \"factor\": 16.0,\n      \"high_freq_factor\": 1.0,\n      \"low_freq_factor\": 1.0,\n      \"original_max_position_embeddings\": 8192,\n      \"rope_type\": \"llama3\"\n    },\n    \"rope_theta\": 500000.0,\n    \"router_aux_loss_coef\": 0.001,\n    \"router_jitter_noise\": 0.0,\n    \"torch_dtype\": \"bfloat16\",\n    \"use_cache\": true,\n    \"use_qk_norm\": true,\n    \"vocab_size\": 202048\n  },\n  \"torch_dtype\": \"bfloat16\",\n  \"vision_config\": {\n    \"hidden_size\": 1408,\n    \"model_type\": \"llama4_vision_model\"\n  }\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "Llama4Text",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 200000,
+          "eos_token_id": [200001, 200007, 200008],
+          "head_dim": 128,
+          "hidden_act": "Silu",
+          "hidden_size": 5120,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 8192,
+          "max_position_embeddings": 10485760,
+          "mlp_bias": null,
+          "num_attention_heads": 40,
+          "num_hidden_layers": 48,
+          "num_key_value_heads": 8,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Llama3",
+            "factor": {"bits": "0x41800000", "value": 16.0},
+            "low_freq_factor": {"bits": "0x3f800000", "value": 1.0},
+            "high_freq_factor": {"bits": "0x3f800000", "value": 1.0},
+            "original_max_position_embeddings": 8192
+          },
+          "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 202048,
+          "llama3_specific": null,
+          "llama4_specific": {
+            "attention_chunk_size": 8192,
+            "interleave_moe_layer_step": 1,
+            "intermediate_size_mlp": 16384,
+            "num_experts_per_tok": 1,
+            "num_local_experts": 16,
+            "output_router_logits": false,
+            "router_aux_loss_coef": {"bits": "0x3a83126f", "value": 0.001},
+            "router_jitter_noise": {"bits": "0x00000000", "value": 0.0},
+            "use_qk_norm": true
+          },
+          "kimik2_specific": null
+        },
+        "derived": {
+          "is_llama3": false,
+          "is_llama4": true,
+          "is_kimi_k2": false,
+          "head_dim": 128,
+          "rotary_dim": 128,
+          "nope_layer_interval": 4,
+          "use_qk_norm": true,
+          "num_local_experts": 16,
+          "num_experts_per_tok": 1,
+          "intermediate_size_mlp": 16384,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 200000,
+              "is_eos": false
+            },
+            {
+              "token": 200001,
+              "is_eos": true
+            },
+            {
+              "token": 200007,
+              "is_eos": true
+            },
+            {
+              "token": 200008,
+              "is_eos": true
+            },
+            {
+              "token": 202047,
+              "is_eos": false
+            },
+            {
+              "token": 202048,
+              "is_eos": false
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: Llama4Text, attention_dropout: 0.0, bos_token_id: 200000, eos_token_id: [200001, 200007, 200008], head_dim: Some(128), hidden_act: Silu, hidden_size: 5120, initializer_range: 0.02, intermediate_size: 8192, max_position_embeddings: 10485760, mlp_bias: None, num_attention_heads: 40, num_hidden_layers: 48, num_key_value_heads: 8, rms_norm_eps: 1e-5, rope_scaling: Some(Llama3(RopeScalingLLama3 { factor: 16.0, low_freq_factor: 1.0, high_freq_factor: 1.0, original_max_position_embeddings: 8192 })), rope_theta: 500000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 202048, llama3_specific: None, llama4_specific: Some(Llama4SpecificConfig { attention_chunk_size: 8192, interleave_moe_layer_step: 1, intermediate_size_mlp: 16384, num_experts_per_tok: 1, num_local_experts: 16, output_router_logits: false, router_aux_loss_coef: 0.001, router_jitter_noise: 0.0, use_qk_norm: true }), kimik2_specific: None }"
+      }
+    },
+    {
+      "name": "llama4_maverick",
+      "note": "Llama 4 Maverick: 128 experts, 2 per token",
+      "input_json": "{\n  \"architectures\": [\n    \"Llama4ForConditionalGeneration\"\n  ],\n  \"model_type\": \"llama4\",\n  \"text_config\": {\n    \"_attn_implementation_autoset\": true,\n    \"attention_bias\": false,\n    \"attention_chunk_size\": 8192,\n    \"attention_dropout\": 0.0,\n    \"bos_token_id\": 200000,\n    \"eos_token_id\": [\n      200001,\n      200007,\n      200008\n    ],\n    \"for_llm_compressor\": false,\n    \"head_dim\": 128,\n    \"hidden_act\": \"silu\",\n    \"hidden_size\": 5120,\n    \"initializer_range\": 0.02,\n    \"interleave_moe_layer_step\": 1,\n    \"intermediate_size\": 8192,\n    \"intermediate_size_mlp\": 8192,\n    \"max_position_embeddings\": 10485760,\n    \"model_type\": \"llama4_text\",\n    \"no_rope_layers\": [],\n    \"num_attention_heads\": 40,\n    \"num_experts_per_tok\": 2,\n    \"num_hidden_layers\": 48,\n    \"num_key_value_heads\": 8,\n    \"num_local_experts\": 128,\n    \"output_router_logits\": false,\n    \"pad_token_id\": 200018,\n    \"rms_norm_eps\": 0.00001,\n    \"rope_scaling\": {\n      \"factor\": 16.0,\n      \"high_freq_factor\": 1.0,\n      \"low_freq_factor\": 1.0,\n      \"original_max_position_embeddings\": 8192,\n      \"rope_type\": \"llama3\"\n    },\n    \"rope_theta\": 500000.0,\n    \"router_aux_loss_coef\": 0.001,\n    \"router_jitter_noise\": 0.0,\n    \"torch_dtype\": \"bfloat16\",\n    \"use_cache\": true,\n    \"use_qk_norm\": true,\n    \"vocab_size\": 202048\n  }\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "Llama4Text",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 200000,
+          "eos_token_id": [200001, 200007, 200008],
+          "head_dim": 128,
+          "hidden_act": "Silu",
+          "hidden_size": 5120,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 8192,
+          "max_position_embeddings": 10485760,
+          "mlp_bias": null,
+          "num_attention_heads": 40,
+          "num_hidden_layers": 48,
+          "num_key_value_heads": 8,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Llama3",
+            "factor": {"bits": "0x41800000", "value": 16.0},
+            "low_freq_factor": {"bits": "0x3f800000", "value": 1.0},
+            "high_freq_factor": {"bits": "0x3f800000", "value": 1.0},
+            "original_max_position_embeddings": 8192
+          },
+          "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 202048,
+          "llama3_specific": null,
+          "llama4_specific": {
+            "attention_chunk_size": 8192,
+            "interleave_moe_layer_step": 1,
+            "intermediate_size_mlp": 8192,
+            "num_experts_per_tok": 2,
+            "num_local_experts": 128,
+            "output_router_logits": false,
+            "router_aux_loss_coef": {"bits": "0x3a83126f", "value": 0.001},
+            "router_jitter_noise": {"bits": "0x00000000", "value": 0.0},
+            "use_qk_norm": true
+          },
+          "kimik2_specific": null
+        },
+        "derived": {
+          "is_llama3": false,
+          "is_llama4": true,
+          "is_kimi_k2": false,
+          "head_dim": 128,
+          "rotary_dim": 128,
+          "nope_layer_interval": 4,
+          "use_qk_norm": true,
+          "num_local_experts": 128,
+          "num_experts_per_tok": 2,
+          "intermediate_size_mlp": 8192,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 200000,
+              "is_eos": false
+            },
+            {
+              "token": 200001,
+              "is_eos": true
+            },
+            {
+              "token": 200007,
+              "is_eos": true
+            },
+            {
+              "token": 200008,
+              "is_eos": true
+            },
+            {
+              "token": 202047,
+              "is_eos": false
+            },
+            {
+              "token": 202048,
+              "is_eos": false
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: Llama4Text, attention_dropout: 0.0, bos_token_id: 200000, eos_token_id: [200001, 200007, 200008], head_dim: Some(128), hidden_act: Silu, hidden_size: 5120, initializer_range: 0.02, intermediate_size: 8192, max_position_embeddings: 10485760, mlp_bias: None, num_attention_heads: 40, num_hidden_layers: 48, num_key_value_heads: 8, rms_norm_eps: 1e-5, rope_scaling: Some(Llama3(RopeScalingLLama3 { factor: 16.0, low_freq_factor: 1.0, high_freq_factor: 1.0, original_max_position_embeddings: 8192 })), rope_theta: 500000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 202048, llama3_specific: None, llama4_specific: Some(Llama4SpecificConfig { attention_chunk_size: 8192, interleave_moe_layer_step: 1, intermediate_size_mlp: 8192, num_experts_per_tok: 2, num_local_experts: 128, output_router_logits: false, router_aux_loss_coef: 0.001, router_jitter_noise: 0.0, use_qk_norm: true }), kimik2_specific: None }"
+      }
+    },
+    {
+      "name": "kimi_k2_flat",
+      "note": "Kimi K2 with all fields at the top level, YaRN rope scaling active",
+      "input_json": "{\n  \"architectures\": [\n    \"DeepseekV3ForCausalLM\"\n  ],\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 163840,\n  \"eos_token_id\": 163840,\n  \"first_k_dense_replace\": 1,\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 7168,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 18432,\n  \"kv_lora_rank\": 512,\n  \"max_position_embeddings\": 262144,\n  \"model_type\": \"kimi_k2\",\n  \"moe_intermediate_size\": 2048,\n  \"n_routed_experts\": 384,\n  \"n_shared_experts\": 1,\n  \"norm_topk_prob\": true,\n  \"num_attention_heads\": 64,\n  \"num_experts_per_tok\": 8,\n  \"num_hidden_layers\": 61,\n  \"num_key_value_heads\": 1,\n  \"q_lora_rank\": 1536,\n  \"qk_nope_head_dim\": 128,\n  \"qk_rope_head_dim\": 64,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"beta_fast\": 32,\n    \"beta_slow\": 1,\n    \"factor\": 32,\n    \"mscale\": 1.0,\n    \"mscale_all_dim\": 16,\n    \"original_max_position_embeddings\": 4096,\n    \"rope_type\": \"yarn\"\n  },\n  \"rope_theta\": 50000.0,\n  \"routed_scaling_factor\": 2.5,\n  \"scoring_func\": \"sigmoid\",\n  \"torch_dtype\": \"bfloat16\",\n  \"use_cache\": true,\n  \"v_head_dim\": 128,\n  \"vocab_size\": 163840\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "KimiK2",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 163840,
+          "eos_token_id": [163840],
+          "head_dim": null,
+          "hidden_act": "Silu",
+          "hidden_size": 7168,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 18432,
+          "max_position_embeddings": 262144,
+          "mlp_bias": null,
+          "num_attention_heads": 64,
+          "num_hidden_layers": 61,
+          "num_key_value_heads": 1,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Yarn",
+            "beta_fast": {"bits": "0x42000000", "value": 32.0},
+            "beta_slow": {"bits": "0x3f800000", "value": 1.0},
+            "factor": {"bits": "0x42000000", "value": 32.0},
+            "mscale": {"bits": "0x3f800000", "value": 1.0},
+            "mscale_all_dim": {"bits": "0x41800000", "value": 16.0},
+            "original_max_position_embeddings": 4096
+          },
+          "rope_theta": {"bits": "0x47435000", "value": 50000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 163840,
+          "llama3_specific": null,
+          "llama4_specific": null,
+          "kimik2_specific": {
+            "q_lora_rank": 1536,
+            "kv_lora_rank": 512,
+            "qk_rope_head_dim": 64,
+            "qk_nope_head_dim": 128,
+            "v_head_dim": 128,
+            "n_routed_experts": 384,
+            "n_shared_experts": 1,
+            "moe_intermediate_size": 2048,
+            "num_experts_per_tok": 8,
+            "first_k_dense_replace": 1,
+            "scoring_func": "Sigmoid",
+            "routed_scaling_factor": {"bits": "0x40200000", "value": 2.5},
+            "norm_topk_prob": true
+          }
+        },
+        "derived": {
+          "is_llama3": false,
+          "is_llama4": false,
+          "is_kimi_k2": true,
+          "head_dim": 112,
+          "rotary_dim": 64,
+          "nope_layer_interval": null,
+          "use_qk_norm": false,
+          "num_local_experts": 384,
+          "num_experts_per_tok": 8,
+          "intermediate_size_mlp": 2048,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 163839,
+              "is_eos": false
+            },
+            {
+              "token": 163840,
+              "is_eos": true
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: KimiK2, attention_dropout: 0.0, bos_token_id: 163840, eos_token_id: [163840], head_dim: None, hidden_act: Silu, hidden_size: 7168, initializer_range: 0.02, intermediate_size: 18432, max_position_embeddings: 262144, mlp_bias: None, num_attention_heads: 64, num_hidden_layers: 61, num_key_value_heads: 1, rms_norm_eps: 1e-5, rope_scaling: Some(Yarn(RopeScalingYarn { beta_fast: 32.0, beta_slow: 1.0, factor: 32.0, mscale: 1.0, mscale_all_dim: 16.0, original_max_position_embeddings: 4096 })), rope_theta: 50000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 163840, llama3_specific: None, llama4_specific: None, kimik2_specific: Some(Kimi2SpecificConfig { q_lora_rank: 1536, kv_lora_rank: 512, qk_rope_head_dim: 64, qk_nope_head_dim: 128, v_head_dim: 128, n_routed_experts: 384, n_shared_experts: 1, moe_intermediate_size: 2048, num_experts_per_tok: 8, first_k_dense_replace: 1, scoring_func: Sigmoid, routed_scaling_factor: 2.5, norm_topk_prob: true }) }"
+      }
+    },
+    {
+      "name": "kimi_k2_nested_text_config",
+      "note": "Kimi K2 with the language model config nested under text_config",
+      "input_json": "{\n  \"model_type\": \"kimi_k2\",\n  \"text_config\": {\n    \"architectures\": [\n      \"DeepseekV3ForCausalLM\"\n    ],\n    \"attention_dropout\": 0.0,\n    \"bos_token_id\": 163840,\n    \"eos_token_id\": 163840,\n    \"first_k_dense_replace\": 1,\n    \"hidden_act\": \"silu\",\n    \"hidden_size\": 7168,\n    \"initializer_range\": 0.02,\n    \"intermediate_size\": 18432,\n    \"kv_lora_rank\": 512,\n    \"max_position_embeddings\": 262144,\n    \"model_type\": \"kimi_k2\",\n    \"moe_intermediate_size\": 2048,\n    \"n_routed_experts\": 384,\n    \"n_shared_experts\": 1,\n    \"norm_topk_prob\": true,\n    \"num_attention_heads\": 64,\n    \"num_experts_per_tok\": 8,\n    \"num_hidden_layers\": 61,\n    \"num_key_value_heads\": 1,\n    \"q_lora_rank\": 1536,\n    \"qk_nope_head_dim\": 128,\n    \"qk_rope_head_dim\": 64,\n    \"rms_norm_eps\": 0.00001,\n    \"rope_scaling\": {\n      \"beta_fast\": 32,\n      \"beta_slow\": 1,\n      \"factor\": 32,\n      \"mscale\": 1.0,\n      \"mscale_all_dim\": 16,\n      \"original_max_position_embeddings\": 4096,\n      \"rope_type\": \"yarn\"\n    },\n    \"rope_theta\": 50000.0,\n    \"routed_scaling_factor\": 2.5,\n    \"scoring_func\": \"sigmoid\",\n    \"torch_dtype\": \"bfloat16\",\n    \"use_cache\": true,\n    \"v_head_dim\": 128,\n    \"vocab_size\": 163840\n  }\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "KimiK2",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 163840,
+          "eos_token_id": [163840],
+          "head_dim": null,
+          "hidden_act": "Silu",
+          "hidden_size": 7168,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 18432,
+          "max_position_embeddings": 262144,
+          "mlp_bias": null,
+          "num_attention_heads": 64,
+          "num_hidden_layers": 61,
+          "num_key_value_heads": 1,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Yarn",
+            "beta_fast": {"bits": "0x42000000", "value": 32.0},
+            "beta_slow": {"bits": "0x3f800000", "value": 1.0},
+            "factor": {"bits": "0x42000000", "value": 32.0},
+            "mscale": {"bits": "0x3f800000", "value": 1.0},
+            "mscale_all_dim": {"bits": "0x41800000", "value": 16.0},
+            "original_max_position_embeddings": 4096
+          },
+          "rope_theta": {"bits": "0x47435000", "value": 50000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 163840,
+          "llama3_specific": null,
+          "llama4_specific": null,
+          "kimik2_specific": {
+            "q_lora_rank": 1536,
+            "kv_lora_rank": 512,
+            "qk_rope_head_dim": 64,
+            "qk_nope_head_dim": 128,
+            "v_head_dim": 128,
+            "n_routed_experts": 384,
+            "n_shared_experts": 1,
+            "moe_intermediate_size": 2048,
+            "num_experts_per_tok": 8,
+            "first_k_dense_replace": 1,
+            "scoring_func": "Sigmoid",
+            "routed_scaling_factor": {"bits": "0x40200000", "value": 2.5},
+            "norm_topk_prob": true
+          }
+        },
+        "derived": {
+          "is_llama3": false,
+          "is_llama4": false,
+          "is_kimi_k2": true,
+          "head_dim": 112,
+          "rotary_dim": 64,
+          "nope_layer_interval": null,
+          "use_qk_norm": false,
+          "num_local_experts": 384,
+          "num_experts_per_tok": 8,
+          "intermediate_size_mlp": 2048,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 163839,
+              "is_eos": false
+            },
+            {
+              "token": 163840,
+              "is_eos": true
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: KimiK2, attention_dropout: 0.0, bos_token_id: 163840, eos_token_id: [163840], head_dim: None, hidden_act: Silu, hidden_size: 7168, initializer_range: 0.02, intermediate_size: 18432, max_position_embeddings: 262144, mlp_bias: None, num_attention_heads: 64, num_hidden_layers: 61, num_key_value_heads: 1, rms_norm_eps: 1e-5, rope_scaling: Some(Yarn(RopeScalingYarn { beta_fast: 32.0, beta_slow: 1.0, factor: 32.0, mscale: 1.0, mscale_all_dim: 16.0, original_max_position_embeddings: 4096 })), rope_theta: 50000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 163840, llama3_specific: None, llama4_specific: None, kimik2_specific: Some(Kimi2SpecificConfig { q_lora_rank: 1536, kv_lora_rank: 512, qk_rope_head_dim: 64, qk_nope_head_dim: 128, v_head_dim: 128, n_routed_experts: 384, n_shared_experts: 1, moe_intermediate_size: 2048, num_experts_per_tok: 8, first_k_dense_replace: 1, scoring_func: Sigmoid, routed_scaling_factor: 2.5, norm_topk_prob: true }) }"
+      }
+    },
+    {
+      "name": "kimi_k2_defaults",
+      "note": "routed_scaling_factor and norm_topk_prob omitted (defaults 1.0 / true), softmax scoring",
+      "input_json": "{\n  \"architectures\": [\n    \"DeepseekV3ForCausalLM\"\n  ],\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 163840,\n  \"eos_token_id\": 163840,\n  \"first_k_dense_replace\": 1,\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 7168,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 18432,\n  \"kv_lora_rank\": 512,\n  \"max_position_embeddings\": 262144,\n  \"model_type\": \"kimi_k2\",\n  \"moe_intermediate_size\": 2048,\n  \"n_routed_experts\": 384,\n  \"n_shared_experts\": 1,\n  \"num_attention_heads\": 64,\n  \"num_experts_per_tok\": 8,\n  \"num_hidden_layers\": 61,\n  \"num_key_value_heads\": 1,\n  \"q_lora_rank\": 1536,\n  \"qk_nope_head_dim\": 128,\n  \"qk_rope_head_dim\": 64,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"beta_fast\": 32,\n    \"beta_slow\": 1,\n    \"factor\": 32,\n    \"mscale\": 1.0,\n    \"mscale_all_dim\": 16,\n    \"original_max_position_embeddings\": 4096,\n    \"rope_type\": \"yarn\"\n  },\n  \"rope_theta\": 50000.0,\n  \"scoring_func\": \"softmax\",\n  \"torch_dtype\": \"bfloat16\",\n  \"use_cache\": true,\n  \"v_head_dim\": 128,\n  \"vocab_size\": 163840\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "KimiK2",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 163840,
+          "eos_token_id": [163840],
+          "head_dim": null,
+          "hidden_act": "Silu",
+          "hidden_size": 7168,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 18432,
+          "max_position_embeddings": 262144,
+          "mlp_bias": null,
+          "num_attention_heads": 64,
+          "num_hidden_layers": 61,
+          "num_key_value_heads": 1,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Yarn",
+            "beta_fast": {"bits": "0x42000000", "value": 32.0},
+            "beta_slow": {"bits": "0x3f800000", "value": 1.0},
+            "factor": {"bits": "0x42000000", "value": 32.0},
+            "mscale": {"bits": "0x3f800000", "value": 1.0},
+            "mscale_all_dim": {"bits": "0x41800000", "value": 16.0},
+            "original_max_position_embeddings": 4096
+          },
+          "rope_theta": {"bits": "0x47435000", "value": 50000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 163840,
+          "llama3_specific": null,
+          "llama4_specific": null,
+          "kimik2_specific": {
+            "q_lora_rank": 1536,
+            "kv_lora_rank": 512,
+            "qk_rope_head_dim": 64,
+            "qk_nope_head_dim": 128,
+            "v_head_dim": 128,
+            "n_routed_experts": 384,
+            "n_shared_experts": 1,
+            "moe_intermediate_size": 2048,
+            "num_experts_per_tok": 8,
+            "first_k_dense_replace": 1,
+            "scoring_func": "Softmax",
+            "routed_scaling_factor": {"bits": "0x3f800000", "value": 1.0},
+            "norm_topk_prob": true
+          }
+        },
+        "derived": {
+          "is_llama3": false,
+          "is_llama4": false,
+          "is_kimi_k2": true,
+          "head_dim": 112,
+          "rotary_dim": 64,
+          "nope_layer_interval": null,
+          "use_qk_norm": false,
+          "num_local_experts": 384,
+          "num_experts_per_tok": 8,
+          "intermediate_size_mlp": 2048,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 163839,
+              "is_eos": false
+            },
+            {
+              "token": 163840,
+              "is_eos": true
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: KimiK2, attention_dropout: 0.0, bos_token_id: 163840, eos_token_id: [163840], head_dim: None, hidden_act: Silu, hidden_size: 7168, initializer_range: 0.02, intermediate_size: 18432, max_position_embeddings: 262144, mlp_bias: None, num_attention_heads: 64, num_hidden_layers: 61, num_key_value_heads: 1, rms_norm_eps: 1e-5, rope_scaling: Some(Yarn(RopeScalingYarn { beta_fast: 32.0, beta_slow: 1.0, factor: 32.0, mscale: 1.0, mscale_all_dim: 16.0, original_max_position_embeddings: 4096 })), rope_theta: 50000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 163840, llama3_specific: None, llama4_specific: None, kimik2_specific: Some(Kimi2SpecificConfig { q_lora_rank: 1536, kv_lora_rank: 512, qk_rope_head_dim: 64, qk_nope_head_dim: 128, v_head_dim: 128, n_routed_experts: 384, n_shared_experts: 1, moe_intermediate_size: 2048, num_experts_per_tok: 8, first_k_dense_replace: 1, scoring_func: Softmax, routed_scaling_factor: 1.0, norm_topk_prob: true }) }"
+      }
+    },
+    {
+      "name": "kimi_k2_yarn_inactive",
+      "note": "original_max_position_embeddings equals max_position_embeddings, so YaRN scaling is inactive",
+      "input_json": "{\n  \"architectures\": [\n    \"DeepseekV3ForCausalLM\"\n  ],\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 163840,\n  \"eos_token_id\": 163840,\n  \"first_k_dense_replace\": 1,\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 7168,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 18432,\n  \"kv_lora_rank\": 512,\n  \"max_position_embeddings\": 4096,\n  \"model_type\": \"kimi_k2\",\n  \"moe_intermediate_size\": 2048,\n  \"n_routed_experts\": 384,\n  \"n_shared_experts\": 1,\n  \"norm_topk_prob\": true,\n  \"num_attention_heads\": 64,\n  \"num_experts_per_tok\": 8,\n  \"num_hidden_layers\": 61,\n  \"num_key_value_heads\": 1,\n  \"q_lora_rank\": 1536,\n  \"qk_nope_head_dim\": 128,\n  \"qk_rope_head_dim\": 64,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"beta_fast\": 32,\n    \"beta_slow\": 1,\n    \"factor\": 32,\n    \"mscale\": 1.0,\n    \"mscale_all_dim\": 16,\n    \"original_max_position_embeddings\": 4096,\n    \"rope_type\": \"yarn\"\n  },\n  \"rope_theta\": 50000.0,\n  \"routed_scaling_factor\": 2.5,\n  \"scoring_func\": \"sigmoid\",\n  \"torch_dtype\": \"bfloat16\",\n  \"use_cache\": true,\n  \"v_head_dim\": 128,\n  \"vocab_size\": 163840\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "KimiK2",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 163840,
+          "eos_token_id": [163840],
+          "head_dim": null,
+          "hidden_act": "Silu",
+          "hidden_size": 7168,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 18432,
+          "max_position_embeddings": 4096,
+          "mlp_bias": null,
+          "num_attention_heads": 64,
+          "num_hidden_layers": 61,
+          "num_key_value_heads": 1,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Yarn",
+            "beta_fast": {"bits": "0x42000000", "value": 32.0},
+            "beta_slow": {"bits": "0x3f800000", "value": 1.0},
+            "factor": {"bits": "0x42000000", "value": 32.0},
+            "mscale": {"bits": "0x3f800000", "value": 1.0},
+            "mscale_all_dim": {"bits": "0x41800000", "value": 16.0},
+            "original_max_position_embeddings": 4096
+          },
+          "rope_theta": {"bits": "0x47435000", "value": 50000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 163840,
+          "llama3_specific": null,
+          "llama4_specific": null,
+          "kimik2_specific": {
+            "q_lora_rank": 1536,
+            "kv_lora_rank": 512,
+            "qk_rope_head_dim": 64,
+            "qk_nope_head_dim": 128,
+            "v_head_dim": 128,
+            "n_routed_experts": 384,
+            "n_shared_experts": 1,
+            "moe_intermediate_size": 2048,
+            "num_experts_per_tok": 8,
+            "first_k_dense_replace": 1,
+            "scoring_func": "Sigmoid",
+            "routed_scaling_factor": {"bits": "0x40200000", "value": 2.5},
+            "norm_topk_prob": true
+          }
+        },
+        "derived": {
+          "is_llama3": false,
+          "is_llama4": false,
+          "is_kimi_k2": true,
+          "head_dim": 112,
+          "rotary_dim": 64,
+          "nope_layer_interval": null,
+          "use_qk_norm": false,
+          "num_local_experts": 384,
+          "num_experts_per_tok": 8,
+          "intermediate_size_mlp": 2048,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 163839,
+              "is_eos": false
+            },
+            {
+              "token": 163840,
+              "is_eos": true
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: KimiK2, attention_dropout: 0.0, bos_token_id: 163840, eos_token_id: [163840], head_dim: None, hidden_act: Silu, hidden_size: 7168, initializer_range: 0.02, intermediate_size: 18432, max_position_embeddings: 4096, mlp_bias: None, num_attention_heads: 64, num_hidden_layers: 61, num_key_value_heads: 1, rms_norm_eps: 1e-5, rope_scaling: Some(Yarn(RopeScalingYarn { beta_fast: 32.0, beta_slow: 1.0, factor: 32.0, mscale: 1.0, mscale_all_dim: 16.0, original_max_position_embeddings: 4096 })), rope_theta: 50000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 163840, llama3_specific: None, llama4_specific: None, kimik2_specific: Some(Kimi2SpecificConfig { q_lora_rank: 1536, kv_lora_rank: 512, qk_rope_head_dim: 64, qk_nope_head_dim: 128, v_head_dim: 128, n_routed_experts: 384, n_shared_experts: 1, moe_intermediate_size: 2048, num_experts_per_tok: 8, first_k_dense_replace: 1, scoring_func: Sigmoid, routed_scaling_factor: 2.5, norm_topk_prob: true }) }"
+      }
+    },
+    {
+      "name": "llama3_yarn_scaling",
+      "note": "untagged rope_scaling resolves to the Yarn variant",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"beta_fast\": 32,\n    \"beta_slow\": 1,\n    \"factor\": 32,\n    \"mscale\": 1.0,\n    \"mscale_all_dim\": 16,\n    \"original_max_position_embeddings\": 4096,\n    \"rope_type\": \"yarn\"\n  },\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "Llama",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 128000,
+          "eos_token_id": [128001, 128008, 128009],
+          "head_dim": null,
+          "hidden_act": "Silu",
+          "hidden_size": 4096,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 14336,
+          "max_position_embeddings": 131072,
+          "mlp_bias": false,
+          "num_attention_heads": 32,
+          "num_hidden_layers": 32,
+          "num_key_value_heads": 8,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Yarn",
+            "beta_fast": {"bits": "0x42000000", "value": 32.0},
+            "beta_slow": {"bits": "0x3f800000", "value": 1.0},
+            "factor": {"bits": "0x42000000", "value": 32.0},
+            "mscale": {"bits": "0x3f800000", "value": 1.0},
+            "mscale_all_dim": {"bits": "0x41800000", "value": 16.0},
+            "original_max_position_embeddings": 4096
+          },
+          "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 128256,
+          "llama3_specific": {
+            "tie_word_embeddings": false
+          },
+          "llama4_specific": null,
+          "kimik2_specific": null
+        },
+        "derived": {
+          "is_llama3": true,
+          "is_llama4": false,
+          "is_kimi_k2": false,
+          "head_dim": 128,
+          "rotary_dim": 128,
+          "nope_layer_interval": null,
+          "use_qk_norm": false,
+          "num_local_experts": null,
+          "num_experts_per_tok": null,
+          "intermediate_size_mlp": null,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 128000,
+              "is_eos": false
+            },
+            {
+              "token": 128001,
+              "is_eos": true
+            },
+            {
+              "token": 128008,
+              "is_eos": true
+            },
+            {
+              "token": 128009,
+              "is_eos": true
+            },
+            {
+              "token": 128255,
+              "is_eos": false
+            },
+            {
+              "token": 128256,
+              "is_eos": false
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: Llama, attention_dropout: 0.0, bos_token_id: 128000, eos_token_id: [128001, 128008, 128009], head_dim: None, hidden_act: Silu, hidden_size: 4096, initializer_range: 0.02, intermediate_size: 14336, max_position_embeddings: 131072, mlp_bias: Some(false), num_attention_heads: 32, num_hidden_layers: 32, num_key_value_heads: 8, rms_norm_eps: 1e-5, rope_scaling: Some(Yarn(RopeScalingYarn { beta_fast: 32.0, beta_slow: 1.0, factor: 32.0, mscale: 1.0, mscale_all_dim: 16.0, original_max_position_embeddings: 4096 })), rope_theta: 500000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 128256, llama3_specific: Some(Llama3SpecificConfig { tie_word_embeddings: false }), llama4_specific: None, kimik2_specific: None }"
+      }
+    },
+    {
+      "name": "llama3_rope_scaling_inactive",
+      "note": "original_max_position_embeddings equals max_position_embeddings",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 131072,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "Llama",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 128000,
+          "eos_token_id": [128001, 128008, 128009],
+          "head_dim": null,
+          "hidden_act": "Silu",
+          "hidden_size": 4096,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 14336,
+          "max_position_embeddings": 131072,
+          "mlp_bias": false,
+          "num_attention_heads": 32,
+          "num_hidden_layers": 32,
+          "num_key_value_heads": 8,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Llama3",
+            "factor": {"bits": "0x41000000", "value": 8.0},
+            "low_freq_factor": {"bits": "0x3f800000", "value": 1.0},
+            "high_freq_factor": {"bits": "0x40800000", "value": 4.0},
+            "original_max_position_embeddings": 131072
+          },
+          "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 128256,
+          "llama3_specific": {
+            "tie_word_embeddings": false
+          },
+          "llama4_specific": null,
+          "kimik2_specific": null
+        },
+        "derived": {
+          "is_llama3": true,
+          "is_llama4": false,
+          "is_kimi_k2": false,
+          "head_dim": 128,
+          "rotary_dim": 128,
+          "nope_layer_interval": null,
+          "use_qk_norm": false,
+          "num_local_experts": null,
+          "num_experts_per_tok": null,
+          "intermediate_size_mlp": null,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 128000,
+              "is_eos": false
+            },
+            {
+              "token": 128001,
+              "is_eos": true
+            },
+            {
+              "token": 128008,
+              "is_eos": true
+            },
+            {
+              "token": 128009,
+              "is_eos": true
+            },
+            {
+              "token": 128255,
+              "is_eos": false
+            },
+            {
+              "token": 128256,
+              "is_eos": false
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: Llama, attention_dropout: 0.0, bos_token_id: 128000, eos_token_id: [128001, 128008, 128009], head_dim: None, hidden_act: Silu, hidden_size: 4096, initializer_range: 0.02, intermediate_size: 14336, max_position_embeddings: 131072, mlp_bias: Some(false), num_attention_heads: 32, num_hidden_layers: 32, num_key_value_heads: 8, rms_norm_eps: 1e-5, rope_scaling: Some(Llama3(RopeScalingLLama3 { factor: 8.0, low_freq_factor: 1.0, high_freq_factor: 4.0, original_max_position_embeddings: 131072 })), rope_theta: 500000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 128256, llama3_specific: Some(Llama3SpecificConfig { tie_word_embeddings: false }), llama4_specific: None, kimik2_specific: None }"
+      }
+    },
+    {
+      "name": "llama3_head_dim_explicit",
+      "note": "head_dim given explicitly (64) and different from hidden_size / heads",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"head_dim\": 64,\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "Llama",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 128000,
+          "eos_token_id": [128001, 128008, 128009],
+          "head_dim": 64,
+          "hidden_act": "Silu",
+          "hidden_size": 4096,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 14336,
+          "max_position_embeddings": 131072,
+          "mlp_bias": false,
+          "num_attention_heads": 32,
+          "num_hidden_layers": 32,
+          "num_key_value_heads": 8,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Llama3",
+            "factor": {"bits": "0x41000000", "value": 8.0},
+            "low_freq_factor": {"bits": "0x3f800000", "value": 1.0},
+            "high_freq_factor": {"bits": "0x40800000", "value": 4.0},
+            "original_max_position_embeddings": 8192
+          },
+          "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 128256,
+          "llama3_specific": {
+            "tie_word_embeddings": false
+          },
+          "llama4_specific": null,
+          "kimik2_specific": null
+        },
+        "derived": {
+          "is_llama3": true,
+          "is_llama4": false,
+          "is_kimi_k2": false,
+          "head_dim": 64,
+          "rotary_dim": 64,
+          "nope_layer_interval": null,
+          "use_qk_norm": false,
+          "num_local_experts": null,
+          "num_experts_per_tok": null,
+          "intermediate_size_mlp": null,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 128000,
+              "is_eos": false
+            },
+            {
+              "token": 128001,
+              "is_eos": true
+            },
+            {
+              "token": 128008,
+              "is_eos": true
+            },
+            {
+              "token": 128009,
+              "is_eos": true
+            },
+            {
+              "token": 128255,
+              "is_eos": false
+            },
+            {
+              "token": 128256,
+              "is_eos": false
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: Llama, attention_dropout: 0.0, bos_token_id: 128000, eos_token_id: [128001, 128008, 128009], head_dim: Some(64), hidden_act: Silu, hidden_size: 4096, initializer_range: 0.02, intermediate_size: 14336, max_position_embeddings: 131072, mlp_bias: Some(false), num_attention_heads: 32, num_hidden_layers: 32, num_key_value_heads: 8, rms_norm_eps: 1e-5, rope_scaling: Some(Llama3(RopeScalingLLama3 { factor: 8.0, low_freq_factor: 1.0, high_freq_factor: 4.0, original_max_position_embeddings: 8192 })), rope_theta: 500000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 128256, llama3_specific: Some(Llama3SpecificConfig { tie_word_embeddings: false }), llama4_specific: None, kimik2_specific: None }"
+      }
+    },
+    {
+      "name": "llama3_mlp_bias_true",
+      "note": "mlp_bias Some(true)",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": true,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "Llama",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 128000,
+          "eos_token_id": [128001, 128008, 128009],
+          "head_dim": null,
+          "hidden_act": "Silu",
+          "hidden_size": 4096,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 14336,
+          "max_position_embeddings": 131072,
+          "mlp_bias": true,
+          "num_attention_heads": 32,
+          "num_hidden_layers": 32,
+          "num_key_value_heads": 8,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Llama3",
+            "factor": {"bits": "0x41000000", "value": 8.0},
+            "low_freq_factor": {"bits": "0x3f800000", "value": 1.0},
+            "high_freq_factor": {"bits": "0x40800000", "value": 4.0},
+            "original_max_position_embeddings": 8192
+          },
+          "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 128256,
+          "llama3_specific": {
+            "tie_word_embeddings": false
+          },
+          "llama4_specific": null,
+          "kimik2_specific": null
+        },
+        "derived": {
+          "is_llama3": true,
+          "is_llama4": false,
+          "is_kimi_k2": false,
+          "head_dim": 128,
+          "rotary_dim": 128,
+          "nope_layer_interval": null,
+          "use_qk_norm": false,
+          "num_local_experts": null,
+          "num_experts_per_tok": null,
+          "intermediate_size_mlp": null,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 128000,
+              "is_eos": false
+            },
+            {
+              "token": 128001,
+              "is_eos": true
+            },
+            {
+              "token": 128008,
+              "is_eos": true
+            },
+            {
+              "token": 128009,
+              "is_eos": true
+            },
+            {
+              "token": 128255,
+              "is_eos": false
+            },
+            {
+              "token": 128256,
+              "is_eos": false
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: Llama, attention_dropout: 0.0, bos_token_id: 128000, eos_token_id: [128001, 128008, 128009], head_dim: None, hidden_act: Silu, hidden_size: 4096, initializer_range: 0.02, intermediate_size: 14336, max_position_embeddings: 131072, mlp_bias: Some(true), num_attention_heads: 32, num_hidden_layers: 32, num_key_value_heads: 8, rms_norm_eps: 1e-5, rope_scaling: Some(Llama3(RopeScalingLLama3 { factor: 8.0, low_freq_factor: 1.0, high_freq_factor: 4.0, original_max_position_embeddings: 8192 })), rope_theta: 500000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 128256, llama3_specific: Some(Llama3SpecificConfig { tie_word_embeddings: false }), llama4_specific: None, kimik2_specific: None }"
+      }
+    },
+    {
+      "name": "eos_single_value",
+      "note": "eos_token_id is a single value",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": 128001,\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "Llama",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 128000,
+          "eos_token_id": [128001],
+          "head_dim": null,
+          "hidden_act": "Silu",
+          "hidden_size": 4096,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 14336,
+          "max_position_embeddings": 131072,
+          "mlp_bias": false,
+          "num_attention_heads": 32,
+          "num_hidden_layers": 32,
+          "num_key_value_heads": 8,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Llama3",
+            "factor": {"bits": "0x41000000", "value": 8.0},
+            "low_freq_factor": {"bits": "0x3f800000", "value": 1.0},
+            "high_freq_factor": {"bits": "0x40800000", "value": 4.0},
+            "original_max_position_embeddings": 8192
+          },
+          "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 128256,
+          "llama3_specific": {
+            "tie_word_embeddings": false
+          },
+          "llama4_specific": null,
+          "kimik2_specific": null
+        },
+        "derived": {
+          "is_llama3": true,
+          "is_llama4": false,
+          "is_kimi_k2": false,
+          "head_dim": 128,
+          "rotary_dim": 128,
+          "nope_layer_interval": null,
+          "use_qk_norm": false,
+          "num_local_experts": null,
+          "num_experts_per_tok": null,
+          "intermediate_size_mlp": null,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 128000,
+              "is_eos": false
+            },
+            {
+              "token": 128001,
+              "is_eos": true
+            },
+            {
+              "token": 128255,
+              "is_eos": false
+            },
+            {
+              "token": 128256,
+              "is_eos": false
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: Llama, attention_dropout: 0.0, bos_token_id: 128000, eos_token_id: [128001], head_dim: None, hidden_act: Silu, hidden_size: 4096, initializer_range: 0.02, intermediate_size: 14336, max_position_embeddings: 131072, mlp_bias: Some(false), num_attention_heads: 32, num_hidden_layers: 32, num_key_value_heads: 8, rms_norm_eps: 1e-5, rope_scaling: Some(Llama3(RopeScalingLLama3 { factor: 8.0, low_freq_factor: 1.0, high_freq_factor: 4.0, original_max_position_embeddings: 8192 })), rope_theta: 500000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 128256, llama3_specific: Some(Llama3SpecificConfig { tie_word_embeddings: false }), llama4_specific: None, kimik2_specific: None }"
+      }
+    },
+    {
+      "name": "dtype_alias_float16",
+      "note": "torch_dtype absent, `dtype` alias used",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"dtype\": \"float16\",\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": false,\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "Llama",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 128000,
+          "eos_token_id": [128001, 128008, 128009],
+          "head_dim": null,
+          "hidden_act": "Silu",
+          "hidden_size": 4096,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 14336,
+          "max_position_embeddings": 131072,
+          "mlp_bias": false,
+          "num_attention_heads": 32,
+          "num_hidden_layers": 32,
+          "num_key_value_heads": 8,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Llama3",
+            "factor": {"bits": "0x41000000", "value": 8.0},
+            "low_freq_factor": {"bits": "0x3f800000", "value": 1.0},
+            "high_freq_factor": {"bits": "0x40800000", "value": 4.0},
+            "original_max_position_embeddings": 8192
+          },
+          "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+          "torch_dtype": "Float16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 128256,
+          "llama3_specific": {
+            "tie_word_embeddings": false
+          },
+          "llama4_specific": null,
+          "kimik2_specific": null
+        },
+        "derived": {
+          "is_llama3": true,
+          "is_llama4": false,
+          "is_kimi_k2": false,
+          "head_dim": 128,
+          "rotary_dim": 128,
+          "nope_layer_interval": null,
+          "use_qk_norm": false,
+          "num_local_experts": null,
+          "num_experts_per_tok": null,
+          "intermediate_size_mlp": null,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 128000,
+              "is_eos": false
+            },
+            {
+              "token": 128001,
+              "is_eos": true
+            },
+            {
+              "token": 128008,
+              "is_eos": true
+            },
+            {
+              "token": 128009,
+              "is_eos": true
+            },
+            {
+              "token": 128255,
+              "is_eos": false
+            },
+            {
+              "token": 128256,
+              "is_eos": false
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: Llama, attention_dropout: 0.0, bos_token_id: 128000, eos_token_id: [128001, 128008, 128009], head_dim: None, hidden_act: Silu, hidden_size: 4096, initializer_range: 0.02, intermediate_size: 14336, max_position_embeddings: 131072, mlp_bias: Some(false), num_attention_heads: 32, num_hidden_layers: 32, num_key_value_heads: 8, rms_norm_eps: 1e-5, rope_scaling: Some(Llama3(RopeScalingLLama3 { factor: 8.0, low_freq_factor: 1.0, high_freq_factor: 4.0, original_max_position_embeddings: 8192 })), rope_theta: 500000.0, torch_dtype: Float16, use_cache: true, vocab_size: 128256, llama3_specific: Some(Llama3SpecificConfig { tie_word_embeddings: false }), llama4_specific: None, kimik2_specific: None }"
+      }
+    },
+    {
+      "name": "torch_dtype_uint8",
+      "note": "a dtype that parses but cannot be executed",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"uint8\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "Llama",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 128000,
+          "eos_token_id": [128001, 128008, 128009],
+          "head_dim": null,
+          "hidden_act": "Silu",
+          "hidden_size": 4096,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 14336,
+          "max_position_embeddings": 131072,
+          "mlp_bias": false,
+          "num_attention_heads": 32,
+          "num_hidden_layers": 32,
+          "num_key_value_heads": 8,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Llama3",
+            "factor": {"bits": "0x41000000", "value": 8.0},
+            "low_freq_factor": {"bits": "0x3f800000", "value": 1.0},
+            "high_freq_factor": {"bits": "0x40800000", "value": 4.0},
+            "original_max_position_embeddings": 8192
+          },
+          "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+          "torch_dtype": "Uint8",
+          "torch_dtype_byte_size": 1,
+          "use_cache": true,
+          "vocab_size": 128256,
+          "llama3_specific": {
+            "tie_word_embeddings": false
+          },
+          "llama4_specific": null,
+          "kimik2_specific": null
+        },
+        "derived": {
+          "is_llama3": true,
+          "is_llama4": false,
+          "is_kimi_k2": false,
+          "head_dim": 128,
+          "rotary_dim": 128,
+          "nope_layer_interval": null,
+          "use_qk_norm": false,
+          "num_local_experts": null,
+          "num_experts_per_tok": null,
+          "intermediate_size_mlp": null,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 128000,
+              "is_eos": false
+            },
+            {
+              "token": 128001,
+              "is_eos": true
+            },
+            {
+              "token": 128008,
+              "is_eos": true
+            },
+            {
+              "token": 128009,
+              "is_eos": true
+            },
+            {
+              "token": 128255,
+              "is_eos": false
+            },
+            {
+              "token": 128256,
+              "is_eos": false
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: Llama, attention_dropout: 0.0, bos_token_id: 128000, eos_token_id: [128001, 128008, 128009], head_dim: None, hidden_act: Silu, hidden_size: 4096, initializer_range: 0.02, intermediate_size: 14336, max_position_embeddings: 131072, mlp_bias: Some(false), num_attention_heads: 32, num_hidden_layers: 32, num_key_value_heads: 8, rms_norm_eps: 1e-5, rope_scaling: Some(Llama3(RopeScalingLLama3 { factor: 8.0, low_freq_factor: 1.0, high_freq_factor: 4.0, original_max_position_embeddings: 8192 })), rope_theta: 500000.0, torch_dtype: Uint8, use_cache: true, vocab_size: 128256, llama3_specific: Some(Llama3SpecificConfig { tie_word_embeddings: false }), llama4_specific: None, kimik2_specific: None }"
+      }
+    },
+    {
+      "name": "torch_dtype_u8_unknown",
+      "note": "the serde names are uint8, not u8",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"u8\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": false,
+      "error": {
+        "debug": "IoError(Custom { kind: InvalidData, error: Error(\"unknown variant `u8`, expected one of `bfloat16`, `float16`, `float32`, `float8e4m3`, `int32`, `uint8`, `uint32`, `uint64`, `custom`\", line: 34, column: 21) })",
+        "message": "io error unknown variant `u8`, expected one of `bfloat16`, `float16`, `float32`, `float8e4m3`, `int32`, `uint8`, `uint32`, `uint64`, `custom` at line 34 column 21"
+      }
+    },
+    {
+      "name": "llama3_with_llama4_fields",
+      "note": "llama3 config carrying a complete set of Llama 4 fields",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_chunk_size\": 8192,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"interleave_moe_layer_step\": 1,\n  \"intermediate_size\": 14336,\n  \"intermediate_size_mlp\": 16384,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_experts_per_tok\": 1,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"num_local_experts\": 16,\n  \"output_router_logits\": false,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"router_aux_loss_coef\": 0.001,\n  \"router_jitter_noise\": 0.0,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"use_qk_norm\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "Llama",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 128000,
+          "eos_token_id": [128001, 128008, 128009],
+          "head_dim": null,
+          "hidden_act": "Silu",
+          "hidden_size": 4096,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 14336,
+          "max_position_embeddings": 131072,
+          "mlp_bias": false,
+          "num_attention_heads": 32,
+          "num_hidden_layers": 32,
+          "num_key_value_heads": 8,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Llama3",
+            "factor": {"bits": "0x41000000", "value": 8.0},
+            "low_freq_factor": {"bits": "0x3f800000", "value": 1.0},
+            "high_freq_factor": {"bits": "0x40800000", "value": 4.0},
+            "original_max_position_embeddings": 8192
+          },
+          "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 128256,
+          "llama3_specific": {
+            "tie_word_embeddings": false
+          },
+          "llama4_specific": {
+            "attention_chunk_size": 8192,
+            "interleave_moe_layer_step": 1,
+            "intermediate_size_mlp": 16384,
+            "num_experts_per_tok": 1,
+            "num_local_experts": 16,
+            "output_router_logits": false,
+            "router_aux_loss_coef": {"bits": "0x3a83126f", "value": 0.001},
+            "router_jitter_noise": {"bits": "0x00000000", "value": 0.0},
+            "use_qk_norm": true
+          },
+          "kimik2_specific": null
+        },
+        "derived": {
+          "is_llama3": true,
+          "is_llama4": false,
+          "is_kimi_k2": false,
+          "head_dim": 128,
+          "rotary_dim": 128,
+          "nope_layer_interval": null,
+          "use_qk_norm": true,
+          "num_local_experts": 16,
+          "num_experts_per_tok": 1,
+          "intermediate_size_mlp": 16384,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 128000,
+              "is_eos": false
+            },
+            {
+              "token": 128001,
+              "is_eos": true
+            },
+            {
+              "token": 128008,
+              "is_eos": true
+            },
+            {
+              "token": 128009,
+              "is_eos": true
+            },
+            {
+              "token": 128255,
+              "is_eos": false
+            },
+            {
+              "token": 128256,
+              "is_eos": false
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: Llama, attention_dropout: 0.0, bos_token_id: 128000, eos_token_id: [128001, 128008, 128009], head_dim: None, hidden_act: Silu, hidden_size: 4096, initializer_range: 0.02, intermediate_size: 14336, max_position_embeddings: 131072, mlp_bias: Some(false), num_attention_heads: 32, num_hidden_layers: 32, num_key_value_heads: 8, rms_norm_eps: 1e-5, rope_scaling: Some(Llama3(RopeScalingLLama3 { factor: 8.0, low_freq_factor: 1.0, high_freq_factor: 4.0, original_max_position_embeddings: 8192 })), rope_theta: 500000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 128256, llama3_specific: Some(Llama3SpecificConfig { tie_word_embeddings: false }), llama4_specific: Some(Llama4SpecificConfig { attention_chunk_size: 8192, interleave_moe_layer_step: 1, intermediate_size_mlp: 16384, num_experts_per_tok: 1, num_local_experts: 16, output_router_logits: false, router_aux_loss_coef: 0.001, router_jitter_noise: 0.0, use_qk_norm: true }), kimik2_specific: None }"
+      }
+    },
+    {
+      "name": "llama4_specific_partial",
+      "note": "Llama 4 fields present but incomplete",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_chunk_size\": 8192,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"interleave_moe_layer_step\": 1,\n  \"intermediate_size\": 14336,\n  \"intermediate_size_mlp\": 16384,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_experts_per_tok\": 1,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"num_local_experts\": 16,\n  \"output_router_logits\": false,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"router_aux_loss_coef\": 0.001,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"use_qk_norm\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "Llama",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 128000,
+          "eos_token_id": [128001, 128008, 128009],
+          "head_dim": null,
+          "hidden_act": "Silu",
+          "hidden_size": 4096,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 14336,
+          "max_position_embeddings": 131072,
+          "mlp_bias": false,
+          "num_attention_heads": 32,
+          "num_hidden_layers": 32,
+          "num_key_value_heads": 8,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Llama3",
+            "factor": {"bits": "0x41000000", "value": 8.0},
+            "low_freq_factor": {"bits": "0x3f800000", "value": 1.0},
+            "high_freq_factor": {"bits": "0x40800000", "value": 4.0},
+            "original_max_position_embeddings": 8192
+          },
+          "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 128256,
+          "llama3_specific": {
+            "tie_word_embeddings": false
+          },
+          "llama4_specific": null,
+          "kimik2_specific": null
+        },
+        "derived": {
+          "is_llama3": true,
+          "is_llama4": false,
+          "is_kimi_k2": false,
+          "head_dim": 128,
+          "rotary_dim": 128,
+          "nope_layer_interval": null,
+          "use_qk_norm": false,
+          "num_local_experts": null,
+          "num_experts_per_tok": null,
+          "intermediate_size_mlp": null,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 128000,
+              "is_eos": false
+            },
+            {
+              "token": 128001,
+              "is_eos": true
+            },
+            {
+              "token": 128008,
+              "is_eos": true
+            },
+            {
+              "token": 128009,
+              "is_eos": true
+            },
+            {
+              "token": 128255,
+              "is_eos": false
+            },
+            {
+              "token": 128256,
+              "is_eos": false
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: Llama, attention_dropout: 0.0, bos_token_id: 128000, eos_token_id: [128001, 128008, 128009], head_dim: None, hidden_act: Silu, hidden_size: 4096, initializer_range: 0.02, intermediate_size: 14336, max_position_embeddings: 131072, mlp_bias: Some(false), num_attention_heads: 32, num_hidden_layers: 32, num_key_value_heads: 8, rms_norm_eps: 1e-5, rope_scaling: Some(Llama3(RopeScalingLLama3 { factor: 8.0, low_freq_factor: 1.0, high_freq_factor: 4.0, original_max_position_embeddings: 8192 })), rope_theta: 500000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 128256, llama3_specific: Some(Llama3SpecificConfig { tie_word_embeddings: false }), llama4_specific: None, kimik2_specific: None }"
+      }
+    },
+    {
+      "name": "llama4_without_specific_fields",
+      "note": "model_type llama4_text without any Llama 4 field or tie_word_embeddings",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama4_text\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "Llama4Text",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 128000,
+          "eos_token_id": [128001, 128008, 128009],
+          "head_dim": null,
+          "hidden_act": "Silu",
+          "hidden_size": 4096,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 14336,
+          "max_position_embeddings": 131072,
+          "mlp_bias": false,
+          "num_attention_heads": 32,
+          "num_hidden_layers": 32,
+          "num_key_value_heads": 8,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Llama3",
+            "factor": {"bits": "0x41000000", "value": 8.0},
+            "low_freq_factor": {"bits": "0x3f800000", "value": 1.0},
+            "high_freq_factor": {"bits": "0x40800000", "value": 4.0},
+            "original_max_position_embeddings": 8192
+          },
+          "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 128256,
+          "llama3_specific": null,
+          "llama4_specific": null,
+          "kimik2_specific": null
+        },
+        "derived": {
+          "is_llama3": false,
+          "is_llama4": true,
+          "is_kimi_k2": false,
+          "head_dim": 128,
+          "rotary_dim": 128,
+          "nope_layer_interval": 4,
+          "use_qk_norm": false,
+          "num_local_experts": null,
+          "num_experts_per_tok": null,
+          "intermediate_size_mlp": null,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 128000,
+              "is_eos": false
+            },
+            {
+              "token": 128001,
+              "is_eos": true
+            },
+            {
+              "token": 128008,
+              "is_eos": true
+            },
+            {
+              "token": 128009,
+              "is_eos": true
+            },
+            {
+              "token": 128255,
+              "is_eos": false
+            },
+            {
+              "token": 128256,
+              "is_eos": false
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: Llama4Text, attention_dropout: 0.0, bos_token_id: 128000, eos_token_id: [128001, 128008, 128009], head_dim: None, hidden_act: Silu, hidden_size: 4096, initializer_range: 0.02, intermediate_size: 14336, max_position_embeddings: 131072, mlp_bias: Some(false), num_attention_heads: 32, num_hidden_layers: 32, num_key_value_heads: 8, rms_norm_eps: 1e-5, rope_scaling: Some(Llama3(RopeScalingLLama3 { factor: 8.0, low_freq_factor: 1.0, high_freq_factor: 4.0, original_max_position_embeddings: 8192 })), rope_theta: 500000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 128256, llama3_specific: None, llama4_specific: None, kimik2_specific: None }"
+      }
+    },
+    {
+      "name": "kimi_without_kimi_fields",
+      "note": "model_type kimi_k2 without the Kimi fields",
+      "input_json": "{\n  \"architectures\": [\n    \"DeepseekV3ForCausalLM\"\n  ],\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 163840,\n  \"eos_token_id\": 163840,\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 7168,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 18432,\n  \"max_position_embeddings\": 262144,\n  \"model_type\": \"kimi_k2\",\n  \"num_attention_heads\": 64,\n  \"num_hidden_layers\": 61,\n  \"num_key_value_heads\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"beta_fast\": 32,\n    \"beta_slow\": 1,\n    \"factor\": 32,\n    \"mscale\": 1.0,\n    \"mscale_all_dim\": 16,\n    \"original_max_position_embeddings\": 4096,\n    \"rope_type\": \"yarn\"\n  },\n  \"rope_theta\": 50000.0,\n  \"torch_dtype\": \"bfloat16\",\n  \"use_cache\": true,\n  \"vocab_size\": 163840\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "KimiK2",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 163840,
+          "eos_token_id": [163840],
+          "head_dim": null,
+          "hidden_act": "Silu",
+          "hidden_size": 7168,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 18432,
+          "max_position_embeddings": 262144,
+          "mlp_bias": null,
+          "num_attention_heads": 64,
+          "num_hidden_layers": 61,
+          "num_key_value_heads": 1,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Yarn",
+            "beta_fast": {"bits": "0x42000000", "value": 32.0},
+            "beta_slow": {"bits": "0x3f800000", "value": 1.0},
+            "factor": {"bits": "0x42000000", "value": 32.0},
+            "mscale": {"bits": "0x3f800000", "value": 1.0},
+            "mscale_all_dim": {"bits": "0x41800000", "value": 16.0},
+            "original_max_position_embeddings": 4096
+          },
+          "rope_theta": {"bits": "0x47435000", "value": 50000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 163840,
+          "llama3_specific": null,
+          "llama4_specific": null,
+          "kimik2_specific": null
+        },
+        "derived": {
+          "is_llama3": false,
+          "is_llama4": false,
+          "is_kimi_k2": true,
+          "head_dim": 112,
+          "rotary_dim": "panics",
+          "nope_layer_interval": null,
+          "use_qk_norm": false,
+          "num_local_experts": null,
+          "num_experts_per_tok": null,
+          "intermediate_size_mlp": null,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 163839,
+              "is_eos": false
+            },
+            {
+              "token": 163840,
+              "is_eos": true
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: KimiK2, attention_dropout: 0.0, bos_token_id: 163840, eos_token_id: [163840], head_dim: None, hidden_act: Silu, hidden_size: 7168, initializer_range: 0.02, intermediate_size: 18432, max_position_embeddings: 262144, mlp_bias: None, num_attention_heads: 64, num_hidden_layers: 61, num_key_value_heads: 1, rms_norm_eps: 1e-5, rope_scaling: Some(Yarn(RopeScalingYarn { beta_fast: 32.0, beta_slow: 1.0, factor: 32.0, mscale: 1.0, mscale_all_dim: 16.0, original_max_position_embeddings: 4096 })), rope_theta: 50000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 163840, llama3_specific: None, llama4_specific: None, kimik2_specific: None }"
+      }
+    },
+    {
+      "name": "nested_partial_falls_back_to_flat",
+      "note": "text_config exists but is not a valid config, so the flat top-level config is used",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"text_config\": {\n    \"n_layers\": 4\n  },\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "Llama",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 128000,
+          "eos_token_id": [128001, 128008, 128009],
+          "head_dim": null,
+          "hidden_act": "Silu",
+          "hidden_size": 4096,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 14336,
+          "max_position_embeddings": 131072,
+          "mlp_bias": false,
+          "num_attention_heads": 32,
+          "num_hidden_layers": 32,
+          "num_key_value_heads": 8,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Llama3",
+            "factor": {"bits": "0x41000000", "value": 8.0},
+            "low_freq_factor": {"bits": "0x3f800000", "value": 1.0},
+            "high_freq_factor": {"bits": "0x40800000", "value": 4.0},
+            "original_max_position_embeddings": 8192
+          },
+          "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 128256,
+          "llama3_specific": {
+            "tie_word_embeddings": false
+          },
+          "llama4_specific": null,
+          "kimik2_specific": null
+        },
+        "derived": {
+          "is_llama3": true,
+          "is_llama4": false,
+          "is_kimi_k2": false,
+          "head_dim": 128,
+          "rotary_dim": 128,
+          "nope_layer_interval": null,
+          "use_qk_norm": false,
+          "num_local_experts": null,
+          "num_experts_per_tok": null,
+          "intermediate_size_mlp": null,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 128000,
+              "is_eos": false
+            },
+            {
+              "token": 128001,
+              "is_eos": true
+            },
+            {
+              "token": 128008,
+              "is_eos": true
+            },
+            {
+              "token": 128009,
+              "is_eos": true
+            },
+            {
+              "token": 128255,
+              "is_eos": false
+            },
+            {
+              "token": 128256,
+              "is_eos": false
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: Llama, attention_dropout: 0.0, bos_token_id: 128000, eos_token_id: [128001, 128008, 128009], head_dim: None, hidden_act: Silu, hidden_size: 4096, initializer_range: 0.02, intermediate_size: 14336, max_position_embeddings: 131072, mlp_bias: Some(false), num_attention_heads: 32, num_hidden_layers: 32, num_key_value_heads: 8, rms_norm_eps: 1e-5, rope_scaling: Some(Llama3(RopeScalingLLama3 { factor: 8.0, low_freq_factor: 1.0, high_freq_factor: 4.0, original_max_position_embeddings: 8192 })), rope_theta: 500000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 128256, llama3_specific: Some(Llama3SpecificConfig { tie_word_embeddings: false }), llama4_specific: None, kimik2_specific: None }"
+      }
+    },
+    {
+      "name": "nested_invalid_flat_valid",
+      "note": "text_config has an unsupported model_type, the top-level config is valid",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"text_config\": {\n    \"model_type\": \"gemma\"\n  },\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "Llama",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 128000,
+          "eos_token_id": [128001, 128008, 128009],
+          "head_dim": null,
+          "hidden_act": "Silu",
+          "hidden_size": 4096,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 14336,
+          "max_position_embeddings": 131072,
+          "mlp_bias": false,
+          "num_attention_heads": 32,
+          "num_hidden_layers": 32,
+          "num_key_value_heads": 8,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Llama3",
+            "factor": {"bits": "0x41000000", "value": 8.0},
+            "low_freq_factor": {"bits": "0x3f800000", "value": 1.0},
+            "high_freq_factor": {"bits": "0x40800000", "value": 4.0},
+            "original_max_position_embeddings": 8192
+          },
+          "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 128256,
+          "llama3_specific": {
+            "tie_word_embeddings": false
+          },
+          "llama4_specific": null,
+          "kimik2_specific": null
+        },
+        "derived": {
+          "is_llama3": true,
+          "is_llama4": false,
+          "is_kimi_k2": false,
+          "head_dim": 128,
+          "rotary_dim": 128,
+          "nope_layer_interval": null,
+          "use_qk_norm": false,
+          "num_local_experts": null,
+          "num_experts_per_tok": null,
+          "intermediate_size_mlp": null,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 128000,
+              "is_eos": false
+            },
+            {
+              "token": 128001,
+              "is_eos": true
+            },
+            {
+              "token": 128008,
+              "is_eos": true
+            },
+            {
+              "token": 128009,
+              "is_eos": true
+            },
+            {
+              "token": 128255,
+              "is_eos": false
+            },
+            {
+              "token": 128256,
+              "is_eos": false
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: Llama, attention_dropout: 0.0, bos_token_id: 128000, eos_token_id: [128001, 128008, 128009], head_dim: None, hidden_act: Silu, hidden_size: 4096, initializer_range: 0.02, intermediate_size: 14336, max_position_embeddings: 131072, mlp_bias: Some(false), num_attention_heads: 32, num_hidden_layers: 32, num_key_value_heads: 8, rms_norm_eps: 1e-5, rope_scaling: Some(Llama3(RopeScalingLLama3 { factor: 8.0, low_freq_factor: 1.0, high_freq_factor: 4.0, original_max_position_embeddings: 8192 })), rope_theta: 500000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 128256, llama3_specific: Some(Llama3SpecificConfig { tie_word_embeddings: false }), llama4_specific: None, kimik2_specific: None }"
+      }
+    },
+    {
+      "name": "unknown_model_type",
+      "note": "unsupported model_type",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"qwen3\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": false,
+      "error": {
+        "debug": "IoError(Custom { kind: InvalidData, error: Error(\"unknown variant `qwen3`, expected one of `llama`, `llama4_text`, `mistral`, `kimi_k2`\", line: 19, column: 23) })",
+        "message": "io error unknown variant `qwen3`, expected one of `llama`, `llama4_text`, `mistral`, `kimi_k2` at line 19 column 23"
+      }
+    },
+    {
+      "name": "unknown_hidden_act",
+      "note": "only silu is accepted",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"gelu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": false,
+      "error": {
+        "debug": "IoError(Custom { kind: InvalidData, error: Error(\"unknown variant `gelu`, expected `silu`\", line: 13, column: 22) })",
+        "message": "io error unknown variant `gelu`, expected `silu` at line 13 column 22"
+      }
+    },
+    {
+      "name": "missing_use_cache",
+      "note": "required field absent",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"vocab_size\": 128256\n}\n",
+      "ok": false,
+      "error": {
+        "debug": "IoError(Custom { kind: InvalidData, error: Error(\"missing field `use_cache`\", line: 37, column: 1) })",
+        "message": "io error missing field `use_cache` at line 37 column 1"
+      }
+    },
+    {
+      "name": "missing_rms_norm_eps",
+      "note": "required field absent",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": false,
+      "error": {
+        "debug": "IoError(Custom { kind: InvalidData, error: Error(\"missing field `rms_norm_eps`\", line: 37, column: 1) })",
+        "message": "io error missing field `rms_norm_eps` at line 37 column 1"
+      }
+    },
+    {
+      "name": "rope_scaling_yarn_missing_mscale",
+      "note": "matches neither the Llama3 nor the Yarn variant",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"beta_fast\": 32,\n    \"beta_slow\": 1,\n    \"factor\": 32,\n    \"original_max_position_embeddings\": 4096,\n    \"rope_type\": \"yarn\"\n  },\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": false,
+      "error": {
+        "debug": "IoError(Custom { kind: InvalidData, error: Error(\"data did not match any variant of untagged enum RopeScalingConfig\", line: 31, column: 3) })",
+        "message": "io error data did not match any variant of untagged enum RopeScalingConfig at line 31 column 3"
+      }
+    },
+    {
+      "name": "rope_scaling_unknown_shape",
+      "note": "only rope_type",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": false,
+      "error": {
+        "debug": "IoError(Custom { kind: InvalidData, error: Error(\"data did not match any variant of untagged enum RopeScalingConfig\", line: 27, column: 3) })",
+        "message": "io error data did not match any variant of untagged enum RopeScalingConfig at line 27 column 3"
+      }
+    },
+    {
+      "name": "eos_not_a_number_list",
+      "note": "eos_token_id list with a string",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    \"128008\"\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": false,
+      "error": {
+        "debug": "IoError(Custom { kind: InvalidData, error: Error(\"data did not match any variant of untagged enum VecOrSingle\", line: 11, column: 3) })",
+        "message": "io error data did not match any variant of untagged enum VecOrSingle at line 11 column 3"
+      }
+    },
+    {
+      "name": "unknown_torch_dtype",
+      "note": "torch_dtype int4 is not a DType",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"int4\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": false,
+      "error": {
+        "debug": "IoError(Custom { kind: InvalidData, error: Error(\"unknown variant `int4`, expected one of `bfloat16`, `float16`, `float32`, `float8e4m3`, `int32`, `uint8`, `uint32`, `uint64`, `custom`\", line: 34, column: 23) })",
+        "message": "io error unknown variant `int4`, expected one of `bfloat16`, `float16`, `float32`, `float8e4m3`, `int32`, `uint8`, `uint32`, `uint64`, `custom` at line 34 column 23"
+      }
+    },
+    {
+      "name": "mlp_bias_string",
+      "note": "wrong JSON type",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": \"false\",\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": false,
+      "error": {
+        "debug": "IoError(Custom { kind: InvalidData, error: Error(\"invalid type: string \\\"false\\\", expected a boolean\", line: 18, column: 21) })",
+        "message": "io error invalid type: string \"false\", expected a boolean at line 18 column 21"
+      }
+    },
+    {
+      "name": "layers_not_an_integer",
+      "note": "fractional integer field",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32.5,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": false,
+      "error": {
+        "debug": "IoError(Custom { kind: InvalidData, error: Error(\"invalid type: floating point `32.5`, expected usize\", line: 21, column: 27) })",
+        "message": "io error invalid type: floating point `32.5`, expected usize at line 21 column 27"
+      }
+    },
+    {
+      "name": "head_dim_negative",
+      "note": "negative usize",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"head_dim\": -1,\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"llama\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": false,
+      "error": {
+        "debug": "IoError(Custom { kind: InvalidData, error: Error(\"invalid value: integer `-1`, expected usize\", line: 13, column: 16) })",
+        "message": "io error invalid value: integer `-1`, expected usize at line 13 column 16"
+      }
+    },
+    {
+      "name": "nested_and_flat_both_invalid",
+      "note": "neither text_config nor the top-level config parses",
+      "input_json": "{\n  \"architectures\": [\n    \"LlamaForCausalLM\"\n  ],\n  \"attention_bias\": false,\n  \"attention_dropout\": 0.0,\n  \"bos_token_id\": 128000,\n  \"eos_token_id\": [\n    128001,\n    128008,\n    128009\n  ],\n  \"hidden_act\": \"silu\",\n  \"hidden_size\": 4096,\n  \"initializer_range\": 0.02,\n  \"intermediate_size\": 14336,\n  \"max_position_embeddings\": 131072,\n  \"mlp_bias\": false,\n  \"model_type\": \"gemma\",\n  \"num_attention_heads\": 32,\n  \"num_hidden_layers\": 32,\n  \"num_key_value_heads\": 8,\n  \"pretraining_tp\": 1,\n  \"rms_norm_eps\": 0.00001,\n  \"rope_scaling\": {\n    \"factor\": 8.0,\n    \"high_freq_factor\": 4.0,\n    \"low_freq_factor\": 1.0,\n    \"original_max_position_embeddings\": 8192,\n    \"rope_type\": \"llama3\"\n  },\n  \"rope_theta\": 500000.0,\n  \"text_config\": {\n    \"model_type\": \"gemma\"\n  },\n  \"tie_word_embeddings\": false,\n  \"torch_dtype\": \"bfloat16\",\n  \"transformers_version\": \"4.42.3\",\n  \"use_cache\": true,\n  \"vocab_size\": 128256\n}\n",
+      "ok": false,
+      "error": {
+        "debug": "IoError(Custom { kind: InvalidData, error: Error(\"unknown variant `gemma`, expected one of `llama`, `llama4_text`, `mistral`, `kimi_k2`\", line: 19, column: 23) })",
+        "message": "io error unknown variant `gemma`, expected one of `llama`, `llama4_text`, `mistral`, `kimi_k2` at line 19 column 23"
+      }
+    },
+    {
+      "name": "mock_llama3_bundle_config",
+      "note": "config.json of the reference mock bundle, parsed through ModelBundle::open",
+      "input_json": "{\n    \"architectures\": [\n        \"LlamaForCausalLM\"\n    ],\n    \"attention_bias\": false,\n    \"attention_dropout\": 0.0,\n    \"bos_token_id\": 128000,\n    \"eos_token_id\": [\n        128001,\n        128008,\n        128009\n    ],\n    \"hidden_act\": \"silu\",\n    \"hidden_size\": 4096,\n    \"initializer_range\": 0.02,\n    \"intermediate_size\": 14336,\n    \"max_position_embeddings\": 131072,\n    \"mlp_bias\": false,\n    \"model_type\": \"llama\",\n    \"num_attention_heads\": 32,\n    \"num_hidden_layers\": 32,\n    \"num_key_value_heads\": 8,\n    \"pretraining_tp\": 1,\n    \"rms_norm_eps\": 1e-05,\n    \"rope_theta\": 500000.0,\n    \"rope_scaling\": {\n        \"factor\": 8.0,\n        \"low_freq_factor\": 1.0,\n        \"high_freq_factor\": 4.0,\n        \"original_max_position_embeddings\": 8192,\n        \"rope_type\": \"llama3\"\n    },\n    \"tie_word_embeddings\": false,\n    \"torch_dtype\": \"bfloat16\",\n    \"transformers_version\": \"4.42.3\",\n    \"use_cache\": true,\n    \"vocab_size\": 128256\n}\n",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "Llama",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 128000,
+          "eos_token_id": [128001, 128008, 128009],
+          "head_dim": null,
+          "hidden_act": "Silu",
+          "hidden_size": 4096,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 14336,
+          "max_position_embeddings": 131072,
+          "mlp_bias": false,
+          "num_attention_heads": 32,
+          "num_hidden_layers": 32,
+          "num_key_value_heads": 8,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Llama3",
+            "factor": {"bits": "0x41000000", "value": 8.0},
+            "low_freq_factor": {"bits": "0x3f800000", "value": 1.0},
+            "high_freq_factor": {"bits": "0x40800000", "value": 4.0},
+            "original_max_position_embeddings": 8192
+          },
+          "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 128256,
+          "llama3_specific": {
+            "tie_word_embeddings": false
+          },
+          "llama4_specific": null,
+          "kimik2_specific": null
+        },
+        "derived": {
+          "is_llama3": true,
+          "is_llama4": false,
+          "is_kimi_k2": false,
+          "head_dim": 128,
+          "rotary_dim": 128,
+          "nope_layer_interval": null,
+          "use_qk_norm": false,
+          "num_local_experts": null,
+          "num_experts_per_tok": null,
+          "intermediate_size_mlp": null,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 128000,
+              "is_eos": false
+            },
+            {
+              "token": 128001,
+              "is_eos": true
+            },
+            {
+              "token": 128008,
+              "is_eos": true
+            },
+            {
+              "token": 128009,
+              "is_eos": true
+            },
+            {
+              "token": 128255,
+              "is_eos": false
+            },
+            {
+              "token": 128256,
+              "is_eos": false
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: Llama, attention_dropout: 0.0, bos_token_id: 128000, eos_token_id: [128001, 128008, 128009], head_dim: None, hidden_act: Silu, hidden_size: 4096, initializer_range: 0.02, intermediate_size: 14336, max_position_embeddings: 131072, mlp_bias: Some(false), num_attention_heads: 32, num_hidden_layers: 32, num_key_value_heads: 8, rms_norm_eps: 1e-5, rope_scaling: Some(Llama3(RopeScalingLLama3 { factor: 8.0, low_freq_factor: 1.0, high_freq_factor: 4.0, original_max_position_embeddings: 8192 })), rope_theta: 500000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 128256, llama3_specific: Some(Llama3SpecificConfig { tie_word_embeddings: false }), llama4_specific: None, kimik2_specific: None }"
+      }
+    },
+    {
+      "name": "mock_llama4_bundle_config",
+      "note": "config.json of the reference mock bundle, parsed through ModelBundle::open",
+      "input_json": "{\n    \"architectures\": [\n      \"Llama4ForConditionalGeneration\"\n    ],\n    \"boi_token_index\": 200080,\n    \"eoi_token_index\": 200081,\n    \"image_token_index\": 200092,\n    \"model_type\": \"llama4\",\n    \"text_config\": {\n      \"_attn_implementation_autoset\": true,\n      \"attention_bias\": false,\n      \"attention_chunk_size\": 8192,\n      \"attention_dropout\": 0.0,\n      \"bos_token_id\": 200000,\n      \"eos_token_id\": [\n        200001,\n        200007,\n        200008\n      ],\n      \"for_llm_compressor\": false,\n      \"head_dim\": 128,\n      \"hidden_act\": \"silu\",\n      \"hidden_size\": 5120,\n      \"initializer_range\": 0.02,\n      \"interleave_moe_layer_step\": 1,\n      \"intermediate_size\": 8192,\n      \"intermediate_size_mlp\": 16384,\n      \"max_position_embeddings\": 10485760,\n      \"model_type\": \"llama4_text\",\n      \"no_rope_layers\": [],\n      \"num_attention_heads\": 40,\n      \"num_experts_per_tok\": 1,\n      \"num_hidden_layers\": 48,\n      \"num_key_value_heads\": 8,\n      \"num_local_experts\": 16,\n      \"output_router_logits\": false,\n      \"pad_token_id\": 200018,\n      \"rms_norm_eps\": 1e-05,\n      \"rope_scaling\": {\n        \"factor\": 16.0,\n        \"high_freq_factor\": 1.0,\n        \"low_freq_factor\": 1.0,\n        \"original_max_position_embeddings\": 8192,\n        \"rope_type\": \"llama3\"\n      },\n      \"rope_theta\": 500000.0,\n      \"router_aux_loss_coef\": 0.001,\n      \"router_jitter_noise\": 0.0,\n      \"torch_dtype\": \"bfloat16\",\n      \"use_cache\": true,\n      \"use_qk_norm\": true,\n      \"vocab_size\": 202048\n    },\n    \"torch_dtype\": \"bfloat16\",\n    \"transformers_version\": \"4.51.0.dev0\",\n    \"vision_config\": {\n      \"_attn_implementation_autoset\": true,\n      \"attention_dropout\": 0.0,\n      \"hidden_act\": \"gelu\",\n      \"hidden_size\": 1408,\n      \"image_size\": 336,\n      \"initializer_range\": 0.02,\n      \"intermediate_size\": 5632,\n      \"model_type\": \"llama4_vision_model\",\n      \"multi_modal_projector_bias\": false,\n      \"norm_eps\": 1e-05,\n      \"num_attention_heads\": 16,\n      \"num_channels\": 3,\n      \"num_hidden_layers\": 34,\n      \"patch_size\": 14,\n      \"pixel_shuffle_ratio\": 0.5,\n      \"projector_dropout\": 0.0,\n      \"projector_input_dim\": 4096,\n      \"projector_output_dim\": 4096,\n      \"rope_theta\": 10000,\n      \"vision_feature_layer\": -1,\n      \"vision_feature_select_strategy\": \"default\",\n      \"vision_output_dim\": 4096\n    }\n  }\n  ",
+      "ok": true,
+      "config": {
+        "fields": {
+          "model_type": "Llama4Text",
+          "attention_dropout": {"bits": "0x00000000", "value": 0.0},
+          "bos_token_id": 200000,
+          "eos_token_id": [200001, 200007, 200008],
+          "head_dim": 128,
+          "hidden_act": "Silu",
+          "hidden_size": 5120,
+          "initializer_range": {"bits": "0x3ca3d70a", "value": 0.02},
+          "intermediate_size": 8192,
+          "max_position_embeddings": 10485760,
+          "mlp_bias": null,
+          "num_attention_heads": 40,
+          "num_hidden_layers": 48,
+          "num_key_value_heads": 8,
+          "rms_norm_eps": {"bits": "0x3727c5ac", "value": 1e-5},
+          "rope_scaling": {
+            "variant": "Llama3",
+            "factor": {"bits": "0x41800000", "value": 16.0},
+            "low_freq_factor": {"bits": "0x3f800000", "value": 1.0},
+            "high_freq_factor": {"bits": "0x3f800000", "value": 1.0},
+            "original_max_position_embeddings": 8192
+          },
+          "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+          "torch_dtype": "Bfloat16",
+          "torch_dtype_byte_size": 2,
+          "use_cache": true,
+          "vocab_size": 202048,
+          "llama3_specific": null,
+          "llama4_specific": {
+            "attention_chunk_size": 8192,
+            "interleave_moe_layer_step": 1,
+            "intermediate_size_mlp": 16384,
+            "num_experts_per_tok": 1,
+            "num_local_experts": 16,
+            "output_router_logits": false,
+            "router_aux_loss_coef": {"bits": "0x3a83126f", "value": 0.001},
+            "router_jitter_noise": {"bits": "0x00000000", "value": 0.0},
+            "use_qk_norm": true
+          },
+          "kimik2_specific": null
+        },
+        "derived": {
+          "is_llama3": false,
+          "is_llama4": true,
+          "is_kimi_k2": false,
+          "head_dim": 128,
+          "rotary_dim": 128,
+          "nope_layer_interval": 4,
+          "use_qk_norm": true,
+          "num_local_experts": 16,
+          "num_experts_per_tok": 1,
+          "intermediate_size_mlp": 16384,
+          "tie_word_embeddings": false,
+          "is_eos_probes": [
+            {
+              "token": 0,
+              "is_eos": false
+            },
+            {
+              "token": 1,
+              "is_eos": false
+            },
+            {
+              "token": 200000,
+              "is_eos": false
+            },
+            {
+              "token": 200001,
+              "is_eos": true
+            },
+            {
+              "token": 200007,
+              "is_eos": true
+            },
+            {
+              "token": 200008,
+              "is_eos": true
+            },
+            {
+              "token": 202047,
+              "is_eos": false
+            },
+            {
+              "token": 202048,
+              "is_eos": false
+            }
+          ]
+        },
+        "debug": "ModelConfig { model_type: Llama4Text, attention_dropout: 0.0, bos_token_id: 200000, eos_token_id: [200001, 200007, 200008], head_dim: Some(128), hidden_act: Silu, hidden_size: 5120, initializer_range: 0.02, intermediate_size: 8192, max_position_embeddings: 10485760, mlp_bias: None, num_attention_heads: 40, num_hidden_layers: 48, num_key_value_heads: 8, rms_norm_eps: 1e-5, rope_scaling: Some(Llama3(RopeScalingLLama3 { factor: 16.0, low_freq_factor: 1.0, high_freq_factor: 1.0, original_max_position_embeddings: 8192 })), rope_theta: 500000.0, torch_dtype: Bfloat16, use_cache: true, vocab_size: 202048, llama3_specific: None, llama4_specific: Some(Llama4SpecificConfig { attention_chunk_size: 8192, interleave_moe_layer_step: 1, intermediate_size_mlp: 16384, num_experts_per_tok: 1, num_local_experts: 16, output_router_logits: false, router_aux_loss_coef: 0.001, router_jitter_noise: 0.0, use_qk_norm: true }), kimik2_specific: None }"
+      }
+    }
+  ]
+}

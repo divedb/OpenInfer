@@ -1,0 +1,585 @@
+{
+  "schema": "infire.golden.rope/1",
+  "source": "infire/infire/src/rope.rs",
+  "provenance": "verbatim_copy",
+  "semantics": {
+    "provenance": "Computed by the harness's byte-identical copy of infire/src/rope.rs (verified on every generation), not by a call into the reference crate. Same compiler and libm as a local reference build.",
+    "factors": "compute_rope_factors(cfg): one f32 per rotary dimension pair, rotary_dim / 2 values. `bits_hex` lists the IEEE-754 bit patterns (8 hex digits each, most significant digit first); the C++ port must match them bit for bit.",
+    "scaling": "Scaling is applied only when rope_scaling is present and original_max_position_embeddings < max_position_embeddings (rope_scaling_active). Otherwise the factors are powf(rope_theta, -2i / rotary_dim).",
+    "concentration_factor": "rope_concentration_factor(cfg): the YaRN mscale_all_dim gain squared when YaRN scaling is active, else 1.0.",
+    "expected": "The reference unit test kimi_yarn_all_dimension_softmax_multiplier (kimi_mla_attention.rs) checks the Kimi value; the ported tests and this table must agree."
+  },
+  "configs": [
+    {
+      "config": "llama3_1_8b_instruct",
+      "model_type": "Llama",
+      "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+      "rope_scaling_active": true,
+      "factors": {
+        "rotary_dim": 128,
+        "count": 64,
+        "bits_hex": ["3f8000003f508ac13f29e1c63f0a63843ee177bc3eb7ab7d3e959ee33e73c4613e4693b03e21c3a03e03c6a03dd6b19c3daee4ad3d8e78983d681e673d3d1684",
+          "3d1a08c83cfaf53f3ccc6f493ca689393c87a9c33c5d06ec3c340d6d3c12ac7f3beef74f3bc2aa763b9e94023b812e353b5277203b0dfd063ab3d11d3a60979e",
+          "3a0995d239a3f108393b2dd238c8688638a3418d3884fdbf3858ac8138308199380fc8f837ea426f37bed4f4379b7475377d45c3374e51f53728126b3708ea0f",
+          "36df10c436b5b687369406cb36712b803644761036200a6936025f3435d4680835ad07a7358cf4003565a54d353b12c7351864a734f848c234ca41b034a4c2ff"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f508ac1", "value": 0.8146172},
+          {"bits": "0x3f29e1c6", "value": 0.6636013},
+          {"bits": "0x3f0a6384", "value": 0.540581},
+          {"bits": "0x3ee177bc", "value": 0.44036663},
+          {"bits": "0x3eb7ab7d", "value": 0.35873023},
+          {"bits": "0x3e959ee3", "value": 0.29222783},
+          {"bits": "0x3e73c461", "value": 0.23805381}
+        ]
+      },
+      "concentration_factor": {"bits": "0x3f800000", "value": 1.0}
+    },
+    {
+      "config": "llama3_1_70b_instruct",
+      "model_type": "Llama",
+      "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+      "rope_scaling_active": true,
+      "factors": {
+        "rotary_dim": 128,
+        "count": 64,
+        "bits_hex": ["3f8000003f508ac13f29e1c63f0a63843ee177bc3eb7ab7d3e959ee33e73c4613e4693b03e21c3a03e03c6a03dd6b19c3daee4ad3d8e78983d681e673d3d1684",
+          "3d1a08c83cfaf53f3ccc6f493ca689393c87a9c33c5d06ec3c340d6d3c12ac7f3beef74f3bc2aa763b9e94023b812e353b5277203b0dfd063ab3d11d3a60979e",
+          "3a0995d239a3f108393b2dd238c8688638a3418d3884fdbf3858ac8138308199380fc8f837ea426f37bed4f4379b7475377d45c3374e51f53728126b3708ea0f",
+          "36df10c436b5b687369406cb36712b803644761036200a6936025f3435d4680835ad07a7358cf4003565a54d353b12c7351864a734f848c234ca41b034a4c2ff"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f508ac1", "value": 0.8146172},
+          {"bits": "0x3f29e1c6", "value": 0.6636013},
+          {"bits": "0x3f0a6384", "value": 0.540581},
+          {"bits": "0x3ee177bc", "value": 0.44036663},
+          {"bits": "0x3eb7ab7d", "value": 0.35873023},
+          {"bits": "0x3e959ee3", "value": 0.29222783},
+          {"bits": "0x3e73c461", "value": 0.23805381}
+        ]
+      },
+      "concentration_factor": {"bits": "0x3f800000", "value": 1.0}
+    },
+    {
+      "config": "llama3_2_1b",
+      "model_type": "Llama",
+      "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+      "rope_scaling_active": true,
+      "factors": {
+        "rotary_dim": 64,
+        "count": 32,
+        "bits_hex": ["3f8000003f29e1c63ee177bc3e959ee33e4693b03e03c6a03daee4ad3d681e673d1a08c83ccc6f493c87a9c33c340d6d3beef74f3b9e94023b5277203aa9279b",
+          "39e1362038cb98f737a3418d3758ac81370fc8f836bed4f4367d45c33628126b35df10c4359406cb3544761035025f3434ad07a73465a54d341864a733ca41b0"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f29e1c6", "value": 0.6636013},
+          {"bits": "0x3ee177bc", "value": 0.44036663},
+          {"bits": "0x3e959ee3", "value": 0.29222783},
+          {"bits": "0x3e4693b0", "value": 0.19392276},
+          {"bits": "0x3e03c6a0", "value": 0.12868738},
+          {"bits": "0x3daee4ad", "value": 0.0853971},
+          {"bits": "0x3d681e67", "value": 0.05666962}
+        ]
+      },
+      "concentration_factor": {"bits": "0x3f800000", "value": 1.0}
+    },
+    {
+      "config": "llama3_no_rope_scaling",
+      "model_type": "Llama",
+      "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+      "rope_scaling_active": false,
+      "factors": {
+        "rotary_dim": 128,
+        "count": 64,
+        "bits_hex": ["3f8000003f508ac13f29e1c63f0a63843ee177bc3eb7ab7d3e959ee33e73c4613e4693b03e21c3a03e03c6a03dd6b19c3daee4ad3d8e78983d681e673d3d1684",
+          "3d1a08c83cfaf53f3ccc6f493ca689393c87a9c33c5d06ec3c340d6d3c12ac7f3beef74f3bc2aa763b9e94023b812e353b5277203b2b72dc3b0baa413ae38c10",
+          "3ab95d213a9700233a7603ea3a4868863a23418d3a04fdbf39d8ac8139b08199398fc8f8396a426f393ed4f4391b747538fd45c338ce51f538a8126b3888ea0f",
+          "385f10c43835b687381406cb37f12b8037c4761037a00a6937825f3437546808372d07a7370cf40036e5a54d36bb12c7369864a7367848c2364a41b03624c2ff"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f508ac1", "value": 0.8146172},
+          {"bits": "0x3f29e1c6", "value": 0.6636013},
+          {"bits": "0x3f0a6384", "value": 0.540581},
+          {"bits": "0x3ee177bc", "value": 0.44036663},
+          {"bits": "0x3eb7ab7d", "value": 0.35873023},
+          {"bits": "0x3e959ee3", "value": 0.29222783},
+          {"bits": "0x3e73c461", "value": 0.23805381}
+        ]
+      },
+      "concentration_factor": {"bits": "0x3f800000", "value": 1.0}
+    },
+    {
+      "config": "mistral_7b_instruct_v0_3",
+      "model_type": "Mistral",
+      "rope_theta": {"bits": "0x49742400", "value": 1000000.0},
+      "rope_scaling_active": false,
+      "factors": {
+        "rotary_dim": 128,
+        "count": 64,
+        "bits_hex": ["3f8000003f4e4bad3f263de03f05f6ef3ed7e89b3eadfcff3e8c35043e61f8353e3618873e12bd913dec7fd63dbe94c63d99940d3d7785133d47763f3d20bc1d",
+          "3d0186e33cd0c1a83ca8398b3c8790083c5a7bf23c3010523c0de12d3be4aa463bb8449c3b947dae3b6f520e3b40dac53b1b690d3afa78f03ac9d75c3aa2a6f7",
+          "3a83126f3a533f283a2a3b443a092e0239dd172539b229fa398f927239676492393a77533916432438f22ce238c327b5389d43a4387d75d4384c3fbe382497ab",
+          "3804a2b237d5c44137ac431d378ad0ed375fba4f37344a0e371148e336ea273236bcb0c136980e023675107036457bab361f23e436003dec35ceaf7935a68e4c"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f4e4bad", "value": 0.8058422},
+          {"bits": "0x3f263de0", "value": 0.64938164},
+          {"bits": "0x3f05f6ef", "value": 0.52329916},
+          {"bits": "0x3ed7e89b", "value": 0.4216965},
+          {"bits": "0x3eadfcff", "value": 0.33982083},
+          {"bits": "0x3e8c3504", "value": 0.27384198},
+          {"bits": "0x3e61f835", "value": 0.2206734}
+        ]
+      },
+      "concentration_factor": {"bits": "0x3f800000", "value": 1.0}
+    },
+    {
+      "config": "llama4_scout",
+      "model_type": "Llama4Text",
+      "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+      "rope_scaling_active": true,
+      "factors": {
+        "rotary_dim": 128,
+        "count": 64,
+        "bits_hex": ["3f8000003f508ac13f29e1c63f0a63843ee177bc3eb7ab7d3e959ee33e73c4613e4693b03e21c3a03e03c6a03dd6b19c3daee4ad3d8e78983d681e673d3d1684",
+          "3d1a08c83cfaf53f3ccc6f493ca689393c87a9c33c5d06ec3c340d6d3c12ac7f3beef74f3bc2aa763b9e94023b812e353b5277203b2b72dc3b0baa413ae38c10",
+          "3ab95d213a9700233a7603ea384868863823418d3804fdbf37d8ac8137b08199378fc8f8376a426f373ed4f4371b747536fd45c336ce51f536a8126b3688ea0f",
+          "365f10c43635b687361406cb35f12b8035c4761035a00a6935825f3435546808352d07a7350cf40034e5a54d34bb12c7349864a7347848c2344a41b03424c2ff"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f508ac1", "value": 0.8146172},
+          {"bits": "0x3f29e1c6", "value": 0.6636013},
+          {"bits": "0x3f0a6384", "value": 0.540581},
+          {"bits": "0x3ee177bc", "value": 0.44036663},
+          {"bits": "0x3eb7ab7d", "value": 0.35873023},
+          {"bits": "0x3e959ee3", "value": 0.29222783},
+          {"bits": "0x3e73c461", "value": 0.23805381}
+        ]
+      },
+      "concentration_factor": {"bits": "0x3f800000", "value": 1.0}
+    },
+    {
+      "config": "llama4_maverick",
+      "model_type": "Llama4Text",
+      "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+      "rope_scaling_active": true,
+      "factors": {
+        "rotary_dim": 128,
+        "count": 64,
+        "bits_hex": ["3f8000003f508ac13f29e1c63f0a63843ee177bc3eb7ab7d3e959ee33e73c4613e4693b03e21c3a03e03c6a03dd6b19c3daee4ad3d8e78983d681e673d3d1684",
+          "3d1a08c83cfaf53f3ccc6f493ca689393c87a9c33c5d06ec3c340d6d3c12ac7f3beef74f3bc2aa763b9e94023b812e353b5277203b2b72dc3b0baa413ae38c10",
+          "3ab95d213a9700233a7603ea384868863823418d3804fdbf37d8ac8137b08199378fc8f8376a426f373ed4f4371b747536fd45c336ce51f536a8126b3688ea0f",
+          "365f10c43635b687361406cb35f12b8035c4761035a00a6935825f3435546808352d07a7350cf40034e5a54d34bb12c7349864a7347848c2344a41b03424c2ff"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f508ac1", "value": 0.8146172},
+          {"bits": "0x3f29e1c6", "value": 0.6636013},
+          {"bits": "0x3f0a6384", "value": 0.540581},
+          {"bits": "0x3ee177bc", "value": 0.44036663},
+          {"bits": "0x3eb7ab7d", "value": 0.35873023},
+          {"bits": "0x3e959ee3", "value": 0.29222783},
+          {"bits": "0x3e73c461", "value": 0.23805381}
+        ]
+      },
+      "concentration_factor": {"bits": "0x3f800000", "value": 1.0}
+    },
+    {
+      "config": "kimi_k2_flat",
+      "model_type": "KimiK2",
+      "rope_theta": {"bits": "0x47435000", "value": 50000.0},
+      "rope_scaling_active": true,
+      "factors": {
+        "rotary_dim": 64,
+        "count": 32,
+        "bits_hex": ["3f8000003f368e733f022edb3eb9ab7f3e84673d3e3cd6243e06a9513dc00e9b3d88f5413d3390443ce99b793c968ccd3c3fd8133bf0fd3f3b9496983b32bd93",
+          "3acf9a3e3a6498c939e5c601393e6cc43817958837d8314f379a2b5b375be137371ccc7736dfa138369f790d366371983622315135e752a035a4f575356b4496"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f368e73", "value": 0.7131111},
+          {"bits": "0x3f022edb", "value": 0.50852746},
+          {"bits": "0x3eb9ab7f", "value": 0.36263654},
+          {"bits": "0x3e84673d", "value": 0.25860015},
+          {"bits": "0x3e3cd624", "value": 0.18441063},
+          {"bits": "0x3e06a951", "value": 0.13150527},
+          {"bits": "0x3dc00e9b", "value": 0.09377786}
+        ]
+      },
+      "concentration_factor": {"bits": "0x422b5b7e", "value": 42.839348}
+    },
+    {
+      "config": "kimi_k2_nested_text_config",
+      "model_type": "KimiK2",
+      "rope_theta": {"bits": "0x47435000", "value": 50000.0},
+      "rope_scaling_active": true,
+      "factors": {
+        "rotary_dim": 64,
+        "count": 32,
+        "bits_hex": ["3f8000003f368e733f022edb3eb9ab7f3e84673d3e3cd6243e06a9513dc00e9b3d88f5413d3390443ce99b793c968ccd3c3fd8133bf0fd3f3b9496983b32bd93",
+          "3acf9a3e3a6498c939e5c601393e6cc43817958837d8314f379a2b5b375be137371ccc7736dfa138369f790d366371983622315135e752a035a4f575356b4496"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f368e73", "value": 0.7131111},
+          {"bits": "0x3f022edb", "value": 0.50852746},
+          {"bits": "0x3eb9ab7f", "value": 0.36263654},
+          {"bits": "0x3e84673d", "value": 0.25860015},
+          {"bits": "0x3e3cd624", "value": 0.18441063},
+          {"bits": "0x3e06a951", "value": 0.13150527},
+          {"bits": "0x3dc00e9b", "value": 0.09377786}
+        ]
+      },
+      "concentration_factor": {"bits": "0x422b5b7e", "value": 42.839348}
+    },
+    {
+      "config": "kimi_k2_defaults",
+      "model_type": "KimiK2",
+      "rope_theta": {"bits": "0x47435000", "value": 50000.0},
+      "rope_scaling_active": true,
+      "factors": {
+        "rotary_dim": 64,
+        "count": 32,
+        "bits_hex": ["3f8000003f368e733f022edb3eb9ab7f3e84673d3e3cd6243e06a9513dc00e9b3d88f5413d3390443ce99b793c968ccd3c3fd8133bf0fd3f3b9496983b32bd93",
+          "3acf9a3e3a6498c939e5c601393e6cc43817958837d8314f379a2b5b375be137371ccc7736dfa138369f790d366371983622315135e752a035a4f575356b4496"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f368e73", "value": 0.7131111},
+          {"bits": "0x3f022edb", "value": 0.50852746},
+          {"bits": "0x3eb9ab7f", "value": 0.36263654},
+          {"bits": "0x3e84673d", "value": 0.25860015},
+          {"bits": "0x3e3cd624", "value": 0.18441063},
+          {"bits": "0x3e06a951", "value": 0.13150527},
+          {"bits": "0x3dc00e9b", "value": 0.09377786}
+        ]
+      },
+      "concentration_factor": {"bits": "0x422b5b7e", "value": 42.839348}
+    },
+    {
+      "config": "kimi_k2_yarn_inactive",
+      "model_type": "KimiK2",
+      "rope_theta": {"bits": "0x47435000", "value": 50000.0},
+      "rope_scaling_active": false,
+      "factors": {
+        "rotary_dim": 64,
+        "count": 32,
+        "bits_hex": ["3f8000003f368e733f022edb3eb9ab7f3e84673d3e3cd6243e06a9513dc00e9b3d88f5413d4355233d0b4b373cc6a9f73c8dab613c4a0d563c1015e93bcd7f82",
+          "3b928aff3b5100b83b150acf3ad4913c3a9795883a58314f3a1a2b5b39dbe137399ccc77395fa138391f790d38e3719838a23151386752a03824f57537eb4496"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f368e73", "value": 0.7131111},
+          {"bits": "0x3f022edb", "value": 0.50852746},
+          {"bits": "0x3eb9ab7f", "value": 0.36263654},
+          {"bits": "0x3e84673d", "value": 0.25860015},
+          {"bits": "0x3e3cd624", "value": 0.18441063},
+          {"bits": "0x3e06a951", "value": 0.13150527},
+          {"bits": "0x3dc00e9b", "value": 0.09377786}
+        ]
+      },
+      "concentration_factor": {"bits": "0x3f800000", "value": 1.0}
+    },
+    {
+      "config": "llama3_yarn_scaling",
+      "model_type": "Llama",
+      "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+      "rope_scaling_active": true,
+      "factors": {
+        "rotary_dim": 128,
+        "count": 64,
+        "bits_hex": ["3f8000003f508ac13f29e1c63f0a63843ee177bc3eb7ab7d3e959ee33e73c4613e4693b03e21c3a03e03c6a03dd6b19c3daee4ad3d8e78983d681e673d32e94d",
+          "3d0974483cd270503ca06caa3c73717b3c37b5e23c09c2183bcd0f4b3b9741e33b5cb6323b1ed7893ae0a7023a9b322e3a4f8acd3a04288a399b2ef2391adbc7",
+          "38395d213817002337f603ea37c8688637a3418d3784fdbf3758ac8137308199370fc8f836ea426f36bed4f4369b7475367d45c3364e51f53628126b3608ea0f",
+          "35df10c435b5b687359406cb35712b803544761035200a6935025f3434d4680834ad07a7348cf4003465a54d343b12c7341864a733f848c233ca41b033a4c2ff"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f508ac1", "value": 0.8146172},
+          {"bits": "0x3f29e1c6", "value": 0.6636013},
+          {"bits": "0x3f0a6384", "value": 0.540581},
+          {"bits": "0x3ee177bc", "value": 0.44036663},
+          {"bits": "0x3eb7ab7d", "value": 0.35873023},
+          {"bits": "0x3e959ee3", "value": 0.29222783},
+          {"bits": "0x3e73c461", "value": 0.23805381}
+        ]
+      },
+      "concentration_factor": {"bits": "0x422b5b7e", "value": 42.839348}
+    },
+    {
+      "config": "llama3_rope_scaling_inactive",
+      "model_type": "Llama",
+      "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+      "rope_scaling_active": false,
+      "factors": {
+        "rotary_dim": 128,
+        "count": 64,
+        "bits_hex": ["3f8000003f508ac13f29e1c63f0a63843ee177bc3eb7ab7d3e959ee33e73c4613e4693b03e21c3a03e03c6a03dd6b19c3daee4ad3d8e78983d681e673d3d1684",
+          "3d1a08c83cfaf53f3ccc6f493ca689393c87a9c33c5d06ec3c340d6d3c12ac7f3beef74f3bc2aa763b9e94023b812e353b5277203b2b72dc3b0baa413ae38c10",
+          "3ab95d213a9700233a7603ea3a4868863a23418d3a04fdbf39d8ac8139b08199398fc8f8396a426f393ed4f4391b747538fd45c338ce51f538a8126b3888ea0f",
+          "385f10c43835b687381406cb37f12b8037c4761037a00a6937825f3437546808372d07a7370cf40036e5a54d36bb12c7369864a7367848c2364a41b03624c2ff"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f508ac1", "value": 0.8146172},
+          {"bits": "0x3f29e1c6", "value": 0.6636013},
+          {"bits": "0x3f0a6384", "value": 0.540581},
+          {"bits": "0x3ee177bc", "value": 0.44036663},
+          {"bits": "0x3eb7ab7d", "value": 0.35873023},
+          {"bits": "0x3e959ee3", "value": 0.29222783},
+          {"bits": "0x3e73c461", "value": 0.23805381}
+        ]
+      },
+      "concentration_factor": {"bits": "0x3f800000", "value": 1.0}
+    },
+    {
+      "config": "llama3_head_dim_explicit",
+      "model_type": "Llama",
+      "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+      "rope_scaling_active": true,
+      "factors": {
+        "rotary_dim": 64,
+        "count": 32,
+        "bits_hex": ["3f8000003f29e1c63ee177bc3e959ee33e4693b03e03c6a03daee4ad3d681e673d1a08c83ccc6f493c87a9c33c340d6d3beef74f3b9e94023b5277203ab3d11d",
+          "3a0995d2393b2dd238a3418d3858ac81380fc8f837bed4f4377d45c33728126b36df10c4369406cb3644761036025f3435ad07a73565a54d351864a734ca41b0"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f29e1c6", "value": 0.6636013},
+          {"bits": "0x3ee177bc", "value": 0.44036663},
+          {"bits": "0x3e959ee3", "value": 0.29222783},
+          {"bits": "0x3e4693b0", "value": 0.19392276},
+          {"bits": "0x3e03c6a0", "value": 0.12868738},
+          {"bits": "0x3daee4ad", "value": 0.0853971},
+          {"bits": "0x3d681e67", "value": 0.05666962}
+        ]
+      },
+      "concentration_factor": {"bits": "0x3f800000", "value": 1.0}
+    },
+    {
+      "config": "llama3_mlp_bias_true",
+      "model_type": "Llama",
+      "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+      "rope_scaling_active": true,
+      "factors": {
+        "rotary_dim": 128,
+        "count": 64,
+        "bits_hex": ["3f8000003f508ac13f29e1c63f0a63843ee177bc3eb7ab7d3e959ee33e73c4613e4693b03e21c3a03e03c6a03dd6b19c3daee4ad3d8e78983d681e673d3d1684",
+          "3d1a08c83cfaf53f3ccc6f493ca689393c87a9c33c5d06ec3c340d6d3c12ac7f3beef74f3bc2aa763b9e94023b812e353b5277203b0dfd063ab3d11d3a60979e",
+          "3a0995d239a3f108393b2dd238c8688638a3418d3884fdbf3858ac8138308199380fc8f837ea426f37bed4f4379b7475377d45c3374e51f53728126b3708ea0f",
+          "36df10c436b5b687369406cb36712b803644761036200a6936025f3435d4680835ad07a7358cf4003565a54d353b12c7351864a734f848c234ca41b034a4c2ff"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f508ac1", "value": 0.8146172},
+          {"bits": "0x3f29e1c6", "value": 0.6636013},
+          {"bits": "0x3f0a6384", "value": 0.540581},
+          {"bits": "0x3ee177bc", "value": 0.44036663},
+          {"bits": "0x3eb7ab7d", "value": 0.35873023},
+          {"bits": "0x3e959ee3", "value": 0.29222783},
+          {"bits": "0x3e73c461", "value": 0.23805381}
+        ]
+      },
+      "concentration_factor": {"bits": "0x3f800000", "value": 1.0}
+    },
+    {
+      "config": "eos_single_value",
+      "model_type": "Llama",
+      "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+      "rope_scaling_active": true,
+      "factors": {
+        "rotary_dim": 128,
+        "count": 64,
+        "bits_hex": ["3f8000003f508ac13f29e1c63f0a63843ee177bc3eb7ab7d3e959ee33e73c4613e4693b03e21c3a03e03c6a03dd6b19c3daee4ad3d8e78983d681e673d3d1684",
+          "3d1a08c83cfaf53f3ccc6f493ca689393c87a9c33c5d06ec3c340d6d3c12ac7f3beef74f3bc2aa763b9e94023b812e353b5277203b0dfd063ab3d11d3a60979e",
+          "3a0995d239a3f108393b2dd238c8688638a3418d3884fdbf3858ac8138308199380fc8f837ea426f37bed4f4379b7475377d45c3374e51f53728126b3708ea0f",
+          "36df10c436b5b687369406cb36712b803644761036200a6936025f3435d4680835ad07a7358cf4003565a54d353b12c7351864a734f848c234ca41b034a4c2ff"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f508ac1", "value": 0.8146172},
+          {"bits": "0x3f29e1c6", "value": 0.6636013},
+          {"bits": "0x3f0a6384", "value": 0.540581},
+          {"bits": "0x3ee177bc", "value": 0.44036663},
+          {"bits": "0x3eb7ab7d", "value": 0.35873023},
+          {"bits": "0x3e959ee3", "value": 0.29222783},
+          {"bits": "0x3e73c461", "value": 0.23805381}
+        ]
+      },
+      "concentration_factor": {"bits": "0x3f800000", "value": 1.0}
+    },
+    {
+      "config": "dtype_alias_float16",
+      "model_type": "Llama",
+      "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+      "rope_scaling_active": true,
+      "factors": {
+        "rotary_dim": 128,
+        "count": 64,
+        "bits_hex": ["3f8000003f508ac13f29e1c63f0a63843ee177bc3eb7ab7d3e959ee33e73c4613e4693b03e21c3a03e03c6a03dd6b19c3daee4ad3d8e78983d681e673d3d1684",
+          "3d1a08c83cfaf53f3ccc6f493ca689393c87a9c33c5d06ec3c340d6d3c12ac7f3beef74f3bc2aa763b9e94023b812e353b5277203b0dfd063ab3d11d3a60979e",
+          "3a0995d239a3f108393b2dd238c8688638a3418d3884fdbf3858ac8138308199380fc8f837ea426f37bed4f4379b7475377d45c3374e51f53728126b3708ea0f",
+          "36df10c436b5b687369406cb36712b803644761036200a6936025f3435d4680835ad07a7358cf4003565a54d353b12c7351864a734f848c234ca41b034a4c2ff"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f508ac1", "value": 0.8146172},
+          {"bits": "0x3f29e1c6", "value": 0.6636013},
+          {"bits": "0x3f0a6384", "value": 0.540581},
+          {"bits": "0x3ee177bc", "value": 0.44036663},
+          {"bits": "0x3eb7ab7d", "value": 0.35873023},
+          {"bits": "0x3e959ee3", "value": 0.29222783},
+          {"bits": "0x3e73c461", "value": 0.23805381}
+        ]
+      },
+      "concentration_factor": {"bits": "0x3f800000", "value": 1.0}
+    },
+    {
+      "config": "torch_dtype_uint8",
+      "model_type": "Llama",
+      "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+      "rope_scaling_active": true,
+      "factors": {
+        "rotary_dim": 128,
+        "count": 64,
+        "bits_hex": ["3f8000003f508ac13f29e1c63f0a63843ee177bc3eb7ab7d3e959ee33e73c4613e4693b03e21c3a03e03c6a03dd6b19c3daee4ad3d8e78983d681e673d3d1684",
+          "3d1a08c83cfaf53f3ccc6f493ca689393c87a9c33c5d06ec3c340d6d3c12ac7f3beef74f3bc2aa763b9e94023b812e353b5277203b0dfd063ab3d11d3a60979e",
+          "3a0995d239a3f108393b2dd238c8688638a3418d3884fdbf3858ac8138308199380fc8f837ea426f37bed4f4379b7475377d45c3374e51f53728126b3708ea0f",
+          "36df10c436b5b687369406cb36712b803644761036200a6936025f3435d4680835ad07a7358cf4003565a54d353b12c7351864a734f848c234ca41b034a4c2ff"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f508ac1", "value": 0.8146172},
+          {"bits": "0x3f29e1c6", "value": 0.6636013},
+          {"bits": "0x3f0a6384", "value": 0.540581},
+          {"bits": "0x3ee177bc", "value": 0.44036663},
+          {"bits": "0x3eb7ab7d", "value": 0.35873023},
+          {"bits": "0x3e959ee3", "value": 0.29222783},
+          {"bits": "0x3e73c461", "value": 0.23805381}
+        ]
+      },
+      "concentration_factor": {"bits": "0x3f800000", "value": 1.0}
+    },
+    {
+      "config": "llama3_with_llama4_fields",
+      "model_type": "Llama",
+      "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+      "rope_scaling_active": true,
+      "factors": {
+        "rotary_dim": 128,
+        "count": 64,
+        "bits_hex": ["3f8000003f508ac13f29e1c63f0a63843ee177bc3eb7ab7d3e959ee33e73c4613e4693b03e21c3a03e03c6a03dd6b19c3daee4ad3d8e78983d681e673d3d1684",
+          "3d1a08c83cfaf53f3ccc6f493ca689393c87a9c33c5d06ec3c340d6d3c12ac7f3beef74f3bc2aa763b9e94023b812e353b5277203b0dfd063ab3d11d3a60979e",
+          "3a0995d239a3f108393b2dd238c8688638a3418d3884fdbf3858ac8138308199380fc8f837ea426f37bed4f4379b7475377d45c3374e51f53728126b3708ea0f",
+          "36df10c436b5b687369406cb36712b803644761036200a6936025f3435d4680835ad07a7358cf4003565a54d353b12c7351864a734f848c234ca41b034a4c2ff"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f508ac1", "value": 0.8146172},
+          {"bits": "0x3f29e1c6", "value": 0.6636013},
+          {"bits": "0x3f0a6384", "value": 0.540581},
+          {"bits": "0x3ee177bc", "value": 0.44036663},
+          {"bits": "0x3eb7ab7d", "value": 0.35873023},
+          {"bits": "0x3e959ee3", "value": 0.29222783},
+          {"bits": "0x3e73c461", "value": 0.23805381}
+        ]
+      },
+      "concentration_factor": {"bits": "0x3f800000", "value": 1.0}
+    },
+    {
+      "config": "llama4_specific_partial",
+      "model_type": "Llama",
+      "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+      "rope_scaling_active": true,
+      "factors": {
+        "rotary_dim": 128,
+        "count": 64,
+        "bits_hex": ["3f8000003f508ac13f29e1c63f0a63843ee177bc3eb7ab7d3e959ee33e73c4613e4693b03e21c3a03e03c6a03dd6b19c3daee4ad3d8e78983d681e673d3d1684",
+          "3d1a08c83cfaf53f3ccc6f493ca689393c87a9c33c5d06ec3c340d6d3c12ac7f3beef74f3bc2aa763b9e94023b812e353b5277203b0dfd063ab3d11d3a60979e",
+          "3a0995d239a3f108393b2dd238c8688638a3418d3884fdbf3858ac8138308199380fc8f837ea426f37bed4f4379b7475377d45c3374e51f53728126b3708ea0f",
+          "36df10c436b5b687369406cb36712b803644761036200a6936025f3435d4680835ad07a7358cf4003565a54d353b12c7351864a734f848c234ca41b034a4c2ff"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f508ac1", "value": 0.8146172},
+          {"bits": "0x3f29e1c6", "value": 0.6636013},
+          {"bits": "0x3f0a6384", "value": 0.540581},
+          {"bits": "0x3ee177bc", "value": 0.44036663},
+          {"bits": "0x3eb7ab7d", "value": 0.35873023},
+          {"bits": "0x3e959ee3", "value": 0.29222783},
+          {"bits": "0x3e73c461", "value": 0.23805381}
+        ]
+      },
+      "concentration_factor": {"bits": "0x3f800000", "value": 1.0}
+    },
+    {
+      "config": "llama4_without_specific_fields",
+      "model_type": "Llama4Text",
+      "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+      "rope_scaling_active": true,
+      "factors": {
+        "rotary_dim": 128,
+        "count": 64,
+        "bits_hex": ["3f8000003f508ac13f29e1c63f0a63843ee177bc3eb7ab7d3e959ee33e73c4613e4693b03e21c3a03e03c6a03dd6b19c3daee4ad3d8e78983d681e673d3d1684",
+          "3d1a08c83cfaf53f3ccc6f493ca689393c87a9c33c5d06ec3c340d6d3c12ac7f3beef74f3bc2aa763b9e94023b812e353b5277203b0dfd063ab3d11d3a60979e",
+          "3a0995d239a3f108393b2dd238c8688638a3418d3884fdbf3858ac8138308199380fc8f837ea426f37bed4f4379b7475377d45c3374e51f53728126b3708ea0f",
+          "36df10c436b5b687369406cb36712b803644761036200a6936025f3435d4680835ad07a7358cf4003565a54d353b12c7351864a734f848c234ca41b034a4c2ff"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f508ac1", "value": 0.8146172},
+          {"bits": "0x3f29e1c6", "value": 0.6636013},
+          {"bits": "0x3f0a6384", "value": 0.540581},
+          {"bits": "0x3ee177bc", "value": 0.44036663},
+          {"bits": "0x3eb7ab7d", "value": 0.35873023},
+          {"bits": "0x3e959ee3", "value": 0.29222783},
+          {"bits": "0x3e73c461", "value": 0.23805381}
+        ]
+      },
+      "concentration_factor": {"bits": "0x3f800000", "value": 1.0}
+    },
+    {
+      "config": "kimi_without_kimi_fields",
+      "model_type": "KimiK2",
+      "rope_theta": {"bits": "0x47435000", "value": 50000.0},
+      "rope_scaling_active": true,
+      "factors": "panics: kimik2_specific is None",
+      "concentration_factor": {"bits": "0x422b5b7e", "value": 42.839348}
+    },
+    {
+      "config": "nested_partial_falls_back_to_flat",
+      "model_type": "Llama",
+      "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+      "rope_scaling_active": true,
+      "factors": {
+        "rotary_dim": 128,
+        "count": 64,
+        "bits_hex": ["3f8000003f508ac13f29e1c63f0a63843ee177bc3eb7ab7d3e959ee33e73c4613e4693b03e21c3a03e03c6a03dd6b19c3daee4ad3d8e78983d681e673d3d1684",
+          "3d1a08c83cfaf53f3ccc6f493ca689393c87a9c33c5d06ec3c340d6d3c12ac7f3beef74f3bc2aa763b9e94023b812e353b5277203b0dfd063ab3d11d3a60979e",
+          "3a0995d239a3f108393b2dd238c8688638a3418d3884fdbf3858ac8138308199380fc8f837ea426f37bed4f4379b7475377d45c3374e51f53728126b3708ea0f",
+          "36df10c436b5b687369406cb36712b803644761036200a6936025f3435d4680835ad07a7358cf4003565a54d353b12c7351864a734f848c234ca41b034a4c2ff"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f508ac1", "value": 0.8146172},
+          {"bits": "0x3f29e1c6", "value": 0.6636013},
+          {"bits": "0x3f0a6384", "value": 0.540581},
+          {"bits": "0x3ee177bc", "value": 0.44036663},
+          {"bits": "0x3eb7ab7d", "value": 0.35873023},
+          {"bits": "0x3e959ee3", "value": 0.29222783},
+          {"bits": "0x3e73c461", "value": 0.23805381}
+        ]
+      },
+      "concentration_factor": {"bits": "0x3f800000", "value": 1.0}
+    },
+    {
+      "config": "nested_invalid_flat_valid",
+      "model_type": "Llama",
+      "rope_theta": {"bits": "0x48f42400", "value": 500000.0},
+      "rope_scaling_active": true,
+      "factors": {
+        "rotary_dim": 128,
+        "count": 64,
+        "bits_hex": ["3f8000003f508ac13f29e1c63f0a63843ee177bc3eb7ab7d3e959ee33e73c4613e4693b03e21c3a03e03c6a03dd6b19c3daee4ad3d8e78983d681e673d3d1684",
+          "3d1a08c83cfaf53f3ccc6f493ca689393c87a9c33c5d06ec3c340d6d3c12ac7f3beef74f3bc2aa763b9e94023b812e353b5277203b0dfd063ab3d11d3a60979e",
+          "3a0995d239a3f108393b2dd238c8688638a3418d3884fdbf3858ac8138308199380fc8f837ea426f37bed4f4379b7475377d45c3374e51f53728126b3708ea0f",
+          "36df10c436b5b687369406cb36712b803644761036200a6936025f3435d4680835ad07a7358cf4003565a54d353b12c7351864a734f848c234ca41b034a4c2ff"],
+        "first_values": [
+          {"bits": "0x3f800000", "value": 1.0},
+          {"bits": "0x3f508ac1", "value": 0.8146172},
+          {"bits": "0x3f29e1c6", "value": 0.6636013},
+          {"bits": "0x3f0a6384", "value": 0.540581},
+          {"bits": "0x3ee177bc", "value": 0.44036663},
+          {"bits": "0x3eb7ab7d", "value": 0.35873023},
+          {"bits": "0x3e959ee3", "value": 0.29222783},
+          {"bits": "0x3e73c461", "value": 0.23805381}
+        ]
+      },
+      "concentration_factor": {"bits": "0x3f800000", "value": 1.0}
+    }
+  ]
+}

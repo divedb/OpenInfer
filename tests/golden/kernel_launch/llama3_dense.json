@@ -1,0 +1,1539 @@
+{
+  "schema": "infire.golden.kernel_launch.curated/1",
+  "provenance": "documentation",
+  "model": {
+    "name": "llama3.1_8b",
+    "note": "The dimensions are those of the reference's llama_3_mock_cfg. Tensor parallelism is 1. page_count is the KV page count of the example cache; the reference's test executor uses 1024 pages. Kernel names and tuples are independent of the layer index.",
+    "dims": {
+      "hidden_size": 4096,
+      "num_attention_heads": 32,
+      "num_key_value_heads": 8,
+      "head_dim": 128,
+      "intermediate_size": 14336,
+      "max_position_embeddings": 131072,
+      "vocab_size": 128256,
+      "q_len": 4096,
+      "kv_len": 1024,
+      "dtype": "bf16"
+    },
+    "anchors": [
+      {
+        "file": "infire/src/lib.rs",
+        "lines": "231-231",
+        "shows": "pub fn llama_3_mock_cfg() -> ModelConfig {"
+      },
+      {
+        "file": "infire/src/lib.rs",
+        "lines": "238-238",
+        "shows": "hidden_size: 4096,"
+      },
+      {
+        "file": "infire/src/lib.rs",
+        "lines": "240-240",
+        "shows": "intermediate_size: 14336,"
+      },
+      {
+        "file": "infire/src/lib.rs",
+        "lines": "241-241",
+        "shows": "max_position_embeddings: 131072,"
+      },
+      {
+        "file": "infire/src/lib.rs",
+        "lines": "243-243",
+        "shows": "num_attention_heads: 32,"
+      },
+      {
+        "file": "infire/src/lib.rs",
+        "lines": "245-245",
+        "shows": "num_key_value_heads: 8,"
+      },
+      {
+        "file": "infire/src/lib.rs",
+        "lines": "256-257",
+        "shows": "vocab_size: 128256, head_dim: None,"
+      },
+      {
+        "file": "infire-model-bundle/src/model_config.rs",
+        "lines": "75-78",
+        "shows": "self.head_dim.unwrap_or(self.hidden_size / self.num_attention_heads)"
+      },
+      {
+        "file": "infire-model-bundle/src/dtype.rs",
+        "lines": "65-69",
+        "shows": "impl DTypeSupport for half::bf16 { const DTYPE: DType = DType::Bfloat16; const INFIRE_TYPE: &str = \"bf16\"; }"
+      },
+      {
+        "file": "infire/src/cuda/transforms/self_attention.rs",
+        "lines": "86-86",
+        "shows": "let tp_shards = tensor_parallelism.max(1);"
+      },
+      {
+        "file": "infire/src/cuda/transforms/self_attention.rs",
+        "lines": "99-104",
+        "shows": "let head_dim = cfg.head_dim(); let kv_heads = cfg.num_key_value_heads / tp_shards; let attn_heads = cfg.num_attention_heads / tp_shards; let q_len = attn_heads * head_dim; let kv_len = kv_heads * head_dim;"
+      },
+      {
+        "file": "infire/src/cuda/transforms/llama3_layer.rs",
+        "lines": "58-61",
+        "shows": "AttentionKind::Full(cache_config.page_cnt), cache_config, RopeStyle::Neox, KqNormStyle::None,"
+      }
+    ]
+  },
+  "conventions": {
+    "batch": "Rows of the submission the kernel is launched for: decode rows for the decode kernels, prefill rows for the prefill ones.",
+    "grid": "[x, y, z]; block is [x, 1, 1] because the builder only sets block_x.",
+    "smem": "null: the launch does not call smem(), so the builder default of 0 bytes applies. cluster_x: null: no cluster, i.e. cluster_x is absent or receives a size of 1, which the builder drops.",
+    "args": "The kernel argument expressions of the launch site, in order. Tensor arguments are device pointers; the leading & marks by-reference scalars.",
+    "copies": "attention.rs prefill_tiling and the shared-memory block are evaluated from verbatim copies in the harness; each copy is compared with the cited reference lines on every run."
+  },
+  "copies": [
+    {
+      "source": "infire/src/cuda/kernels/attention.rs",
+      "lines": "48-77",
+      "copy": "reference/harness/src/reference/attention.rs",
+      "marker": "attention.rs prefill_tiling"
+    },
+    {
+      "source": "infire/src/cuda/kernels/attention.rs",
+      "lines": "129-154",
+      "copy": "reference/harness/src/reference/attention.rs",
+      "marker": "attention.rs smem"
+    }
+  ],
+  "launches": [
+    {
+      "name": "attention_decode_b1",
+      "site": "attention.rs:252",
+      "site_file": "infire/src/cuda/kernels/attention.rs",
+      "site_line": 252,
+      "batch": 1,
+      "inputs": {
+        "attn_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128,
+        "max_position_embeddings": 131072,
+        "page_count": 1024,
+        "dtype": "bf16",
+        "prefill": false,
+        "bn": 8,
+        "query_rows": 4,
+        "batch_per_iter": 1,
+        "q_size": 3
+      },
+      "kernel": "flash_attention<SharedMemoryTile<bf16, 128, 8, Swizzle::None, Majority::MN>, StackedTile<SharedMemoryTile<bf16, 64, 1, Swizzle::Swizzle128B, Majority::K>, 4, true>, SharedMemoryTile<bf16, 64, 64, Swizzle::Swizzle128B, Majority::K>, SharedMemoryTile<bf16, 64, 64, Swizzle::Swizzle128B, Majority::MN>, 32, 8, 128, 131072, 8, 3, 64, 64, false, AttentionLayerConfig{0, 1024, 1}>",
+      "grid": [8, 1, 1],
+      "block": [384, 1, 1],
+      "smem": 100400,
+      "cluster_x": null,
+      "args": ["&attn_tiled", "&q_tiled", "&cached_keys_tiled", "&cached_values_tiled",
+        "&self.head_dim_rsqrt", "params", "alloc_map", "&cache_layer.cache_layer"],
+      "chain": [
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "grid_x",
+          "arg": "self.grid_x()"
+        },
+        {
+          "method": "grid_y",
+          "arg": "batch_size"
+        },
+        {
+          "method": "smem",
+          "arg": "self.smem"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "helpers": {
+        "block_x": "2 * 128 + 128",
+        "grid_x": "self.num_kv_heads"
+      },
+      "derivation": "head_ratio = attn_heads / kv_heads; decode uses (bn, query_rows) = (8, head_ratio), prefill the prefill_tiling(head_ratio) tile; batch_per_iter = query_rows / head_ratio; q_size is 2 for prefill and 3 for decode; smem is the copied block of attention.rs; the grid is (kv_heads, batch rows, 1) with 2 * 128 + 128 threads. The prefill launcher reports prefill_batch = Some(batch_per_iter).",
+      "anchors": [
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "112-112",
+          "shows": "let head_ratio = attn_heads / kv_heads;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "117-122",
+          "shows": "let (bn, query_rows) = if prefill { prefill_tiling(head_ratio) } else { (8, head_ratio) }; let batch_per_iter = query_rows / head_ratio;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "127-127",
+          "shows": "let q_size = if prefill { 2 } else { 3 };"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "165-179",
+          "shows": "let attn_tile = format!(\"SharedMemoryTile<{dtype}, {head_dim}, {bn}, Swizzle::None, Majority::MN>\");"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "266-270",
+          "shows": ".block_x(self.block_x()) .grid_x(self.grid_x()) .grid_y(batch_size) .smem(self.smem) .call_in(stream)?;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "295-299",
+          "shows": ".block_x(self.block_x()) .grid_x(self.grid_x()) .grid_y(batch_size) .smem(self.smem) .call_in(stream)?;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "305-311",
+          "shows": "fn grid_x(&self) -> usize { self.num_kv_heads } fn block_x(&self) -> usize { 2 * 128 + 128 }"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "319-325",
+          "shows": "fn smem(&self) -> Option<usize> { Some(self.smem) } fn prefill_batch(&self) -> Option<usize> { self.prefill.then_some(self.batch_per_iter) }"
+        }
+      ]
+    },
+    {
+      "name": "attention_decode_b4",
+      "site": "attention.rs:252",
+      "site_file": "infire/src/cuda/kernels/attention.rs",
+      "site_line": 252,
+      "batch": 4,
+      "inputs": {
+        "attn_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128,
+        "max_position_embeddings": 131072,
+        "page_count": 1024,
+        "dtype": "bf16",
+        "prefill": false,
+        "bn": 8,
+        "query_rows": 4,
+        "batch_per_iter": 1,
+        "q_size": 3
+      },
+      "kernel": "flash_attention<SharedMemoryTile<bf16, 128, 8, Swizzle::None, Majority::MN>, StackedTile<SharedMemoryTile<bf16, 64, 1, Swizzle::Swizzle128B, Majority::K>, 4, true>, SharedMemoryTile<bf16, 64, 64, Swizzle::Swizzle128B, Majority::K>, SharedMemoryTile<bf16, 64, 64, Swizzle::Swizzle128B, Majority::MN>, 32, 8, 128, 131072, 8, 3, 64, 64, false, AttentionLayerConfig{0, 1024, 1}>",
+      "grid": [8, 4, 1],
+      "block": [384, 1, 1],
+      "smem": 100400,
+      "cluster_x": null,
+      "args": ["&attn_tiled", "&q_tiled", "&cached_keys_tiled", "&cached_values_tiled",
+        "&self.head_dim_rsqrt", "params", "alloc_map", "&cache_layer.cache_layer"],
+      "chain": [
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "grid_x",
+          "arg": "self.grid_x()"
+        },
+        {
+          "method": "grid_y",
+          "arg": "batch_size"
+        },
+        {
+          "method": "smem",
+          "arg": "self.smem"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "helpers": {
+        "block_x": "2 * 128 + 128",
+        "grid_x": "self.num_kv_heads"
+      },
+      "derivation": "head_ratio = attn_heads / kv_heads; decode uses (bn, query_rows) = (8, head_ratio), prefill the prefill_tiling(head_ratio) tile; batch_per_iter = query_rows / head_ratio; q_size is 2 for prefill and 3 for decode; smem is the copied block of attention.rs; the grid is (kv_heads, batch rows, 1) with 2 * 128 + 128 threads. The prefill launcher reports prefill_batch = Some(batch_per_iter).",
+      "anchors": [
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "112-112",
+          "shows": "let head_ratio = attn_heads / kv_heads;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "117-122",
+          "shows": "let (bn, query_rows) = if prefill { prefill_tiling(head_ratio) } else { (8, head_ratio) }; let batch_per_iter = query_rows / head_ratio;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "127-127",
+          "shows": "let q_size = if prefill { 2 } else { 3 };"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "165-179",
+          "shows": "let attn_tile = format!(\"SharedMemoryTile<{dtype}, {head_dim}, {bn}, Swizzle::None, Majority::MN>\");"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "266-270",
+          "shows": ".block_x(self.block_x()) .grid_x(self.grid_x()) .grid_y(batch_size) .smem(self.smem) .call_in(stream)?;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "295-299",
+          "shows": ".block_x(self.block_x()) .grid_x(self.grid_x()) .grid_y(batch_size) .smem(self.smem) .call_in(stream)?;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "305-311",
+          "shows": "fn grid_x(&self) -> usize { self.num_kv_heads } fn block_x(&self) -> usize { 2 * 128 + 128 }"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "319-325",
+          "shows": "fn smem(&self) -> Option<usize> { Some(self.smem) } fn prefill_batch(&self) -> Option<usize> { self.prefill.then_some(self.batch_per_iter) }"
+        }
+      ]
+    },
+    {
+      "name": "attention_decode_b64",
+      "site": "attention.rs:252",
+      "site_file": "infire/src/cuda/kernels/attention.rs",
+      "site_line": 252,
+      "batch": 64,
+      "inputs": {
+        "attn_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128,
+        "max_position_embeddings": 131072,
+        "page_count": 1024,
+        "dtype": "bf16",
+        "prefill": false,
+        "bn": 8,
+        "query_rows": 4,
+        "batch_per_iter": 1,
+        "q_size": 3
+      },
+      "kernel": "flash_attention<SharedMemoryTile<bf16, 128, 8, Swizzle::None, Majority::MN>, StackedTile<SharedMemoryTile<bf16, 64, 1, Swizzle::Swizzle128B, Majority::K>, 4, true>, SharedMemoryTile<bf16, 64, 64, Swizzle::Swizzle128B, Majority::K>, SharedMemoryTile<bf16, 64, 64, Swizzle::Swizzle128B, Majority::MN>, 32, 8, 128, 131072, 8, 3, 64, 64, false, AttentionLayerConfig{0, 1024, 1}>",
+      "grid": [8, 64, 1],
+      "block": [384, 1, 1],
+      "smem": 100400,
+      "cluster_x": null,
+      "args": ["&attn_tiled", "&q_tiled", "&cached_keys_tiled", "&cached_values_tiled",
+        "&self.head_dim_rsqrt", "params", "alloc_map", "&cache_layer.cache_layer"],
+      "chain": [
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "grid_x",
+          "arg": "self.grid_x()"
+        },
+        {
+          "method": "grid_y",
+          "arg": "batch_size"
+        },
+        {
+          "method": "smem",
+          "arg": "self.smem"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "helpers": {
+        "block_x": "2 * 128 + 128",
+        "grid_x": "self.num_kv_heads"
+      },
+      "derivation": "head_ratio = attn_heads / kv_heads; decode uses (bn, query_rows) = (8, head_ratio), prefill the prefill_tiling(head_ratio) tile; batch_per_iter = query_rows / head_ratio; q_size is 2 for prefill and 3 for decode; smem is the copied block of attention.rs; the grid is (kv_heads, batch rows, 1) with 2 * 128 + 128 threads. The prefill launcher reports prefill_batch = Some(batch_per_iter).",
+      "anchors": [
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "112-112",
+          "shows": "let head_ratio = attn_heads / kv_heads;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "117-122",
+          "shows": "let (bn, query_rows) = if prefill { prefill_tiling(head_ratio) } else { (8, head_ratio) }; let batch_per_iter = query_rows / head_ratio;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "127-127",
+          "shows": "let q_size = if prefill { 2 } else { 3 };"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "165-179",
+          "shows": "let attn_tile = format!(\"SharedMemoryTile<{dtype}, {head_dim}, {bn}, Swizzle::None, Majority::MN>\");"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "266-270",
+          "shows": ".block_x(self.block_x()) .grid_x(self.grid_x()) .grid_y(batch_size) .smem(self.smem) .call_in(stream)?;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "295-299",
+          "shows": ".block_x(self.block_x()) .grid_x(self.grid_x()) .grid_y(batch_size) .smem(self.smem) .call_in(stream)?;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "305-311",
+          "shows": "fn grid_x(&self) -> usize { self.num_kv_heads } fn block_x(&self) -> usize { 2 * 128 + 128 }"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "319-325",
+          "shows": "fn smem(&self) -> Option<usize> { Some(self.smem) } fn prefill_batch(&self) -> Option<usize> { self.prefill.then_some(self.batch_per_iter) }"
+        }
+      ]
+    },
+    {
+      "name": "attention_prefill_b16",
+      "site": "attention.rs:281",
+      "site_file": "infire/src/cuda/kernels/attention.rs",
+      "site_line": 281,
+      "batch": 16,
+      "inputs": {
+        "attn_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128,
+        "max_position_embeddings": 131072,
+        "page_count": 1024,
+        "dtype": "bf16",
+        "prefill": true,
+        "bn": 64,
+        "query_rows": 64,
+        "batch_per_iter": 16,
+        "q_size": 2
+      },
+      "kernel": "flash_attention<SharedMemoryTile<bf16, 128, 64, Swizzle::None, Majority::MN>, StackedTile<SharedMemoryTile<bf16, 64, 1, Swizzle::Swizzle128B, Majority::K>, 64, true>, SharedMemoryTile<bf16, 64, 64, Swizzle::Swizzle128B, Majority::K>, SharedMemoryTile<bf16, 64, 64, Swizzle::Swizzle128B, Majority::MN>, 32, 8, 128, 131072, 64, 2, 64, 64, true, AttentionLayerConfig{0, 1024, 1}>",
+      "grid": [8, 16, 1],
+      "block": [384, 1, 1],
+      "smem": 82688,
+      "cluster_x": null,
+      "args": ["&attn_pretiled[0]", "&q_tiled", "&cached_keys_tiled", "&cached_values_tiled",
+        "&self.head_dim_rsqrt", "params", "alloc_map", "&cache_layer.cache_layer"],
+      "chain": [
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "grid_x",
+          "arg": "self.grid_x()"
+        },
+        {
+          "method": "grid_y",
+          "arg": "batch_size"
+        },
+        {
+          "method": "smem",
+          "arg": "self.smem"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "helpers": {
+        "block_x": "2 * 128 + 128",
+        "grid_x": "self.num_kv_heads"
+      },
+      "derivation": "head_ratio = attn_heads / kv_heads; decode uses (bn, query_rows) = (8, head_ratio), prefill the prefill_tiling(head_ratio) tile; batch_per_iter = query_rows / head_ratio; q_size is 2 for prefill and 3 for decode; smem is the copied block of attention.rs; the grid is (kv_heads, batch rows, 1) with 2 * 128 + 128 threads. The prefill launcher reports prefill_batch = Some(batch_per_iter).",
+      "anchors": [
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "112-112",
+          "shows": "let head_ratio = attn_heads / kv_heads;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "117-122",
+          "shows": "let (bn, query_rows) = if prefill { prefill_tiling(head_ratio) } else { (8, head_ratio) }; let batch_per_iter = query_rows / head_ratio;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "127-127",
+          "shows": "let q_size = if prefill { 2 } else { 3 };"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "165-179",
+          "shows": "let attn_tile = format!(\"SharedMemoryTile<{dtype}, {head_dim}, {bn}, Swizzle::None, Majority::MN>\");"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "266-270",
+          "shows": ".block_x(self.block_x()) .grid_x(self.grid_x()) .grid_y(batch_size) .smem(self.smem) .call_in(stream)?;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "295-299",
+          "shows": ".block_x(self.block_x()) .grid_x(self.grid_x()) .grid_y(batch_size) .smem(self.smem) .call_in(stream)?;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "305-311",
+          "shows": "fn grid_x(&self) -> usize { self.num_kv_heads } fn block_x(&self) -> usize { 2 * 128 + 128 }"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "319-325",
+          "shows": "fn smem(&self) -> Option<usize> { Some(self.smem) } fn prefill_batch(&self) -> Option<usize> { self.prefill.then_some(self.batch_per_iter) }"
+        }
+      ]
+    },
+    {
+      "name": "attention_prefill_b64",
+      "site": "attention.rs:281",
+      "site_file": "infire/src/cuda/kernels/attention.rs",
+      "site_line": 281,
+      "batch": 64,
+      "inputs": {
+        "attn_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128,
+        "max_position_embeddings": 131072,
+        "page_count": 1024,
+        "dtype": "bf16",
+        "prefill": true,
+        "bn": 64,
+        "query_rows": 64,
+        "batch_per_iter": 16,
+        "q_size": 2
+      },
+      "kernel": "flash_attention<SharedMemoryTile<bf16, 128, 64, Swizzle::None, Majority::MN>, StackedTile<SharedMemoryTile<bf16, 64, 1, Swizzle::Swizzle128B, Majority::K>, 64, true>, SharedMemoryTile<bf16, 64, 64, Swizzle::Swizzle128B, Majority::K>, SharedMemoryTile<bf16, 64, 64, Swizzle::Swizzle128B, Majority::MN>, 32, 8, 128, 131072, 64, 2, 64, 64, true, AttentionLayerConfig{0, 1024, 1}>",
+      "grid": [8, 64, 1],
+      "block": [384, 1, 1],
+      "smem": 82688,
+      "cluster_x": null,
+      "args": ["&attn_pretiled[0]", "&q_tiled", "&cached_keys_tiled", "&cached_values_tiled",
+        "&self.head_dim_rsqrt", "params", "alloc_map", "&cache_layer.cache_layer"],
+      "chain": [
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "grid_x",
+          "arg": "self.grid_x()"
+        },
+        {
+          "method": "grid_y",
+          "arg": "batch_size"
+        },
+        {
+          "method": "smem",
+          "arg": "self.smem"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "helpers": {
+        "block_x": "2 * 128 + 128",
+        "grid_x": "self.num_kv_heads"
+      },
+      "derivation": "head_ratio = attn_heads / kv_heads; decode uses (bn, query_rows) = (8, head_ratio), prefill the prefill_tiling(head_ratio) tile; batch_per_iter = query_rows / head_ratio; q_size is 2 for prefill and 3 for decode; smem is the copied block of attention.rs; the grid is (kv_heads, batch rows, 1) with 2 * 128 + 128 threads. The prefill launcher reports prefill_batch = Some(batch_per_iter).",
+      "anchors": [
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "112-112",
+          "shows": "let head_ratio = attn_heads / kv_heads;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "117-122",
+          "shows": "let (bn, query_rows) = if prefill { prefill_tiling(head_ratio) } else { (8, head_ratio) }; let batch_per_iter = query_rows / head_ratio;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "127-127",
+          "shows": "let q_size = if prefill { 2 } else { 3 };"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "165-179",
+          "shows": "let attn_tile = format!(\"SharedMemoryTile<{dtype}, {head_dim}, {bn}, Swizzle::None, Majority::MN>\");"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "266-270",
+          "shows": ".block_x(self.block_x()) .grid_x(self.grid_x()) .grid_y(batch_size) .smem(self.smem) .call_in(stream)?;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "295-299",
+          "shows": ".block_x(self.block_x()) .grid_x(self.grid_x()) .grid_y(batch_size) .smem(self.smem) .call_in(stream)?;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "305-311",
+          "shows": "fn grid_x(&self) -> usize { self.num_kv_heads } fn block_x(&self) -> usize { 2 * 128 + 128 }"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "319-325",
+          "shows": "fn smem(&self) -> Option<usize> { Some(self.smem) } fn prefill_batch(&self) -> Option<usize> { self.prefill.then_some(self.batch_per_iter) }"
+        }
+      ]
+    },
+    {
+      "name": "rmsnorm_b1",
+      "site": "rmsnorm.rs:67",
+      "site_file": "infire/src/cuda/kernels/rmsnorm.rs",
+      "site_line": 67,
+      "batch": 1,
+      "inputs": {
+        "hidden_size": 4096
+      },
+      "kernel": "rmsnorm_reg<1, 4096>",
+      "grid": [1, 1, 1],
+      "block": [256, 1, 1],
+      "smem": null,
+      "cluster_x": null,
+      "args": ["temp_hs", "hidden_state", "weights", "&self.eps", "&row_stride"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "helpers": {
+        "block_x": "256"
+      },
+      "derivation": "hidden_size <= 8192 selects the rmsnorm_reg<1, hidden_size> template; one block per batch row with 256 threads.",
+      "anchors": [
+        {
+          "file": "infire/src/cuda/kernels/rmsnorm.rs",
+          "lines": "21-26",
+          "shows": "let reg_cache = hidden_size <= 8192; let kernel_name = if reg_cache { format!(\"rmsnorm_reg<1, {hidden_size}>\") } else { format!(\"rmsnorm<1, {hidden_size}>\") };"
+        },
+        {
+          "file": "infire/src/cuda/kernels/rmsnorm.rs",
+          "lines": "78-79",
+          "shows": ".grid_x(batch_sz) .block_x(self.block_x())"
+        },
+        {
+          "file": "infire/src/cuda/kernels/rmsnorm.rs",
+          "lines": "87-89",
+          "shows": "fn block_x(&self) -> usize { 256 }"
+        },
+        {
+          "file": "infire/src/cuda/transforms/rmsnorm.rs",
+          "lines": "29-29",
+          "shows": "rmsnorm: RMSNormKernelLauncher::new(cfg.hidden_size, cfg.rms_norm_eps),"
+        }
+      ]
+    },
+    {
+      "name": "rmsnorm_b4",
+      "site": "rmsnorm.rs:67",
+      "site_file": "infire/src/cuda/kernels/rmsnorm.rs",
+      "site_line": 67,
+      "batch": 4,
+      "inputs": {
+        "hidden_size": 4096
+      },
+      "kernel": "rmsnorm_reg<1, 4096>",
+      "grid": [4, 1, 1],
+      "block": [256, 1, 1],
+      "smem": null,
+      "cluster_x": null,
+      "args": ["temp_hs", "hidden_state", "weights", "&self.eps", "&row_stride"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "helpers": {
+        "block_x": "256"
+      },
+      "derivation": "hidden_size <= 8192 selects the rmsnorm_reg<1, hidden_size> template; one block per batch row with 256 threads.",
+      "anchors": [
+        {
+          "file": "infire/src/cuda/kernels/rmsnorm.rs",
+          "lines": "21-26",
+          "shows": "let reg_cache = hidden_size <= 8192; let kernel_name = if reg_cache { format!(\"rmsnorm_reg<1, {hidden_size}>\") } else { format!(\"rmsnorm<1, {hidden_size}>\") };"
+        },
+        {
+          "file": "infire/src/cuda/kernels/rmsnorm.rs",
+          "lines": "78-79",
+          "shows": ".grid_x(batch_sz) .block_x(self.block_x())"
+        },
+        {
+          "file": "infire/src/cuda/kernels/rmsnorm.rs",
+          "lines": "87-89",
+          "shows": "fn block_x(&self) -> usize { 256 }"
+        },
+        {
+          "file": "infire/src/cuda/transforms/rmsnorm.rs",
+          "lines": "29-29",
+          "shows": "rmsnorm: RMSNormKernelLauncher::new(cfg.hidden_size, cfg.rms_norm_eps),"
+        }
+      ]
+    },
+    {
+      "name": "rmsnorm_b64",
+      "site": "rmsnorm.rs:67",
+      "site_file": "infire/src/cuda/kernels/rmsnorm.rs",
+      "site_line": 67,
+      "batch": 64,
+      "inputs": {
+        "hidden_size": 4096
+      },
+      "kernel": "rmsnorm_reg<1, 4096>",
+      "grid": [64, 1, 1],
+      "block": [256, 1, 1],
+      "smem": null,
+      "cluster_x": null,
+      "args": ["temp_hs", "hidden_state", "weights", "&self.eps", "&row_stride"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "helpers": {
+        "block_x": "256"
+      },
+      "derivation": "hidden_size <= 8192 selects the rmsnorm_reg<1, hidden_size> template; one block per batch row with 256 threads.",
+      "anchors": [
+        {
+          "file": "infire/src/cuda/kernels/rmsnorm.rs",
+          "lines": "21-26",
+          "shows": "let reg_cache = hidden_size <= 8192; let kernel_name = if reg_cache { format!(\"rmsnorm_reg<1, {hidden_size}>\") } else { format!(\"rmsnorm<1, {hidden_size}>\") };"
+        },
+        {
+          "file": "infire/src/cuda/kernels/rmsnorm.rs",
+          "lines": "78-79",
+          "shows": ".grid_x(batch_sz) .block_x(self.block_x())"
+        },
+        {
+          "file": "infire/src/cuda/kernels/rmsnorm.rs",
+          "lines": "87-89",
+          "shows": "fn block_x(&self) -> usize { 256 }"
+        },
+        {
+          "file": "infire/src/cuda/transforms/rmsnorm.rs",
+          "lines": "29-29",
+          "shows": "rmsnorm: RMSNormKernelLauncher::new(cfg.hidden_size, cfg.rms_norm_eps),"
+        }
+      ]
+    },
+    {
+      "name": "gather_embeddings_b1",
+      "site": "gather_embeddings.rs:46",
+      "site_file": "infire/src/cuda/kernels/gather_embeddings.rs",
+      "site_line": 46,
+      "batch": 1,
+      "inputs": {
+        "hidden_size": 4096,
+        "vocab_size": 128256,
+        "count_frequencies": false
+      },
+      "kernel": "gather_embeddings<bf16,4096,128256,false>",
+      "grid": [1, 1, 1],
+      "block": [1024, 1, 1],
+      "smem": null,
+      "cluster_x": null,
+      "args": ["hidden_state", "token_embeddings", "params", "frequencies"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "helpers": {
+        "block_x": "1024"
+      },
+      "derivation": "The name is gather_embeddings<type,hidden_size,vocab_size,count_frequencies>; count_frequencies is !cpu_output at the construction site, so the last template argument is true when output stays on the device. One block per batch row with 1024 threads.",
+      "anchors": [
+        {
+          "file": "infire/src/cuda/kernels/gather_embeddings.rs",
+          "lines": "22-22",
+          "shows": "format!(\"gather_embeddings<{t},{hidden_size},{vocab_size},{count_frequencies}>\",)"
+        },
+        {
+          "file": "infire/src/cuda/kernels/gather_embeddings.rs",
+          "lines": "56-57",
+          "shows": ".grid_x(batch_sz) .block_x(self.block_x())"
+        },
+        {
+          "file": "infire/src/cuda/kernels/gather_embeddings.rs",
+          "lines": "63-65",
+          "shows": "fn block_x(&self) -> usize { 1024 }"
+        },
+        {
+          "file": "infire/src/cuda/transforms/embeddings.rs",
+          "lines": "29-30",
+          "shows": "let hidden_size = cfg.hidden_size; let vocab_size = cfg.vocab_size;"
+        },
+        {
+          "file": "infire/src/cuda/loader.rs",
+          "lines": "157-157",
+          "shows": "EmbeddingPhaseBuilder::new(cfg, !cpu_output)"
+        }
+      ]
+    },
+    {
+      "name": "gather_embeddings_b64",
+      "site": "gather_embeddings.rs:46",
+      "site_file": "infire/src/cuda/kernels/gather_embeddings.rs",
+      "site_line": 46,
+      "batch": 64,
+      "inputs": {
+        "hidden_size": 4096,
+        "vocab_size": 128256,
+        "count_frequencies": false
+      },
+      "kernel": "gather_embeddings<bf16,4096,128256,false>",
+      "grid": [64, 1, 1],
+      "block": [1024, 1, 1],
+      "smem": null,
+      "cluster_x": null,
+      "args": ["hidden_state", "token_embeddings", "params", "frequencies"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "helpers": {
+        "block_x": "1024"
+      },
+      "derivation": "The name is gather_embeddings<type,hidden_size,vocab_size,count_frequencies>; count_frequencies is !cpu_output at the construction site, so the last template argument is true when output stays on the device. One block per batch row with 1024 threads.",
+      "anchors": [
+        {
+          "file": "infire/src/cuda/kernels/gather_embeddings.rs",
+          "lines": "22-22",
+          "shows": "format!(\"gather_embeddings<{t},{hidden_size},{vocab_size},{count_frequencies}>\",)"
+        },
+        {
+          "file": "infire/src/cuda/kernels/gather_embeddings.rs",
+          "lines": "56-57",
+          "shows": ".grid_x(batch_sz) .block_x(self.block_x())"
+        },
+        {
+          "file": "infire/src/cuda/kernels/gather_embeddings.rs",
+          "lines": "63-65",
+          "shows": "fn block_x(&self) -> usize { 1024 }"
+        },
+        {
+          "file": "infire/src/cuda/transforms/embeddings.rs",
+          "lines": "29-30",
+          "shows": "let hidden_size = cfg.hidden_size; let vocab_size = cfg.vocab_size;"
+        },
+        {
+          "file": "infire/src/cuda/loader.rs",
+          "lines": "157-157",
+          "shows": "EmbeddingPhaseBuilder::new(cfg, !cpu_output)"
+        }
+      ]
+    },
+    {
+      "name": "silu_b1",
+      "site": "silu.rs:58",
+      "site_file": "infire/src/cuda/kernels/silu.rs",
+      "site_line": 58,
+      "batch": 1,
+      "inputs": {
+        "intermediate_size": 14336
+      },
+      "kernel": "silu<14336>",
+      "grid": [1, 7, 1],
+      "block": [256, 1, 1],
+      "smem": null,
+      "cluster_x": null,
+      "args": ["gate", "&gate_stride", "up", "&up_stride"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "grid_y",
+          "arg": "self.col_tiles()"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "helpers": {
+        "block_x": "256",
+        "col_tiles": "let work = if self.intermediate_size.is_multiple_of(8) { self.intermediate_size / 8 } else { self.intermediate_size.div_ceil(2) }; work.div_ceil(self.block_x())"
+      },
+      "derivation": "The dense MLP passes its per-shard intermediate size; col_tiles is ceil((intermediate_size / 8) / 256) column tiles on grid_y, one row per grid_x block, 256 threads.",
+      "anchors": [
+        {
+          "file": "infire/src/cuda/kernels/silu.rs",
+          "lines": "20-20",
+          "shows": "format!(\"silu<{intermediate_size}>\")"
+        },
+        {
+          "file": "infire/src/cuda/kernels/silu.rs",
+          "lines": "70-73",
+          "shows": ".grid_x(batch_sz) .grid_y(self.col_tiles()) .block_x(self.block_x()) .call_in(stream)?;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/silu.rs",
+          "lines": "81-94",
+          "shows": "fn block_x(&self) -> usize { 256 }"
+        },
+        {
+          "file": "infire/src/cuda/transforms/mlp.rs",
+          "lines": "104-104",
+          "shows": "let intermediate_size = full_intermediate / tp_shards;"
+        },
+        {
+          "file": "infire/src/cuda/transforms/mlp.rs",
+          "lines": "115-115",
+          "shows": "silu: SiluKernelLauncher::new(intermediate_size),"
+        }
+      ]
+    },
+    {
+      "name": "silu_b64",
+      "site": "silu.rs:58",
+      "site_file": "infire/src/cuda/kernels/silu.rs",
+      "site_line": 58,
+      "batch": 64,
+      "inputs": {
+        "intermediate_size": 14336
+      },
+      "kernel": "silu<14336>",
+      "grid": [64, 7, 1],
+      "block": [256, 1, 1],
+      "smem": null,
+      "cluster_x": null,
+      "args": ["gate", "&gate_stride", "up", "&up_stride"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "grid_y",
+          "arg": "self.col_tiles()"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "helpers": {
+        "block_x": "256",
+        "col_tiles": "let work = if self.intermediate_size.is_multiple_of(8) { self.intermediate_size / 8 } else { self.intermediate_size.div_ceil(2) }; work.div_ceil(self.block_x())"
+      },
+      "derivation": "The dense MLP passes its per-shard intermediate size; col_tiles is ceil((intermediate_size / 8) / 256) column tiles on grid_y, one row per grid_x block, 256 threads.",
+      "anchors": [
+        {
+          "file": "infire/src/cuda/kernels/silu.rs",
+          "lines": "20-20",
+          "shows": "format!(\"silu<{intermediate_size}>\")"
+        },
+        {
+          "file": "infire/src/cuda/kernels/silu.rs",
+          "lines": "70-73",
+          "shows": ".grid_x(batch_sz) .grid_y(self.col_tiles()) .block_x(self.block_x()) .call_in(stream)?;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/silu.rs",
+          "lines": "81-94",
+          "shows": "fn block_x(&self) -> usize { 256 }"
+        },
+        {
+          "file": "infire/src/cuda/transforms/mlp.rs",
+          "lines": "104-104",
+          "shows": "let intermediate_size = full_intermediate / tp_shards;"
+        },
+        {
+          "file": "infire/src/cuda/transforms/mlp.rs",
+          "lines": "115-115",
+          "shows": "silu: SiluKernelLauncher::new(intermediate_size),"
+        }
+      ]
+    },
+    {
+      "name": "rope_scatter_fused_b1",
+      "site": "rope_scatter.rs:123",
+      "site_file": "infire/src/cuda/kernels/rope_scatter.rs",
+      "site_line": 123,
+      "batch": 1,
+      "inputs": {
+        "head_dim": 128,
+        "q_len": 4096,
+        "kv_len": 1024,
+        "max_position_embeddings": 131072,
+        "with_norm": "false",
+        "dtype": "bf16",
+        "chunked": "AttentionLayerConfig{0, 1024, 1}"
+      },
+      "kernel": "rope_scatter_fused<128,4096,1024,131072,false,bf16,AttentionLayerConfig{0, 1024, 1}>",
+      "grid": [1, 1, 1],
+      "block": [1024, 1, 1],
+      "smem": null,
+      "cluster_x": null,
+      "args": ["q", "&q_stride", "k", "&k_stride", "v", "&v_stride", "freq", "params", "alloc_map",
+        "&self.rms_norm_eps", "&cache_layer.cache_layer", "&cached_keys_tiled",
+        "&cached_values_tiled"],
+      "chain": [
+        {
+          "method": "grid_y",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "helpers": {
+        "block_x": "self.q_len.div_ceil(2).min(1024)"
+      },
+      "derivation": "The Llama 3 layer passes RopeStyle::Neox and KqNormStyle::None, so the fused kernel replaces the rope, scatter_key and scatter_value launches; with_norm is false. block_x is min(ceil(q_len / 2), 1024). AttentionKind::Full(page_count) formats as AttentionLayerConfig{chunk_size, page_count, page_aligment}.",
+      "anchors": [
+        {
+          "file": "infire/src/cuda/transforms/llama3_layer.rs",
+          "lines": "60-61",
+          "shows": "RopeStyle::Neox, KqNormStyle::None,"
+        },
+        {
+          "file": "infire/src/cuda/transforms/self_attention.rs",
+          "lines": "103-104",
+          "shows": "let q_len = attn_heads * head_dim; let kv_len = kv_heads * head_dim;"
+        },
+        {
+          "file": "infire/src/cuda/transforms/self_attention.rs",
+          "lines": "146-157",
+          "shows": "let fused_rope_scatter = (rope_style != RopeStyle::None).then(|| { FusedRopeScatterKernelLauncher::new("
+        },
+        {
+          "file": "infire/src/cuda/kernels/rope_scatter.rs",
+          "lines": "50-53",
+          "shows": "let (with_norm, rms_norm_eps) = match kq_norm { KqNormStyle::None => (\"false\", 0f32),"
+        },
+        {
+          "file": "infire/src/cuda/kernels/rope_scatter.rs",
+          "lines": "55-62",
+          "shows": "let chunked = match attn_kind { AttentionKind::Full(cnt) => ChunkedAttentionConfig { chunk_size: 0, page_count: cnt, page_aligment: 1, }, AttentionKind::Chunked(c) => c, };"
+        },
+        {
+          "file": "infire/src/cuda/kernels/rope_scatter.rs",
+          "lines": "64-64",
+          "shows": "let vtype = T::INFIRE_TYPE;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/rope_scatter.rs",
+          "lines": "66-68",
+          "shows": "\"rope_scatter_fused<{head_dim},{q_len},{kv_len},{max_position_embeddings},{with_norm},{vtype},{chunked}>\""
+        },
+        {
+          "file": "infire/src/cuda/kernels/rope_scatter.rs",
+          "lines": "142-144",
+          "shows": ".grid_y(batch_sz) .block_x(self.block_x()) .call_in(stream)?;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/rope_scatter.rs",
+          "lines": "149-151",
+          "shows": "fn block_x(&self) -> usize { self.q_len.div_ceil(2).min(1024) }"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "86-94",
+          "shows": "\"AttentionLayerConfig{{{}, {}, {}}}\", self.chunk_size, self.page_count, self.page_aligment"
+        }
+      ]
+    },
+    {
+      "name": "rope_scatter_fused_b64",
+      "site": "rope_scatter.rs:123",
+      "site_file": "infire/src/cuda/kernels/rope_scatter.rs",
+      "site_line": 123,
+      "batch": 64,
+      "inputs": {
+        "head_dim": 128,
+        "q_len": 4096,
+        "kv_len": 1024,
+        "max_position_embeddings": 131072,
+        "with_norm": "false",
+        "dtype": "bf16",
+        "chunked": "AttentionLayerConfig{0, 1024, 1}"
+      },
+      "kernel": "rope_scatter_fused<128,4096,1024,131072,false,bf16,AttentionLayerConfig{0, 1024, 1}>",
+      "grid": [1, 64, 1],
+      "block": [1024, 1, 1],
+      "smem": null,
+      "cluster_x": null,
+      "args": ["q", "&q_stride", "k", "&k_stride", "v", "&v_stride", "freq", "params", "alloc_map",
+        "&self.rms_norm_eps", "&cache_layer.cache_layer", "&cached_keys_tiled",
+        "&cached_values_tiled"],
+      "chain": [
+        {
+          "method": "grid_y",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "helpers": {
+        "block_x": "self.q_len.div_ceil(2).min(1024)"
+      },
+      "derivation": "The Llama 3 layer passes RopeStyle::Neox and KqNormStyle::None, so the fused kernel replaces the rope, scatter_key and scatter_value launches; with_norm is false. block_x is min(ceil(q_len / 2), 1024). AttentionKind::Full(page_count) formats as AttentionLayerConfig{chunk_size, page_count, page_aligment}.",
+      "anchors": [
+        {
+          "file": "infire/src/cuda/transforms/llama3_layer.rs",
+          "lines": "60-61",
+          "shows": "RopeStyle::Neox, KqNormStyle::None,"
+        },
+        {
+          "file": "infire/src/cuda/transforms/self_attention.rs",
+          "lines": "103-104",
+          "shows": "let q_len = attn_heads * head_dim; let kv_len = kv_heads * head_dim;"
+        },
+        {
+          "file": "infire/src/cuda/transforms/self_attention.rs",
+          "lines": "146-157",
+          "shows": "let fused_rope_scatter = (rope_style != RopeStyle::None).then(|| { FusedRopeScatterKernelLauncher::new("
+        },
+        {
+          "file": "infire/src/cuda/kernels/rope_scatter.rs",
+          "lines": "50-53",
+          "shows": "let (with_norm, rms_norm_eps) = match kq_norm { KqNormStyle::None => (\"false\", 0f32),"
+        },
+        {
+          "file": "infire/src/cuda/kernels/rope_scatter.rs",
+          "lines": "55-62",
+          "shows": "let chunked = match attn_kind { AttentionKind::Full(cnt) => ChunkedAttentionConfig { chunk_size: 0, page_count: cnt, page_aligment: 1, }, AttentionKind::Chunked(c) => c, };"
+        },
+        {
+          "file": "infire/src/cuda/kernels/rope_scatter.rs",
+          "lines": "64-64",
+          "shows": "let vtype = T::INFIRE_TYPE;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/rope_scatter.rs",
+          "lines": "66-68",
+          "shows": "\"rope_scatter_fused<{head_dim},{q_len},{kv_len},{max_position_embeddings},{with_norm},{vtype},{chunked}>\""
+        },
+        {
+          "file": "infire/src/cuda/kernels/rope_scatter.rs",
+          "lines": "142-144",
+          "shows": ".grid_y(batch_sz) .block_x(self.block_x()) .call_in(stream)?;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/rope_scatter.rs",
+          "lines": "149-151",
+          "shows": "fn block_x(&self) -> usize { self.q_len.div_ceil(2).min(1024) }"
+        },
+        {
+          "file": "infire/src/cuda/kernels/attention.rs",
+          "lines": "86-94",
+          "shows": "\"AttentionLayerConfig{{{}, {}, {}}}\", self.chunk_size, self.page_count, self.page_aligment"
+        }
+      ]
+    },
+    {
+      "name": "merge_params_b1",
+      "site": "merge_params.rs:36",
+      "site_file": "infire/src/cuda/kernels/merge_params.rs",
+      "site_line": 36,
+      "batch": 1,
+      "inputs": {
+        "max_position_embeddings": 131072,
+        "alloc_map_size": 2048,
+        "decode_rows": 1
+      },
+      "kernel": "merge_params<2048>",
+      "grid": [1, 1, 1],
+      "block": [1, 1, 1],
+      "smem": null,
+      "cluster_x": null,
+      "args": ["params", "params_prev", "params_in", "alloc_map", "&batch_sz", "&alloc_map.shape()[0]",
+        "&relay"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "self.grid_x(batch_sz)"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x(batch_sz)"
+        },
+        {
+          "method": "cluster_x",
+          "arg": "self.grid_x(batch_sz)"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "helpers": {
+        "block_x": "batch_sz.div_ceil(self.grid_x(batch_sz))",
+        "grid_x": "batch_sz.div_ceil(1024)"
+      },
+      "derivation": "batch_sz is the number of decode rows; the grid is ceil(batch_sz / 1024) blocks of ceil(batch_sz / grid_x) threads, and the launch makes the whole grid one cluster. The launcher declares cluster_size 16 so that 16-block clusters are allowed.",
+      "anchors": [
+        {
+          "file": "infire/src/cuda/kernels/merge_params.rs",
+          "lines": "16-22",
+          "shows": "let alloc_map_size = max_position_embeddings.div_ceil(TOKENS_PER_PAGE); let kernel_name = format!(\"merge_params<{alloc_map_size}>\");"
+        },
+        {
+          "file": "infire/src/cuda/kernels/merge_params.rs",
+          "lines": "49-52",
+          "shows": ".grid_x(self.grid_x(batch_sz)) .block_x(self.block_x(batch_sz)) .cluster_x(self.grid_x(batch_sz)) .call_in(stream)?;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/merge_params.rs",
+          "lines": "57-63",
+          "shows": "fn block_x(&self, batch_sz: usize) -> usize { batch_sz.div_ceil(self.grid_x(batch_sz)) } fn grid_x(&self, batch_sz: usize) -> usize { batch_sz.div_ceil(1024) }"
+        },
+        {
+          "file": "infire/src/cuda/kernels/merge_params.rs",
+          "lines": "114-116",
+          "shows": "fn cluster_size(&self) -> Option<usize> { Some(16) }"
+        },
+        {
+          "file": "infire/src/cuda.rs",
+          "lines": "1487-1487",
+          "shows": "let merge_params = MergeParamsPhaseBuilder::new(cfg.max_position_embeddings);"
+        }
+      ]
+    },
+    {
+      "name": "merge_params_b64",
+      "site": "merge_params.rs:36",
+      "site_file": "infire/src/cuda/kernels/merge_params.rs",
+      "site_line": 36,
+      "batch": 64,
+      "inputs": {
+        "max_position_embeddings": 131072,
+        "alloc_map_size": 2048,
+        "decode_rows": 64
+      },
+      "kernel": "merge_params<2048>",
+      "grid": [1, 1, 1],
+      "block": [64, 1, 1],
+      "smem": null,
+      "cluster_x": null,
+      "args": ["params", "params_prev", "params_in", "alloc_map", "&batch_sz", "&alloc_map.shape()[0]",
+        "&relay"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "self.grid_x(batch_sz)"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x(batch_sz)"
+        },
+        {
+          "method": "cluster_x",
+          "arg": "self.grid_x(batch_sz)"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "helpers": {
+        "block_x": "batch_sz.div_ceil(self.grid_x(batch_sz))",
+        "grid_x": "batch_sz.div_ceil(1024)"
+      },
+      "derivation": "batch_sz is the number of decode rows; the grid is ceil(batch_sz / 1024) blocks of ceil(batch_sz / grid_x) threads, and the launch makes the whole grid one cluster. The launcher declares cluster_size 16 so that 16-block clusters are allowed.",
+      "anchors": [
+        {
+          "file": "infire/src/cuda/kernels/merge_params.rs",
+          "lines": "16-22",
+          "shows": "let alloc_map_size = max_position_embeddings.div_ceil(TOKENS_PER_PAGE); let kernel_name = format!(\"merge_params<{alloc_map_size}>\");"
+        },
+        {
+          "file": "infire/src/cuda/kernels/merge_params.rs",
+          "lines": "49-52",
+          "shows": ".grid_x(self.grid_x(batch_sz)) .block_x(self.block_x(batch_sz)) .cluster_x(self.grid_x(batch_sz)) .call_in(stream)?;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/merge_params.rs",
+          "lines": "57-63",
+          "shows": "fn block_x(&self, batch_sz: usize) -> usize { batch_sz.div_ceil(self.grid_x(batch_sz)) } fn grid_x(&self, batch_sz: usize) -> usize { batch_sz.div_ceil(1024) }"
+        },
+        {
+          "file": "infire/src/cuda/kernels/merge_params.rs",
+          "lines": "114-116",
+          "shows": "fn cluster_size(&self) -> Option<usize> { Some(16) }"
+        },
+        {
+          "file": "infire/src/cuda.rs",
+          "lines": "1487-1487",
+          "shows": "let merge_params = MergeParamsPhaseBuilder::new(cfg.max_position_embeddings);"
+        }
+      ]
+    },
+    {
+      "name": "merge_params_b2048",
+      "site": "merge_params.rs:36",
+      "site_file": "infire/src/cuda/kernels/merge_params.rs",
+      "site_line": 36,
+      "batch": 2048,
+      "inputs": {
+        "max_position_embeddings": 131072,
+        "alloc_map_size": 2048,
+        "decode_rows": 2048
+      },
+      "kernel": "merge_params<2048>",
+      "grid": [2, 1, 1],
+      "block": [1024, 1, 1],
+      "smem": null,
+      "cluster_x": 2,
+      "args": ["params", "params_prev", "params_in", "alloc_map", "&batch_sz", "&alloc_map.shape()[0]",
+        "&relay"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "self.grid_x(batch_sz)"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x(batch_sz)"
+        },
+        {
+          "method": "cluster_x",
+          "arg": "self.grid_x(batch_sz)"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "helpers": {
+        "block_x": "batch_sz.div_ceil(self.grid_x(batch_sz))",
+        "grid_x": "batch_sz.div_ceil(1024)"
+      },
+      "derivation": "batch_sz is the number of decode rows; the grid is ceil(batch_sz / 1024) blocks of ceil(batch_sz / grid_x) threads, and the launch makes the whole grid one cluster. The launcher declares cluster_size 16 so that 16-block clusters are allowed.",
+      "anchors": [
+        {
+          "file": "infire/src/cuda/kernels/merge_params.rs",
+          "lines": "16-22",
+          "shows": "let alloc_map_size = max_position_embeddings.div_ceil(TOKENS_PER_PAGE); let kernel_name = format!(\"merge_params<{alloc_map_size}>\");"
+        },
+        {
+          "file": "infire/src/cuda/kernels/merge_params.rs",
+          "lines": "49-52",
+          "shows": ".grid_x(self.grid_x(batch_sz)) .block_x(self.block_x(batch_sz)) .cluster_x(self.grid_x(batch_sz)) .call_in(stream)?;"
+        },
+        {
+          "file": "infire/src/cuda/kernels/merge_params.rs",
+          "lines": "57-63",
+          "shows": "fn block_x(&self, batch_sz: usize) -> usize { batch_sz.div_ceil(self.grid_x(batch_sz)) } fn grid_x(&self, batch_sz: usize) -> usize { batch_sz.div_ceil(1024) }"
+        },
+        {
+          "file": "infire/src/cuda/kernels/merge_params.rs",
+          "lines": "114-116",
+          "shows": "fn cluster_size(&self) -> Option<usize> { Some(16) }"
+        },
+        {
+          "file": "infire/src/cuda.rs",
+          "lines": "1487-1487",
+          "shows": "let merge_params = MergeParamsPhaseBuilder::new(cfg.max_position_embeddings);"
+        }
+      ]
+    },
+    {
+      "name": "merge_params_prefill_b64",
+      "site": "merge_params.rs:84",
+      "site_file": "infire/src/cuda/kernels/merge_params.rs",
+      "site_line": 84,
+      "batch": 64,
+      "inputs": {
+        "max_position_embeddings": 131072,
+        "alloc_map_size": 2048,
+        "prefill_rows": 64
+      },
+      "kernel": "merge_params_prefill<2048>",
+      "grid": [1, 1, 1],
+      "block": [1024, 1, 1],
+      "smem": null,
+      "cluster_x": null,
+      "args": ["params", "params_in", "alloc_map", "&batch_sz", "&alloc_map.shape()[0]"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "batch_sz.div_ceil(1024)"
+        },
+        {
+          "method": "block_x",
+          "arg": "1024"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "helpers": {},
+      "derivation": "Prefill rows: one block of 1024 threads per 1024 rows.",
+      "anchors": [
+        {
+          "file": "infire/src/cuda/kernels/merge_params.rs",
+          "lines": "67-73",
+          "shows": "let alloc_map_size = max_position_embeddings.div_ceil(TOKENS_PER_PAGE); let kernel_name = format!(\"merge_params_prefill<{alloc_map_size}>\");"
+        },
+        {
+          "file": "infire/src/cuda/kernels/merge_params.rs",
+          "lines": "95-97",
+          "shows": ".grid_x(batch_sz.div_ceil(1024)) .block_x(1024) .call_in(stream)?;"
+        }
+      ]
+    }
+  ],
+  "matmul_dispatch": {
+    "note": "do_matmul takes the dense decode GEMV only when every predicate holds; otherwise the product goes to cuBLASLt. a_ld, b_ld and c_ld are the leading strides of a, b and the result; contiguous marks b_ld == k and the other strides multiples of 8. The shapes are synthetic: they exercise each term of the predicate.",
+    "anchors": [
+      {
+        "file": "infire/src/cuda/kernels/mod.rs",
+        "lines": "283-289",
+        "shows": "let k = a.shape()[1]; let n = b.shape()[0]; assert_eq!(b.shape()[1], k); let a_ld = a.stride()[0]; let b_ld = b.stride()[0]; let c_ld = r.stride()[0];"
+      },
+      {
+        "file": "infire/src/cuda/kernels/mod.rs",
+        "lines": "296-304",
+        "shows": "if !add && batch_sz > 0 && batch_sz <= 2 && n <= 3072 && k.is_multiple_of(8) && a_ld.is_multiple_of(8) && c_ld.is_multiple_of(8) && b_ld == k {"
+      },
+      {
+        "file": "infire/src/cuda/kernels/gemv.rs",
+        "lines": "67-73",
+        "shows": "let kvec = k / 8; let block_x = kvec.clamp(32, 256).next_multiple_of(32); gpu_call .grid_x(n) .grid_y(rows) .block_x(block_x) .call_in(stream)?;"
+      }
+    ],
+    "shapes": [
+      {
+        "batch": 1,
+        "n": 1536,
+        "k": 1536,
+        "add": false,
+        "contiguous": true,
+        "path": "gemv_decode_bf16",
+        "gemv": {
+          "kernel": "gemv_decode_bf16",
+          "grid": [1536, 1, 1],
+          "block": [192, 1, 1]
+        }
+      },
+      {
+        "batch": 2,
+        "n": 3072,
+        "k": 512,
+        "add": false,
+        "contiguous": true,
+        "path": "gemv_decode_bf16",
+        "gemv": {
+          "kernel": "gemv_decode_bf16",
+          "grid": [3072, 2, 1],
+          "block": [64, 1, 1]
+        }
+      },
+      {
+        "batch": 3,
+        "n": 1536,
+        "k": 1536,
+        "add": false,
+        "contiguous": true,
+        "path": "cublaslt",
+        "gemv": null
+      },
+      {
+        "batch": 1,
+        "n": 4096,
+        "k": 4096,
+        "add": false,
+        "contiguous": true,
+        "path": "cublaslt",
+        "gemv": null
+      },
+      {
+        "batch": 1,
+        "n": 1536,
+        "k": 1536,
+        "add": true,
+        "contiguous": true,
+        "path": "cublaslt",
+        "gemv": null
+      },
+      {
+        "batch": 1,
+        "n": 1536,
+        "k": 1532,
+        "add": false,
+        "contiguous": true,
+        "path": "cublaslt",
+        "gemv": null
+      }
+    ]
+  },
+  "counts": {
+    "launches": 18
+  }
+}

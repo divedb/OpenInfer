@@ -1,0 +1,619 @@
+{
+  "schema": "infire.golden.kv.geometry/1",
+  "source": "infire/infire/src/arch.rs (KVCacheConfig implementations); new_cuda_executor in infire/infire/src/cuda.rs selects the implementation",
+  "provenance": "verbatim_copy",
+  "semantics": {
+    "provenance": "Computed by the harness's byte-identical copy of infire/src/arch.rs (verified on every generation), not by a call into the reference crate.",
+    "architecture": "new_cuda_executor serves model_type llama and mistral with LLama3, llama4_text with LLama4 and kimi_k2 with KimiK2, bf16 being the only executable dtype. All three columns are tabulated for every config; a column reads `panics` when the config lacks what that implementation unwraps (the Llama 4 implementation also requires model_type llama4_text for nope_layer_interval).",
+    "alignment_probes": "cache_page_alignment(cfg, position) for the listed positions. LLama3 and KimiK2 return the default 1; LLama4 returns nope_layer_interval (4) below attention_chunk_size and 1 from there on.",
+    "pages_required": "cache_pages_required(cfg, position, prompt_len) for every pair of the grid. LLama3 and KimiK2 use the default ceil(prompt_len / 64). LLama4 counts tokens below attention_chunk_size against every cache layer (nope_layer_interval pages per 64 tokens) and the rest against one.",
+    "scratch_per_token": "cache_scratch_width_per_token(cfg, tp) for tensor-parallel sizes 1, 2, 4, 8 and 0 (the reference applies tp.max(1)).",
+    "kimi_k2.fp8": "cache_key_bytes_per_token and cache_key_is_raw depend on INFIRE_KIMI_FP8_KV_CACHE; both settings are tabulated."
+  },
+  "alignment_probe_positions": [0, 1, 63, 64, 127, 128, 8191, 8192, 8193, 16384],
+  "pages_required_grid": [
+    [0, 1],
+    [0, 2],
+    [0, 63],
+    [0, 64],
+    [0, 65],
+    [0, 127],
+    [0, 128],
+    [0, 1000],
+    [0, 8191],
+    [0, 8192],
+    [0, 8193],
+    [0, 20000],
+    [1, 63],
+    [1, 64],
+    [1, 65],
+    [63, 1],
+    [63, 2],
+    [64, 1],
+    [64, 64],
+    [65, 127],
+    [127, 2],
+    [128, 128],
+    [1000, 8192],
+    [8191, 2],
+    [8192, 1],
+    [8192, 8192],
+    [8193, 128],
+    [16384, 200],
+    [16385, 63],
+    [32768, 65536]
+  ],
+  "tp_probe_sizes": [1, 2, 4, 8, 0],
+  "configs": [
+    {
+      "config": "llama3_1_8b_instruct",
+      "model_type": "Llama",
+      "head_dim": 128,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 32,
+        "cache_key_width": 1024,
+        "cache_value_width": 1024,
+        "cache_key_bytes_per_token": 2048,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": "panics: llama4_specific is None",
+      "kimi_k2": "panics: kimik2_specific is None"
+    },
+    {
+      "config": "llama3_1_70b_instruct",
+      "model_type": "Llama",
+      "head_dim": 128,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 80,
+        "cache_key_width": 1024,
+        "cache_value_width": 1024,
+        "cache_key_bytes_per_token": 2048,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": "panics: llama4_specific is None",
+      "kimi_k2": "panics: kimik2_specific is None"
+    },
+    {
+      "config": "llama3_2_1b",
+      "model_type": "Llama",
+      "head_dim": 64,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 16,
+        "cache_key_width": 512,
+        "cache_value_width": 512,
+        "cache_key_bytes_per_token": 1024,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": "panics: llama4_specific is None",
+      "kimi_k2": "panics: kimik2_specific is None"
+    },
+    {
+      "config": "llama3_no_rope_scaling",
+      "model_type": "Llama",
+      "head_dim": 128,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 32,
+        "cache_key_width": 1024,
+        "cache_value_width": 1024,
+        "cache_key_bytes_per_token": 2048,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": "panics: llama4_specific is None",
+      "kimi_k2": "panics: kimik2_specific is None"
+    },
+    {
+      "config": "mistral_7b_instruct_v0_3",
+      "model_type": "Mistral",
+      "head_dim": 128,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 32,
+        "cache_key_width": 1024,
+        "cache_value_width": 1024,
+        "cache_key_bytes_per_token": 2048,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": "panics: llama4_specific is None",
+      "kimi_k2": "panics: kimik2_specific is None"
+    },
+    {
+      "config": "llama4_scout",
+      "model_type": "Llama4Text",
+      "head_dim": 128,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 48,
+        "cache_key_width": 1024,
+        "cache_value_width": 1024,
+        "cache_key_bytes_per_token": 2048,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": {
+        "cache_page_layers": 12,
+        "cache_key_width": 1024,
+        "cache_value_width": 1024,
+        "cache_key_bytes_per_token": 2048,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": [4, 4, 4, 4, 4, 4, 4, 1, 1, 1],
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [4, 4, 4, 4, 8, 8, 8, 64, 512, 512, 513, 697, 4, 4, 8, 4, 4, 4, 4, 8, 4, 8, 468, 5, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "kimi_k2": "panics: kimik2_specific is None"
+    },
+    {
+      "config": "llama4_maverick",
+      "model_type": "Llama4Text",
+      "head_dim": 128,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 48,
+        "cache_key_width": 1024,
+        "cache_value_width": 1024,
+        "cache_key_bytes_per_token": 2048,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": {
+        "cache_page_layers": 12,
+        "cache_key_width": 1024,
+        "cache_value_width": 1024,
+        "cache_key_bytes_per_token": 2048,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": [4, 4, 4, 4, 4, 4, 4, 1, 1, 1],
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [4, 4, 4, 4, 8, 8, 8, 64, 512, 512, 513, 697, 4, 4, 8, 4, 4, 4, 4, 8, 4, 8, 468, 5, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "kimi_k2": "panics: kimik2_specific is None"
+    },
+    {
+      "config": "kimi_k2_flat",
+      "model_type": "KimiK2",
+      "head_dim": 112,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 61,
+        "cache_key_width": 112,
+        "cache_value_width": 112,
+        "cache_key_bytes_per_token": 224,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": "panics: llama4_specific is None",
+      "kimi_k2": {
+        "cache_page_layers": 61,
+        "cache_key_width": 576,
+        "cache_value_width": 0,
+        "cache_key_bytes_per_token": {
+          "fp8_disabled": 1152,
+          "fp8_enabled": 576
+        },
+        "cache_key_is_raw": {
+          "fp8_disabled": false,
+          "fp8_enabled": true
+        },
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [16960, 8768, 4672, 2624, 16960],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": true
+      }
+    },
+    {
+      "config": "kimi_k2_nested_text_config",
+      "model_type": "KimiK2",
+      "head_dim": 112,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 61,
+        "cache_key_width": 112,
+        "cache_value_width": 112,
+        "cache_key_bytes_per_token": 224,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": "panics: llama4_specific is None",
+      "kimi_k2": {
+        "cache_page_layers": 61,
+        "cache_key_width": 576,
+        "cache_value_width": 0,
+        "cache_key_bytes_per_token": {
+          "fp8_disabled": 1152,
+          "fp8_enabled": 576
+        },
+        "cache_key_is_raw": {
+          "fp8_disabled": false,
+          "fp8_enabled": true
+        },
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [16960, 8768, 4672, 2624, 16960],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": true
+      }
+    },
+    {
+      "config": "kimi_k2_defaults",
+      "model_type": "KimiK2",
+      "head_dim": 112,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 61,
+        "cache_key_width": 112,
+        "cache_value_width": 112,
+        "cache_key_bytes_per_token": 224,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": "panics: llama4_specific is None",
+      "kimi_k2": {
+        "cache_page_layers": 61,
+        "cache_key_width": 576,
+        "cache_value_width": 0,
+        "cache_key_bytes_per_token": {
+          "fp8_disabled": 1152,
+          "fp8_enabled": 576
+        },
+        "cache_key_is_raw": {
+          "fp8_disabled": false,
+          "fp8_enabled": true
+        },
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [16960, 8768, 4672, 2624, 16960],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": true
+      }
+    },
+    {
+      "config": "kimi_k2_yarn_inactive",
+      "model_type": "KimiK2",
+      "head_dim": 112,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 61,
+        "cache_key_width": 112,
+        "cache_value_width": 112,
+        "cache_key_bytes_per_token": 224,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": "panics: llama4_specific is None",
+      "kimi_k2": {
+        "cache_page_layers": 61,
+        "cache_key_width": 576,
+        "cache_value_width": 0,
+        "cache_key_bytes_per_token": {
+          "fp8_disabled": 1152,
+          "fp8_enabled": 576
+        },
+        "cache_key_is_raw": {
+          "fp8_disabled": false,
+          "fp8_enabled": true
+        },
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [16960, 8768, 4672, 2624, 16960],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": true
+      }
+    },
+    {
+      "config": "llama3_yarn_scaling",
+      "model_type": "Llama",
+      "head_dim": 128,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 32,
+        "cache_key_width": 1024,
+        "cache_value_width": 1024,
+        "cache_key_bytes_per_token": 2048,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": "panics: llama4_specific is None",
+      "kimi_k2": "panics: kimik2_specific is None"
+    },
+    {
+      "config": "llama3_rope_scaling_inactive",
+      "model_type": "Llama",
+      "head_dim": 128,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 32,
+        "cache_key_width": 1024,
+        "cache_value_width": 1024,
+        "cache_key_bytes_per_token": 2048,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": "panics: llama4_specific is None",
+      "kimi_k2": "panics: kimik2_specific is None"
+    },
+    {
+      "config": "llama3_head_dim_explicit",
+      "model_type": "Llama",
+      "head_dim": 64,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 32,
+        "cache_key_width": 512,
+        "cache_value_width": 512,
+        "cache_key_bytes_per_token": 1024,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": "panics: llama4_specific is None",
+      "kimi_k2": "panics: kimik2_specific is None"
+    },
+    {
+      "config": "llama3_mlp_bias_true",
+      "model_type": "Llama",
+      "head_dim": 128,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 32,
+        "cache_key_width": 1024,
+        "cache_value_width": 1024,
+        "cache_key_bytes_per_token": 2048,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": "panics: llama4_specific is None",
+      "kimi_k2": "panics: kimik2_specific is None"
+    },
+    {
+      "config": "eos_single_value",
+      "model_type": "Llama",
+      "head_dim": 128,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 32,
+        "cache_key_width": 1024,
+        "cache_value_width": 1024,
+        "cache_key_bytes_per_token": 2048,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": "panics: llama4_specific is None",
+      "kimi_k2": "panics: kimik2_specific is None"
+    },
+    {
+      "config": "dtype_alias_float16",
+      "model_type": "Llama",
+      "head_dim": 128,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 32,
+        "cache_key_width": 1024,
+        "cache_value_width": 1024,
+        "cache_key_bytes_per_token": 2048,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": "panics: llama4_specific is None",
+      "kimi_k2": "panics: kimik2_specific is None"
+    },
+    {
+      "config": "torch_dtype_uint8",
+      "model_type": "Llama",
+      "head_dim": 128,
+      "torch_dtype_byte_size": 1,
+      "llama3": {
+        "cache_page_layers": 32,
+        "cache_key_width": 1024,
+        "cache_value_width": 1024,
+        "cache_key_bytes_per_token": 1024,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": "panics: llama4_specific is None",
+      "kimi_k2": "panics: kimik2_specific is None"
+    },
+    {
+      "config": "llama3_with_llama4_fields",
+      "model_type": "Llama",
+      "head_dim": 128,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 32,
+        "cache_key_width": 1024,
+        "cache_value_width": 1024,
+        "cache_key_bytes_per_token": 2048,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": "panics: nope_layer_interval is None for a non-llama4_text model_type",
+      "kimi_k2": "panics: kimik2_specific is None"
+    },
+    {
+      "config": "llama4_specific_partial",
+      "model_type": "Llama",
+      "head_dim": 128,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 32,
+        "cache_key_width": 1024,
+        "cache_value_width": 1024,
+        "cache_key_bytes_per_token": 2048,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": "panics: llama4_specific is None",
+      "kimi_k2": "panics: kimik2_specific is None"
+    },
+    {
+      "config": "llama4_without_specific_fields",
+      "model_type": "Llama4Text",
+      "head_dim": 128,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 32,
+        "cache_key_width": 1024,
+        "cache_value_width": 1024,
+        "cache_key_bytes_per_token": 2048,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": "panics: llama4_specific is None",
+      "kimi_k2": "panics: kimik2_specific is None"
+    },
+    {
+      "config": "kimi_without_kimi_fields",
+      "model_type": "KimiK2",
+      "head_dim": 112,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 61,
+        "cache_key_width": 112,
+        "cache_value_width": 112,
+        "cache_key_bytes_per_token": 224,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": "panics: llama4_specific is None",
+      "kimi_k2": "panics: kimik2_specific is None"
+    },
+    {
+      "config": "nested_partial_falls_back_to_flat",
+      "model_type": "Llama",
+      "head_dim": 128,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 32,
+        "cache_key_width": 1024,
+        "cache_value_width": 1024,
+        "cache_key_bytes_per_token": 2048,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": "panics: llama4_specific is None",
+      "kimi_k2": "panics: kimik2_specific is None"
+    },
+    {
+      "config": "nested_invalid_flat_valid",
+      "model_type": "Llama",
+      "head_dim": 128,
+      "torch_dtype_byte_size": 2,
+      "llama3": {
+        "cache_page_layers": 32,
+        "cache_key_width": 1024,
+        "cache_value_width": 1024,
+        "cache_key_bytes_per_token": 2048,
+        "cache_key_is_raw": false,
+        "cache_page_alignment": 1,
+        "cache_scratch_width_per_token": [0, 0, 0, 0, 0],
+        "cache_pages_required": [1, 1, 1, 1, 2, 2, 2, 16, 128, 128, 129, 313, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 128, 1, 1,
+          128, 2, 4, 1, 1024],
+        "kv_cache_replicated": false
+      },
+      "llama4": "panics: llama4_specific is None",
+      "kimi_k2": "panics: kimik2_specific is None"
+    }
+  ]
+}

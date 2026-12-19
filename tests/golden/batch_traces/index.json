@@ -1,0 +1,704 @@
+{
+  "schema": "infire.golden.batch_traces/1",
+  "source": "infire/infire-server/src/batcher.rs (Batcher::new, Batcher::forward), infire/infire/src/lib.rs (ModelExecutor), infire/infire/src/cache.rs (KVPageManager)",
+  "provenance": "public_api",
+  "semantics": {
+    "executor": "The scripted executor reproduces the contract of the reference's MockExecutor: every public submission enters a FIFO of pipeline_depth results and do_forward returns the oldest. A sampled token is 1_000_000 + submission * 10_000 + row (submission counts do_forward calls from 0), or the EOS token 42 when an eos_rule matches the row's (cache slot, position); with fixed_sample_token every row samples that token. is_eos accepts only 42. Slots and pages come from the real KVPageManager with the given page alignment.",
+    "scenario": "executor: the scripted executor's settings. batcher: Batcher::new(executor, separate_prefill_jobs) with INFIRE_KV_ADMISSION=1 when kv_admission is set, and the capacity of the admission channel. INFIRE_DECODE_DIAGNOSTICS is unset. tasks: the requests, by name; prompt tokens are 1000.., seeds are fixed. steps: the script. construction_calls are the executor calls made by Batcher::new.",
+    "steps": "send: InfireTask into the admission channel with try_send (outcome queued, full or closed; a refused task never runs). forward: one Batcher::forward. disconnect: the task's response receiver is closed (client disconnect). close_admission: the admission sender is dropped. drain: forward until forward fails with Sender disconnected, i.e. until the batcher has dropped every task (it drops a finished one at its next visit, which releases its slot and pages). The harness releases admission the moment every response channel is closed and marks that step admission_released: an idle batcher waits for admissions forever while the channel is open.",
+    "steps[].calls": "Every ModelExecutor call during that forward, in order, as a compact array whose first element is the method name: [retire_pending_result, sampled extent | null, [output token | null per row]], [set_continuation_state, state...], [reserve_slot, slot | null], [reserve_page, position, page | null], [pages_required, position, remaining, result], [availabe_pages, n], [total_pages, n], [is_eos, token, result], [max_task_tokens, n] and the other capability queries. do_forward is an object: submission (do_forward count), continuation_states (null when the executor does not ask for them), batch (every row with all of its fields; rand is the sampling random number drawn from the task's ChaCha20Rng), sampled_rows [row, token, cache_slot], retiring (the result copied into the batcher's output buffer: the sampled extent and one token or null per row) and returned (the extent).",
+    "steps[].batch_rows": "Rows in the submitted batch. all_continue: the batch is non-empty and every row is a Continue row, the reference's CUDA graph eligibility rule. pages_available_low and pages_available_after are free pages of the harness page manager: the lowest seen after any executor call of the forward (pages are only reserved inside those calls, so this is the forward's peak use) and the count after the last call. queued_before: tasks waiting in the admission channel.",
+    "steps[].tokens": "Tokens the tasks received during that step, by task name; released lists the tasks whose response channel closed in that step (all tokens delivered, or the request was dropped).",
+    "steps[].error": "Batcher::forward returned an error. Sender disconnected: forward looked for admissions and found the channel closed and empty. The reference reports it whenever that happens, even with work in flight; after such a failure a PP1 executor is left pre-retired and rejects the next retire_pending_result (Invalid execution configuration), so admission must outlive the requests.",
+    "stats": "forwards (successful), rows submitted, max_pages_used, replays (a prefill restarting at position 0 for a slot that already prefilled under the same reservation, i.e. recompute after an eviction), tokens per task. The generator asserts the scenario's expectations against them; asserted lists the checks, final the tokens each task received."
+  },
+  "scenarios": [
+    {
+      "name": "pp1_single_task",
+      "note": "PP1 with pre-retirement (the default at depth 1): a 5-token prompt, 3 generated tokens.",
+      "file": "batch_traces/pp1_single_task.json",
+      "steps": 6,
+      "stats": {
+        "forwards": 3,
+        "rows": 7,
+        "max_pages_used": 1,
+        "replays": 0,
+        "tokens": {
+          "a": 3
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "pp1_single_task_without_pre_retirement",
+      "note": "PP1 without the pre-retirement hook: the normal delayed cadence, one submission behind.",
+      "file": "batch_traces/pp1_single_task_without_pre_retirement.json",
+      "steps": 9,
+      "stats": {
+        "forwards": 6,
+        "rows": 7,
+        "max_pages_used": 1,
+        "replays": 0,
+        "tokens": {
+          "a": 3
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "pp1_single_task_max_tokens_one",
+      "note": "The token sampled from the last prompt row is the only token: the task finishes as soon as it is retired.",
+      "file": "batch_traces/pp1_single_task_max_tokens_one.json",
+      "steps": 4,
+      "stats": {
+        "forwards": 1,
+        "rows": 5,
+        "max_pages_used": 1,
+        "replays": 0,
+        "tokens": {
+          "a": 1
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "pp1_two_tasks_staggered",
+      "note": "A second request arrives while the first decodes; it prefills in a mixed batch.",
+      "file": "batch_traces/pp1_two_tasks_staggered.json",
+      "steps": 8,
+      "stats": {
+        "forwards": 4,
+        "rows": 17,
+        "max_pages_used": 2,
+        "replays": 0,
+        "tokens": {
+          "a": 4,
+          "b": 3
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "pp1_concurrent_admissions",
+      "note": "Four requests of different prompt lengths admitted together share one prefill batch; prefill rows are submitted in descending position order.",
+      "file": "batch_traces/pp1_concurrent_admissions.json",
+      "steps": 10,
+      "stats": {
+        "forwards": 4,
+        "rows": 27,
+        "max_pages_used": 4,
+        "replays": 0,
+        "tokens": {
+          "a": 3,
+          "b": 3,
+          "c": 2,
+          "d": 4
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "pp1_explicit_continuation_state",
+      "note": "PP1 executor that advertises the explicit continuation side channel, with pre-retirement.",
+      "file": "batch_traces/pp1_explicit_continuation_state.json",
+      "steps": 7,
+      "stats": {
+        "forwards": 3,
+        "rows": 11,
+        "max_pages_used": 2,
+        "replays": 0,
+        "tokens": {
+          "a": 3,
+          "b": 2
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "pp1_eos_on_first_sample",
+      "note": "The last prompt row (position 4) samples EOS: the task ends without receiving a token.",
+      "file": "batch_traces/pp1_eos_on_first_sample.json",
+      "steps": 4,
+      "stats": {
+        "forwards": 1,
+        "rows": 5,
+        "max_pages_used": 1,
+        "replays": 0,
+        "tokens": {
+          "a": 0
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "pp1_eos_ends_generation",
+      "note": "An EOS rule ends task a after its second sampled token (position 6) although max_tokens is 10.",
+      "file": "batch_traces/pp1_eos_ends_generation.json",
+      "steps": 6,
+      "stats": {
+        "forwards": 3,
+        "rows": 7,
+        "max_pages_used": 1,
+        "replays": 0,
+        "tokens": {
+          "a": 2
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "pp1_ignore_eos",
+      "note": "Both tasks hit an EOS rule at position 6; only the task without ignore_eos stops, and is_eos is not even consulted for the other.",
+      "file": "batch_traces/pp1_ignore_eos.json",
+      "steps": 14,
+      "stats": {
+        "forwards": 10,
+        "rows": 21,
+        "max_pages_used": 2,
+        "replays": 0,
+        "tokens": {
+          "a": 2,
+          "b": 10
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "pp1_fixed_eos_token",
+      "note": "Every sampled token is the EOS token: the first sample already ends each task, so no token is delivered.",
+      "file": "batch_traces/pp1_fixed_eos_token.json",
+      "steps": 5,
+      "stats": {
+        "forwards": 1,
+        "rows": 9,
+        "max_pages_used": 2,
+        "replays": 0,
+        "tokens": {
+          "a": 0,
+          "b": 0
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "pp1_disconnect_before_prefill",
+      "note": "The client disconnects before the forward: the request is dropped at admission and never enters a batch.",
+      "file": "batch_traces/pp1_disconnect_before_prefill.json",
+      "steps": 4,
+      "stats": {
+        "forwards": 0,
+        "rows": 0,
+        "max_pages_used": 0,
+        "replays": 0,
+        "tokens": {},
+        "unreleased": []
+      }
+    },
+    {
+      "name": "pp1_disconnect_during_decode",
+      "note": "The client disconnects during decode: the sample in flight is accounted, then the task is removed at its next visit and its slot and pages are released.",
+      "file": "batch_traces/pp1_disconnect_during_decode.json",
+      "steps": 25,
+      "stats": {
+        "forwards": 20,
+        "rows": 30,
+        "max_pages_used": 2,
+        "replays": 0,
+        "tokens": {
+          "a": 1,
+          "b": 20
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "pp1_sampling_params_and_penalties",
+      "note": "Sampling parameters, penalties and seeds propagate to every row; penalty_tokens is the processed history (the prompt on the last prefill row, prompt plus sampled tokens on decode rows).",
+      "file": "batch_traces/pp1_sampling_params_and_penalties.json",
+      "steps": 7,
+      "stats": {
+        "forwards": 3,
+        "rows": 13,
+        "max_pages_used": 2,
+        "replays": 0,
+        "tokens": {
+          "a": 3,
+          "b": 3
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "pp1_long_generation_crosses_pages",
+      "note": "130 generated tokens reserve pages at positions 64 and 128 (cache_page on those rows).",
+      "file": "batch_traces/pp1_long_generation_crosses_pages.json",
+      "steps": 133,
+      "stats": {
+        "forwards": 130,
+        "rows": 134,
+        "max_pages_used": 3,
+        "replays": 0,
+        "tokens": {
+          "a": 130
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "pp2_two_stage_pipeline",
+      "note": "PP2: results are delayed by two submissions and every Continue row carries its explicit continuation state.",
+      "file": "batch_traces/pp2_two_stage_pipeline.json",
+      "steps": 19,
+      "stats": {
+        "forwards": 16,
+        "rows": 8,
+        "max_pages_used": 1,
+        "replays": 0,
+        "tokens": {
+          "a": 4
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "pp2_without_explicit_continuation_state",
+      "note": "PP2 executor that does not ask for the continuation side channel.",
+      "file": "batch_traces/pp2_without_explicit_continuation_state.json",
+      "steps": 19,
+      "stats": {
+        "forwards": 16,
+        "rows": 8,
+        "max_pages_used": 1,
+        "replays": 0,
+        "tokens": {
+          "a": 4
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "pp3_pipeline",
+      "note": "Three pipeline stages; a second request joins while the first is in flight.",
+      "file": "batch_traces/pp3_pipeline.json",
+      "steps": 28,
+      "stats": {
+        "forwards": 24,
+        "rows": 13,
+        "max_pages_used": 2,
+        "replays": 0,
+        "tokens": {
+          "a": 4,
+          "b": 3
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "pp2_long_and_short_interleaved",
+      "note": "A chunked 300-token prefill interleaves with short requests across two stages.",
+      "file": "batch_traces/pp2_long_and_short_interleaved.json",
+      "steps": 89,
+      "stats": {
+        "forwards": 84,
+        "rows": 334,
+        "max_pages_used": 7,
+        "replays": 0,
+        "tokens": {
+          "a": 20,
+          "b": 2,
+          "c": 2
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "chunked_prefill_200_tokens",
+      "note": "A 200-token prompt is prefilled in whole 64-token pages: 64, 64, 64, then 8 rows with the sampled last row.",
+      "file": "batch_traces/chunked_prefill_200_tokens.json",
+      "steps": 9,
+      "stats": {
+        "forwards": 6,
+        "rows": 202,
+        "max_pages_used": 4,
+        "replays": 0,
+        "tokens": {
+          "a": 3
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "chunked_prefill_batch_128",
+      "note": "The same prompt with a 128-row batch: 128 rows, then 72.",
+      "file": "batch_traces/chunked_prefill_batch_128.json",
+      "steps": 7,
+      "stats": {
+        "forwards": 4,
+        "rows": 202,
+        "max_pages_used": 4,
+        "replays": 0,
+        "tokens": {
+          "a": 3
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "chunked_prefill_two_tasks_one_batch",
+      "note": "Two 40-token prompts: the second does not fit the 24 rows left in the first batch and waits for the next.",
+      "file": "batch_traces/chunked_prefill_two_tasks_one_batch.json",
+      "steps": 7,
+      "stats": {
+        "forwards": 3,
+        "rows": 82,
+        "max_pages_used": 2,
+        "replays": 0,
+        "tokens": {
+          "a": 2,
+          "b": 2
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "batch_size_limit_8",
+      "note": "A batch of at most 8 rows: three 4-token prompts need two forwards.",
+      "file": "batch_traces/batch_size_limit_8.json",
+      "steps": 8,
+      "stats": {
+        "forwards": 3,
+        "rows": 15,
+        "max_pages_used": 3,
+        "replays": 0,
+        "tokens": {
+          "a": 2,
+          "b": 2,
+          "c": 2
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "prefill_page_headroom_blocks_second_task",
+      "note": "18 pages: the first task's 100-token prompt needs 2 pages, the second needs 2 + 16 spare pages with 17 left and waits for the first to finish.",
+      "file": "batch_traces/prefill_page_headroom_blocks_second_task.json",
+      "steps": 8,
+      "stats": {
+        "forwards": 4,
+        "rows": 200,
+        "max_pages_used": 2,
+        "replays": 0,
+        "tokens": {
+          "a": 1,
+          "b": 1
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "prefill_waits_for_decode_pages",
+      "note": "18 pages: a decoding task that prefilled two pages leaves 16, one short of the headroom a new prefill needs.",
+      "file": "batch_traces/prefill_waits_for_decode_pages.json",
+      "steps": 12,
+      "stats": {
+        "forwards": 8,
+        "rows": 85,
+        "max_pages_used": 2,
+        "replays": 0,
+        "tokens": {
+          "a": 6,
+          "b": 1
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "prefill_stalls_when_headroom_is_exhausted",
+      "note": "18 pages and a 130-token prompt: the first 64-row chunk takes a page and the continuation needs 2 + 16 pages with 17 left. Every further forward submits an empty batch; at this reference commit the request never progresses.",
+      "file": "batch_traces/prefill_stalls_when_headroom_is_exhausted.json",
+      "steps": 5,
+      "stats": {
+        "forwards": 3,
+        "rows": 64,
+        "max_pages_used": 1,
+        "replays": 0,
+        "tokens": {
+          "a": 0
+        },
+        "unreleased": ["a"]
+      }
+    },
+    {
+      "name": "eviction_recomputes_evicted_task",
+      "note": "34 pages with alignment 2: two 520-token generations exhaust the cache at position 512, the task that cannot get a page evicts itself, and its whole history is recomputed in nine chunks once the other task finished.",
+      "file": "batch_traces/eviction_recomputes_evicted_task.json",
+      "steps": 549,
+      "stats": {
+        "forwards": 545,
+        "rows": 1570,
+        "max_pages_used": 34,
+        "replays": 1,
+        "tokens": {
+          "a": 520,
+          "b": 520
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "separate_prefill_jobs_pp1",
+      "note": "separate_prefill_jobs on a one-stage pipeline: each prefill job gets its own batch.",
+      "file": "batch_traces/separate_prefill_jobs_pp1.json",
+      "steps": 10,
+      "stats": {
+        "forwards": 5,
+        "rows": 36,
+        "max_pages_used": 3,
+        "replays": 0,
+        "tokens": {
+          "a": 3,
+          "b": 3,
+          "c": 3
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "separate_prefill_jobs_pp2",
+      "note": "separate_prefill_jobs on PP2: prefill jobs are spread over the two microbatches.",
+      "file": "batch_traces/separate_prefill_jobs_pp2.json",
+      "steps": 19,
+      "stats": {
+        "forwards": 14,
+        "rows": 36,
+        "max_pages_used": 3,
+        "replays": 0,
+        "tokens": {
+          "a": 3,
+          "b": 3,
+          "c": 3
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "separate_prefill_jobs_with_active_decode",
+      "note": "separate_prefill_jobs with a decoding task: the new prefill does not merge into the decode batch.",
+      "file": "batch_traces/separate_prefill_jobs_with_active_decode.json",
+      "steps": 9,
+      "stats": {
+        "forwards": 5,
+        "rows": 26,
+        "max_pages_used": 2,
+        "replays": 0,
+        "tokens": {
+          "a": 5,
+          "b": 3
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "merged_jobs_with_active_decode",
+      "note": "The default profile: a new prefill merges into the batch of the decoding task.",
+      "file": "batch_traces/merged_jobs_with_active_decode.json",
+      "steps": 9,
+      "stats": {
+        "forwards": 5,
+        "rows": 26,
+        "max_pages_used": 2,
+        "replays": 0,
+        "tokens": {
+          "a": 5,
+          "b": 3
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "kv_admission_defers_second_task",
+      "note": "INFIRE_KV_ADMISSION=1 with 18 pages (budget 2): the first task reserves both pages for its whole request, the second is deferred until the reservation is released.",
+      "file": "batch_traces/kv_admission_defers_second_task.json",
+      "steps": 78,
+      "stats": {
+        "forwards": 74,
+        "rows": 146,
+        "max_pages_used": 2,
+        "replays": 0,
+        "tokens": {
+          "a": 64,
+          "b": 10
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "kv_admission_preserves_fifo",
+      "note": "INFIRE_KV_ADMISSION=1: the blocked head of the queue is retried before anything behind it, even a request that would fit.",
+      "file": "batch_traces/kv_admission_preserves_fifo.json",
+      "steps": 89,
+      "stats": {
+        "forwards": 84,
+        "rows": 165,
+        "max_pages_used": 2,
+        "replays": 0,
+        "tokens": {
+          "a": 10,
+          "b": 64,
+          "c": 10
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "kv_admission_oversized_enters_idle_executor",
+      "note": "INFIRE_KV_ADMISSION=1: a request larger than the whole page budget has its reservation clipped to the budget, so it still enters an idle executor and then grows past the budget.",
+      "file": "batch_traces/kv_admission_oversized_enters_idle_executor.json",
+      "steps": 143,
+      "stats": {
+        "forwards": 140,
+        "rows": 149,
+        "max_pages_used": 3,
+        "replays": 0,
+        "tokens": {
+          "a": 140
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "full_cache_slot_leaves_request_in_channel",
+      "note": "One cache slot: the second request stays in the admission channel until the first task releases the slot.",
+      "file": "batch_traces/full_cache_slot_leaves_request_in_channel.json",
+      "steps": 10,
+      "stats": {
+        "forwards": 6,
+        "rows": 14,
+        "max_pages_used": 1,
+        "replays": 0,
+        "tokens": {
+          "a": 3,
+          "b": 3
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "full_admission_channel_reports_backpressure",
+      "note": "A capacity-2 admission channel: the third send is refused while two requests are queued, and the refused task never runs.",
+      "file": "batch_traces/full_admission_channel_reports_backpressure.json",
+      "steps": 11,
+      "stats": {
+        "forwards": 6,
+        "rows": 14,
+        "max_pages_used": 1,
+        "replays": 0,
+        "tokens": {
+          "a": 3,
+          "b": 3
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "page_alignment_4",
+      "note": "Llama 4 style page alignment: every reservation takes a run of four pages.",
+      "file": "batch_traces/page_alignment_4.json",
+      "steps": 74,
+      "stats": {
+        "forwards": 70,
+        "rows": 81,
+        "max_pages_used": 8,
+        "replays": 0,
+        "tokens": {
+          "a": 70,
+          "b": 3
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "invalid_requests_dropped_at_admission",
+      "note": "An empty prompt, max_tokens 0 and a prompt that fills the context are dropped at the scheduling boundary; the valid request runs.",
+      "file": "batch_traces/invalid_requests_dropped_at_admission.json",
+      "steps": 8,
+      "stats": {
+        "forwards": 2,
+        "rows": 4,
+        "max_pages_used": 1,
+        "replays": 0,
+        "tokens": {
+          "empty": 0,
+          "ok": 2,
+          "too_long": 0,
+          "zero": 0
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "max_tokens_capped_by_context",
+      "note": "tokens_left = min(max_context - prompt_len, max_tokens): a 5-token prompt in a 64-token context generates at most 59 tokens.",
+      "file": "batch_traces/max_tokens_capped_by_context.json",
+      "steps": 62,
+      "stats": {
+        "forwards": 59,
+        "rows": 63,
+        "max_pages_used": 1,
+        "replays": 0,
+        "tokens": {
+          "a": 59
+        },
+        "unreleased": []
+      }
+    },
+    {
+      "name": "admission_closed_mid_generation",
+      "note": "Closing admission while a task is generating: the next forward pre-retires its result, then fails with Sender disconnected before submitting. The task stays in the batcher and is never released.",
+      "file": "batch_traces/admission_closed_mid_generation.json",
+      "steps": 7,
+      "stats": {
+        "forwards": 2,
+        "rows": 6,
+        "max_pages_used": 1,
+        "replays": 0,
+        "tokens": {
+          "a": 2
+        },
+        "unreleased": ["a"]
+      }
+    },
+    {
+      "name": "admission_closed_before_any_task",
+      "note": "Closing admission with an idle batcher: the first forward pre-retires the empty pipeline and then fails with Sender disconnected before submitting. The PP1 queue stays pre-retired, so every later forward is rejected by the executor, exactly as the reference CUDA executor rejects the hook without a pending submission.",
+      "file": "batch_traces/admission_closed_before_any_task.json",
+      "steps": 4,
+      "stats": {
+        "forwards": 0,
+        "rows": 0,
+        "max_pages_used": 0,
+        "replays": 0,
+        "tokens": {},
+        "unreleased": []
+      }
+    },
+    {
+      "name": "mixed_prompt_lengths_decode_order",
+      "note": "Prefills of 70, 5 and 30 tokens: decode tasks are kept in descending position order and the chunked one finishes one forward later.",
+      "file": "batch_traces/mixed_prompt_lengths_decode_order.json",
+      "steps": 8,
+      "stats": {
+        "forwards": 3,
+        "rows": 108,
+        "max_pages_used": 4,
+        "replays": 0,
+        "tokens": {
+          "a": 2,
+          "b": 2,
+          "c": 2
+        },
+        "unreleased": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,1597 @@
+{
+  "schema": "infire.golden.schema.prompt_parse/1",
+  "source": "infire/infire-server/src/schema.rs (Prompt, PromptKind)",
+  "provenance": "public_api",
+  "semantics": {
+    "cases": "serde_json::from_str::<Prompt>(body). `body` is the exact text. The default feature set is used (no disagg-pd): request_id, prefill_host and prefill_port are then unknown fields and are ignored.",
+    "prompt_kind": "PromptKind is untagged: a body with a string `prompt` is the prompt variant (messages are ignored); otherwise the chat variant is tried.",
+    "defaults": "stream false, max_tokens 256, ignore_eos false, temperature 0.6, top_p / top_k / seed / penalties None, raw false, tools empty.",
+    "tools": "Tool serialized by serde in struct order: name, description, parameters {type, required (omitted when None), properties}. properties is free-form JSON; without the preserve_order feature serde_json keeps object keys sorted.",
+    "error": "serde_json::Error: category (Syntax, Data, Eof or Io), 1-based line and column of the failure, and the message (documentation only). The C++ port must accept and reject the same bodies."
+  },
+  "cases": [
+    {
+      "name": "reference_test_body_1",
+      "note": "JSON body of the unit test ignore_eos_defaults_false_and_parses_true in infire/infire-server/src/schema.rs",
+      "body": "{\"prompt\":\"test\"}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "test",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"test\", raw: false, tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "reference_test_body_2",
+      "note": "JSON body of the unit test ignore_eos_defaults_false_and_parses_true in infire/infire-server/src/schema.rs",
+      "body": "{\"prompt\":\"test\",\"ignore_eos\":true}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "test",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": true,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"test\", raw: false, tools: [] }, stream: false, max_tokens: 256, ignore_eos: true, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "reference_test_body_3",
+      "note": "JSON body of the unit test request_edges_reject_raw_empty_and_zero_max_tokens_before_tokenization in infire/infire-server/src/schema.rs",
+      "body": "{\"prompt\":\"\",\"raw\":true}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "",
+          "raw": true,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"\", raw: true, tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "reference_test_body_4",
+      "note": "JSON body of the unit test disaggregation_fields_are_all_or_nothing in infire/infire-server/src/schema.rs",
+      "body": "{\"prompt\":\"test\"}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "test",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"test\", raw: false, tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "reference_test_body_5",
+      "note": "JSON body of the unit test disaggregation_fields_are_all_or_nothing in infire/infire-server/src/schema.rs",
+      "body": "{\"prompt\":\"test\",\"request_id\":\"request-1\",\"prefill_host\":\"infire-prefill\",\"prefill_port\":8998}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "test",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"test\", raw: false, tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "reference_test_body_6",
+      "note": "JSON body of the unit test disaggregation_fields_are_all_or_nothing in infire/infire-server/src/schema.rs",
+      "body": "{\"prompt\":\"test\",\"request_id\":\"request-1\",\"prefill_host\":\"infire-prefill\"}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "test",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"test\", raw: false, tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "reference_test_body_7",
+      "note": "JSON body of the unit test disaggregation_fields_are_all_or_nothing in infire/infire-server/src/schema.rs",
+      "body": "{\"prompt\":\"test\",\"prefill_host\":\"infire-prefill\",\"prefill_port\":8998}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "test",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"test\", raw: false, tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "reference_test_body_8",
+      "note": "JSON body of the unit test disaggregation_fields_are_all_or_nothing in infire/infire-server/src/schema.rs",
+      "body": "{\"prompt\":\"test\",\"request_id\":\"request-1\",\"bootstrap_host\":\"infire-prefill\",\"prefill_port\":8998}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "test",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"test\", raw: false, tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "reference_test_body_9",
+      "note": "JSON body of the unit test tool_calling in infire/infire-server/src/schema.rs",
+      "body": "{\n    \"messages\": [\n        {\n            \"role\": \"user\",\n            \"content\": \"What's the weather in Strasbourg, France?\"\n        }\n    ],\n    \"tools\": [\n        {\n            \"name\": \"getWeather\",\n            \"description\": \"Return the weather for a latitude and longitude\",\n            \"parameters\": {\n                \"type\": \"object\",\n                \"properties\": {\n                    \"latitude\": {\n                        \"type\": \"string\",\n                        \"description\": \"The latitude for the given location\"\n                    },\n                    \"longitude\": {\n                        \"type\": \"string\",\n                        \"description\": \"The longitude for the given location\"\n                    }\n                },\n                \"required\": [\n                    \"latitude\",\n                    \"longitude\"\n                ]\n            }\n        }\n    ]\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "chat",
+          "messages": [
+            {
+              "role": "user",
+              "content": "What's the weather in Strasbourg, France?"
+            }
+          ],
+          "tools": ["{\"name\":\"getWeather\",\"description\":\"Return the weather for a latitude and longitude\",\"parameters\":{\"type\":\"object\",\"required\":[\"latitude\",\"longitude\"],\"properties\":{\"latitude\":{\"description\":\"The latitude for the given location\",\"type\":\"string\"},\"longitude\":{\"description\":\"The longitude for the given location\",\"type\":\"string\"}}}}"]
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Chat { messages: [Message { role: User, content: \"What's the weather in Strasbourg, France?\" }], tools: [Tool { name: \"getWeather\", description: \"Return the weather for a latitude and longitude\", parameters: Parameters { type: \"object\", required: Some([\"latitude\", \"longitude\"]), properties: Object {\"latitude\": Object {\"description\": String(\"The latitude for the given location\"), \"type\": String(\"string\")}, \"longitude\": Object {\"description\": String(\"The longitude for the given location\"), \"type\": String(\"string\")}} } }] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "defaults_with_prompt",
+      "note": "Every optional field takes its default",
+      "body": "{\n  \"prompt\": \"hi\"\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "hi",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"hi\", raw: false, tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "raw_prompt",
+      "note": "raw: true",
+      "body": "{\n  \"prompt\": \"hi\",\n  \"raw\": true\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "hi",
+          "raw": true,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"hi\", raw: true, tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "all_fields",
+      "note": "Every field set explicitly",
+      "body": "{\n  \"frequency_penalty\": 0.5,\n  \"ignore_eos\": true,\n  \"max_tokens\": 7,\n  \"presence_penalty\": 0.25,\n  \"prompt\": \"Write a haiku\",\n  \"raw\": false,\n  \"repetition_penalty\": 1.1,\n  \"seed\": 123,\n  \"stream\": true,\n  \"temperature\": 0.0,\n  \"tools\": [\n    {\n      \"description\": \"d\",\n      \"name\": \"f\",\n      \"parameters\": {\n        \"properties\": {},\n        \"type\": \"object\"\n      }\n    }\n  ],\n  \"top_k\": 40,\n  \"top_p\": 0.9\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "Write a haiku",
+          "raw": false,
+          "tools": ["{\"name\":\"f\",\"description\":\"d\",\"parameters\":{\"type\":\"object\",\"properties\":{}}}"]
+        },
+        "fields": {
+          "stream": true,
+          "max_tokens": 7,
+          "ignore_eos": true,
+          "temperature": {"bits": "0x00000000", "value": 0.0},
+          "top_p": {"bits": "0x3f666666", "value": 0.9},
+          "top_k": 40,
+          "seed": 123,
+          "repetition_penalty": {"bits": "0x3f8ccccd", "value": 1.1},
+          "frequency_penalty": {"bits": "0x3f000000", "value": 0.5},
+          "presence_penalty": {"bits": "0x3e800000", "value": 0.25}
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"Write a haiku\", raw: false, tools: [Tool { name: \"f\", description: \"d\", parameters: Parameters { type: \"object\", required: None, properties: Object {} } }] }, stream: true, max_tokens: 7, ignore_eos: true, temperature: 0.0, top_p: Some(0.9), top_k: Some(40), seed: Some(123), repetition_penalty: Some(1.1), frequency_penalty: Some(0.5), presence_penalty: Some(0.25) }"
+      }
+    },
+    {
+      "name": "prompt_with_tools",
+      "note": "tools make a non-raw prompt go through the chat template",
+      "body": "{\n  \"prompt\": \"hi\",\n  \"tools\": [\n    {\n      \"description\": \"Return the weather\",\n      \"name\": \"getWeather\",\n      \"parameters\": {\n        \"properties\": {\n          \"latitude\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"latitude\"\n        ],\n        \"type\": \"object\"\n      }\n    }\n  ]\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "hi",
+          "raw": false,
+          "tools": ["{\"name\":\"getWeather\",\"description\":\"Return the weather\",\"parameters\":{\"type\":\"object\",\"required\":[\"latitude\"],\"properties\":{\"latitude\":{\"type\":\"string\"}}}}"]
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"hi\", raw: false, tools: [Tool { name: \"getWeather\", description: \"Return the weather\", parameters: Parameters { type: \"object\", required: Some([\"latitude\"]), properties: Object {\"latitude\": Object {\"type\": String(\"string\")}} } }] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "chat_minimal",
+      "note": "messages choose the chat variant",
+      "body": "{\n  \"messages\": [\n    {\n      \"content\": \"hello\",\n      \"role\": \"user\"\n    }\n  ]\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "chat",
+          "messages": [
+            {
+              "role": "user",
+              "content": "hello"
+            }
+          ],
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Chat { messages: [Message { role: User, content: \"hello\" }], tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "chat_empty_messages",
+      "note": "An empty message list parses",
+      "body": "{\n  \"messages\": []\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "chat",
+          "messages": [],
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Chat { messages: [], tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "chat_all_roles",
+      "note": "Every role",
+      "body": "{\n  \"messages\": [\n    {\n      \"content\": \"s\",\n      \"role\": \"system\"\n    },\n    {\n      \"content\": \"u\",\n      \"role\": \"user\"\n    },\n    {\n      \"content\": \"a\",\n      \"role\": \"assistant\"\n    },\n    {\n      \"content\": \"i\",\n      \"role\": \"ipython\"\n    },\n    {\n      \"content\": \"t\",\n      \"role\": \"tool\"\n    }\n  ]\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "chat",
+          "messages": [
+            {
+              "role": "system",
+              "content": "s"
+            },
+            {
+              "role": "user",
+              "content": "u"
+            },
+            {
+              "role": "assistant",
+              "content": "a"
+            },
+            {
+              "role": "ipython",
+              "content": "i"
+            },
+            {
+              "role": "tool",
+              "content": "t"
+            }
+          ],
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Chat { messages: [Message { role: System, content: \"s\" }, Message { role: User, content: \"u\" }, Message { role: Assistant, content: \"a\" }, Message { role: Ipython, content: \"i\" }, Message { role: Tool, content: \"t\" }], tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "chat_with_tools",
+      "note": "tools without required",
+      "body": "{\n  \"messages\": [\n    {\n      \"content\": \"weather?\",\n      \"role\": \"user\"\n    }\n  ],\n  \"tools\": [\n    {\n      \"description\": \"time\",\n      \"name\": \"getTime\",\n      \"parameters\": {\n        \"properties\": {\n          \"tz\": {\n            \"type\": \"string\"\n          }\n        },\n        \"type\": \"object\"\n      }\n    }\n  ]\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "chat",
+          "messages": [
+            {
+              "role": "user",
+              "content": "weather?"
+            }
+          ],
+          "tools": ["{\"name\":\"getTime\",\"description\":\"time\",\"parameters\":{\"type\":\"object\",\"properties\":{\"tz\":{\"type\":\"string\"}}}}"]
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Chat { messages: [Message { role: User, content: \"weather?\" }], tools: [Tool { name: \"getTime\", description: \"time\", parameters: Parameters { type: \"object\", required: None, properties: Object {\"tz\": Object {\"type\": String(\"string\")}} } }] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "prompt_and_messages",
+      "note": "The untagged enum tries the prompt variant first",
+      "body": "{\n  \"messages\": [\n    {\n      \"content\": \"m\",\n      \"role\": \"user\"\n    }\n  ],\n  \"prompt\": \"p\"\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "p",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"p\", raw: false, tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "prompt_not_a_string_with_messages",
+      "note": "The prompt variant fails, so the chat variant is used",
+      "body": "{\n  \"messages\": [\n    {\n      \"content\": \"m\",\n      \"role\": \"user\"\n    }\n  ],\n  \"prompt\": 5\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "chat",
+          "messages": [
+            {
+              "role": "user",
+              "content": "m"
+            }
+          ],
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Chat { messages: [Message { role: User, content: \"m\" }], tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "temperature_integer",
+      "note": "Integer for an f32 field",
+      "body": "{\n  \"prompt\": \"hi\",\n  \"temperature\": 1\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "hi",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f800000", "value": 1.0},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"hi\", raw: false, tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 1.0, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "temperature_exponent",
+      "note": "Exponent notation",
+      "body": "{\n  \"prompt\": \"hi\",\n  \"temperature\": 0.1\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "hi",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3dcccccd", "value": 0.1},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"hi\", raw: false, tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.1, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "temperature_negative",
+      "note": "Negative temperature parses",
+      "body": "{\n  \"prompt\": \"hi\",\n  \"temperature\": -0.5\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "hi",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0xbf000000", "value": -0.5},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"hi\", raw: false, tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: -0.5, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "temperature_above_one",
+      "note": "Above one parses",
+      "body": "{\n  \"prompt\": \"hi\",\n  \"temperature\": 2.5\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "hi",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x40200000", "value": 2.5},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"hi\", raw: false, tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 2.5, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "max_tokens_zero",
+      "note": "Zero parses; it is rejected later by tokenize",
+      "body": "{\n  \"max_tokens\": 0,\n  \"prompt\": \"hi\"\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "hi",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 0,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"hi\", raw: false, tools: [] }, stream: false, max_tokens: 0, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "unknown_field_ignored",
+      "note": "Unknown fields are ignored",
+      "body": "{\n  \"n\": 1,\n  \"prompt\": \"hi\",\n  \"stop\": [\n    \"\\n\"\n  ]\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "hi",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"hi\", raw: false, tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "optional_null",
+      "note": "null is None",
+      "body": "{\n  \"prompt\": \"hi\",\n  \"repetition_penalty\": null,\n  \"seed\": null,\n  \"top_k\": null,\n  \"top_p\": null\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "hi",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"hi\", raw: false, tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "tools_empty_with_prompt",
+      "note": "Empty tools list",
+      "body": "{\n  \"prompt\": \"hi\",\n  \"tools\": []\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "hi",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"hi\", raw: false, tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "tool_properties_null",
+      "note": "required null, properties null",
+      "body": "{\n  \"prompt\": \"hi\",\n  \"tools\": [\n    {\n      \"description\": \"d\",\n      \"name\": \"f\",\n      \"parameters\": {\n        \"properties\": null,\n        \"required\": null,\n        \"type\": \"object\"\n      }\n    }\n  ]\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "hi",
+          "raw": false,
+          "tools": ["{\"name\":\"f\",\"description\":\"d\",\"parameters\":{\"type\":\"object\",\"properties\":null}}"]
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"hi\", raw: false, tools: [Tool { name: \"f\", description: \"d\", parameters: Parameters { type: \"object\", required: None, properties: Null } }] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "tool_properties_scalar",
+      "note": "properties is free-form JSON",
+      "body": "{\n  \"prompt\": \"hi\",\n  \"tools\": [\n    {\n      \"description\": \"d\",\n      \"name\": \"f\",\n      \"parameters\": {\n        \"properties\": 5,\n        \"type\": \"object\"\n      }\n    }\n  ]\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "hi",
+          "raw": false,
+          "tools": ["{\"name\":\"f\",\"description\":\"d\",\"parameters\":{\"type\":\"object\",\"properties\":5}}"]
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"hi\", raw: false, tools: [Tool { name: \"f\", description: \"d\", parameters: Parameters { type: \"object\", required: None, properties: Number(5) } }] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "tool_extra_field_ignored",
+      "note": "Unknown tool field",
+      "body": "{\n  \"prompt\": \"hi\",\n  \"tools\": [\n    {\n      \"description\": \"d\",\n      \"name\": \"f\",\n      \"parameters\": {\n        \"properties\": {},\n        \"type\": \"object\"\n      },\n      \"strict\": true\n    }\n  ]\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "hi",
+          "raw": false,
+          "tools": ["{\"name\":\"f\",\"description\":\"d\",\"parameters\":{\"type\":\"object\",\"properties\":{}}}"]
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"hi\", raw: false, tools: [Tool { name: \"f\", description: \"d\", parameters: Parameters { type: \"object\", required: None, properties: Object {} } }] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "max_tokens_u64_max",
+      "note": "usize::MAX",
+      "body": "{\n  \"max_tokens\": 18446744073709551615,\n  \"prompt\": \"hi\"\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "hi",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 18446744073709551615,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"hi\", raw: false, tools: [] }, stream: false, max_tokens: 18446744073709551615, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "seed_u64_max",
+      "note": "u64::MAX",
+      "body": "{\n  \"prompt\": \"hi\",\n  \"seed\": 18446744073709551615\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "hi",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": 18446744073709551615,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"hi\", raw: false, tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: Some(18446744073709551615), repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "top_k_u32_max",
+      "note": "u32::MAX",
+      "body": "{\n  \"prompt\": \"hi\",\n  \"top_k\": 4294967295\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "hi",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": 4294967295,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"hi\", raw: false, tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: Some(4294967295), seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "escaped_string",
+      "note": "JSON escapes and non-ASCII",
+      "body": "{\n  \"prompt\": \"line1\\nline2\\t\\\"quoted\\\" \\\\ back /slash é 😀\"\n}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "line1\nline2\t\"quoted\" \\ back /slash é 😀",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"line1\\nline2\\t\\\"quoted\\\" \\\\ back /slash é 😀\", raw: false, tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "unicode_escapes_in_body",
+      "note": "Non-ASCII written as \\u escapes, including a surrogate pair",
+      "body": "{\"prompt\": \"\\u00e9\\ud83d\\ude00\"}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "é😀",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"é😀\", raw: false, tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    },
+    {
+      "name": "empty_object",
+      "note": "prompt or messages missing",
+      "body": "{}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 2,
+        "message": "data did not match any variant of untagged enum PromptKind at line 1 column 2"
+      }
+    },
+    {
+      "name": "missing_prompt_kind",
+      "note": "",
+      "body": "{\"stream\":true}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 15,
+        "message": "data did not match any variant of untagged enum PromptKind at line 1 column 15"
+      }
+    },
+    {
+      "name": "empty_body",
+      "note": "",
+      "body": "",
+      "ok": false,
+      "error": {
+        "category": "Eof",
+        "line": 1,
+        "column": 0,
+        "message": "EOF while parsing a value at line 1 column 0"
+      }
+    },
+    {
+      "name": "whitespace_body",
+      "note": "",
+      "body": "  \n ",
+      "ok": false,
+      "error": {
+        "category": "Eof",
+        "line": 2,
+        "column": 1,
+        "message": "EOF while parsing a value at line 2 column 1"
+      }
+    },
+    {
+      "name": "null_body",
+      "note": "",
+      "body": "null",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 4,
+        "message": "invalid type: null, expected struct Prompt at line 1 column 4"
+      }
+    },
+    {
+      "name": "array_body",
+      "note": "",
+      "body": "[]",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 0,
+        "message": "invalid type: sequence, expected struct Prompt at line 1 column 0"
+      }
+    },
+    {
+      "name": "string_body",
+      "note": "",
+      "body": "\"prompt\"",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 8,
+        "message": "invalid type: string \"prompt\", expected struct Prompt at line 1 column 8"
+      }
+    },
+    {
+      "name": "prompt_not_a_string",
+      "note": "",
+      "body": "{\"prompt\":5}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 12,
+        "message": "data did not match any variant of untagged enum PromptKind at line 1 column 12"
+      }
+    },
+    {
+      "name": "prompt_null",
+      "note": "",
+      "body": "{\"prompt\":null}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 15,
+        "message": "data did not match any variant of untagged enum PromptKind at line 1 column 15"
+      }
+    },
+    {
+      "name": "raw_not_a_bool",
+      "note": "",
+      "body": "{\"prompt\":\"hi\",\"raw\":1}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 23,
+        "message": "data did not match any variant of untagged enum PromptKind at line 1 column 23"
+      }
+    },
+    {
+      "name": "raw_string",
+      "note": "",
+      "body": "{\"prompt\":\"hi\",\"raw\":\"true\"}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 28,
+        "message": "data did not match any variant of untagged enum PromptKind at line 1 column 28"
+      }
+    },
+    {
+      "name": "tools_not_a_list",
+      "note": "",
+      "body": "{\"prompt\":\"hi\",\"tools\":\"x\"}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 27,
+        "message": "data did not match any variant of untagged enum PromptKind at line 1 column 27"
+      }
+    },
+    {
+      "name": "tool_missing_description",
+      "note": "",
+      "body": "{\"prompt\":\"hi\",\"tools\":[{\"name\":\"f\",\"parameters\":{\"type\":\"object\"}}]}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 69,
+        "message": "data did not match any variant of untagged enum PromptKind at line 1 column 69"
+      }
+    },
+    {
+      "name": "tool_missing_parameters_type",
+      "note": "",
+      "body": "{\"prompt\":\"hi\",\"tools\":[{\"description\":\"d\",\"name\":\"f\",\"parameters\":{}}]}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 72,
+        "message": "data did not match any variant of untagged enum PromptKind at line 1 column 72"
+      }
+    },
+    {
+      "name": "tool_required_not_a_list",
+      "note": "",
+      "body": "{\"prompt\":\"hi\",\"tools\":[{\"description\":\"d\",\"name\":\"f\",\"parameters\":{\"required\":\"a\",\"type\":\"object\"}}]}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 102,
+        "message": "data did not match any variant of untagged enum PromptKind at line 1 column 102"
+      }
+    },
+    {
+      "name": "messages_not_a_list",
+      "note": "",
+      "body": "{\"messages\":\"x\"}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 16,
+        "message": "data did not match any variant of untagged enum PromptKind at line 1 column 16"
+      }
+    },
+    {
+      "name": "message_missing_content",
+      "note": "",
+      "body": "{\"messages\":[{\"role\":\"user\"}]}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 30,
+        "message": "data did not match any variant of untagged enum PromptKind at line 1 column 30"
+      }
+    },
+    {
+      "name": "message_unknown_role",
+      "note": "",
+      "body": "{\"messages\":[{\"content\":\"x\",\"role\":\"developer\"}]}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 49,
+        "message": "data did not match any variant of untagged enum PromptKind at line 1 column 49"
+      }
+    },
+    {
+      "name": "message_uppercase_role",
+      "note": "",
+      "body": "{\"messages\":[{\"content\":\"x\",\"role\":\"User\"}]}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 44,
+        "message": "data did not match any variant of untagged enum PromptKind at line 1 column 44"
+      }
+    },
+    {
+      "name": "message_content_not_a_string",
+      "note": "",
+      "body": "{\"messages\":[{\"content\":5,\"role\":\"user\"}]}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 42,
+        "message": "data did not match any variant of untagged enum PromptKind at line 1 column 42"
+      }
+    },
+    {
+      "name": "duplicate_field",
+      "note": "",
+      "body": "{\"prompt\": \"a\", \"prompt\": \"b\"}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 30,
+        "message": "data did not match any variant of untagged enum PromptKind at line 1 column 30"
+      }
+    },
+    {
+      "name": "max_tokens_negative",
+      "note": "",
+      "body": "{\"max_tokens\":-1,\"prompt\":\"hi\"}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 16,
+        "message": "invalid value: integer `-1`, expected usize at line 1 column 16"
+      }
+    },
+    {
+      "name": "max_tokens_float",
+      "note": "",
+      "body": "{\"max_tokens\":1.5,\"prompt\":\"hi\"}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 17,
+        "message": "invalid type: floating point `1.5`, expected usize at line 1 column 17"
+      }
+    },
+    {
+      "name": "max_tokens_whole_float",
+      "note": "",
+      "body": "{\"prompt\": \"hi\", \"max_tokens\": 1.0}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 34,
+        "message": "invalid type: floating point `1.0`, expected usize at line 1 column 34"
+      }
+    },
+    {
+      "name": "max_tokens_exponent",
+      "note": "",
+      "body": "{\"prompt\": \"hi\", \"max_tokens\": 1e2}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 34,
+        "message": "invalid type: floating point `100.0`, expected usize at line 1 column 34"
+      }
+    },
+    {
+      "name": "max_tokens_string",
+      "note": "",
+      "body": "{\"max_tokens\":\"5\",\"prompt\":\"hi\"}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 17,
+        "message": "invalid type: string \"5\", expected usize at line 1 column 17"
+      }
+    },
+    {
+      "name": "max_tokens_null",
+      "note": "",
+      "body": "{\"max_tokens\":null,\"prompt\":\"hi\"}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 18,
+        "message": "invalid type: null, expected usize at line 1 column 18"
+      }
+    },
+    {
+      "name": "max_tokens_above_usize",
+      "note": "",
+      "body": "{\"prompt\": \"hi\", \"max_tokens\": 18446744073709551616}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 51,
+        "message": "invalid type: floating point `1.8446744073709552e19`, expected usize at line 1 column 51"
+      }
+    },
+    {
+      "name": "temperature_string",
+      "note": "",
+      "body": "{\"prompt\":\"hi\",\"temperature\":\"0.5\"}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 34,
+        "message": "invalid type: string \"0.5\", expected f32 at line 1 column 34"
+      }
+    },
+    {
+      "name": "stream_string",
+      "note": "",
+      "body": "{\"prompt\":\"hi\",\"stream\":\"yes\"}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 29,
+        "message": "invalid type: string \"yes\", expected a boolean at line 1 column 29"
+      }
+    },
+    {
+      "name": "ignore_eos_number",
+      "note": "",
+      "body": "{\"ignore_eos\":1,\"prompt\":\"hi\"}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 15,
+        "message": "invalid type: integer `1`, expected a boolean at line 1 column 15"
+      }
+    },
+    {
+      "name": "top_k_negative",
+      "note": "",
+      "body": "{\"prompt\":\"hi\",\"top_k\":-1}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 25,
+        "message": "invalid value: integer `-1`, expected u32 at line 1 column 25"
+      }
+    },
+    {
+      "name": "top_k_above_u32",
+      "note": "",
+      "body": "{\"prompt\": \"hi\", \"top_k\": 4294967296}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 36,
+        "message": "invalid value: integer `4294967296`, expected u32 at line 1 column 36"
+      }
+    },
+    {
+      "name": "top_k_float",
+      "note": "",
+      "body": "{\"prompt\": \"hi\", \"top_k\": 1.0}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 29,
+        "message": "invalid type: floating point `1.0`, expected u32 at line 1 column 29"
+      }
+    },
+    {
+      "name": "seed_above_u64",
+      "note": "",
+      "body": "{\"prompt\": \"hi\", \"seed\": 18446744073709551616}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 45,
+        "message": "invalid type: floating point `1.8446744073709552e19`, expected u64 at line 1 column 45"
+      }
+    },
+    {
+      "name": "seed_negative",
+      "note": "",
+      "body": "{\"prompt\":\"hi\",\"seed\":-1}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 24,
+        "message": "invalid value: integer `-1`, expected u64 at line 1 column 24"
+      }
+    },
+    {
+      "name": "top_p_string",
+      "note": "",
+      "body": "{\"prompt\":\"hi\",\"top_p\":\"0.9\"}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 28,
+        "message": "invalid type: string \"0.9\", expected f32 at line 1 column 28"
+      }
+    },
+    {
+      "name": "top_p_bool",
+      "note": "",
+      "body": "{\"prompt\":\"hi\",\"top_p\":true}",
+      "ok": false,
+      "error": {
+        "category": "Data",
+        "line": 1,
+        "column": 27,
+        "message": "invalid type: boolean `true`, expected f32 at line 1 column 27"
+      }
+    },
+    {
+      "name": "trailing_comma",
+      "note": "",
+      "body": "{\"prompt\": \"hi\",}",
+      "ok": false,
+      "error": {
+        "category": "Syntax",
+        "line": 1,
+        "column": 17,
+        "message": "trailing comma at line 1 column 17"
+      }
+    },
+    {
+      "name": "leading_comma",
+      "note": "",
+      "body": "{\"prompt\": \"hi\",, \"stream\": true}",
+      "ok": false,
+      "error": {
+        "category": "Syntax",
+        "line": 1,
+        "column": 17,
+        "message": "key must be a string at line 1 column 17"
+      }
+    },
+    {
+      "name": "single_quotes",
+      "note": "",
+      "body": "{'prompt': 'hi'}",
+      "ok": false,
+      "error": {
+        "category": "Syntax",
+        "line": 1,
+        "column": 2,
+        "message": "key must be a string at line 1 column 2"
+      }
+    },
+    {
+      "name": "unquoted_key",
+      "note": "",
+      "body": "{prompt: \"hi\"}",
+      "ok": false,
+      "error": {
+        "category": "Syntax",
+        "line": 1,
+        "column": 2,
+        "message": "key must be a string at line 1 column 2"
+      }
+    },
+    {
+      "name": "comment",
+      "note": "",
+      "body": "{\"prompt\": \"hi\" /* c */}",
+      "ok": false,
+      "error": {
+        "category": "Syntax",
+        "line": 1,
+        "column": 17,
+        "message": "expected `,` or `}` at line 1 column 17"
+      }
+    },
+    {
+      "name": "trailing_garbage",
+      "note": "",
+      "body": "{\"prompt\": \"hi\"} x",
+      "ok": false,
+      "error": {
+        "category": "Syntax",
+        "line": 1,
+        "column": 18,
+        "message": "trailing characters at line 1 column 18"
+      }
+    },
+    {
+      "name": "unclosed",
+      "note": "",
+      "body": "{\"prompt\": \"hi\"",
+      "ok": false,
+      "error": {
+        "category": "Eof",
+        "line": 1,
+        "column": 15,
+        "message": "EOF while parsing an object at line 1 column 15"
+      }
+    },
+    {
+      "name": "nan",
+      "note": "",
+      "body": "{\"prompt\": \"hi\", \"temperature\": NaN}",
+      "ok": false,
+      "error": {
+        "category": "Syntax",
+        "line": 1,
+        "column": 33,
+        "message": "expected value at line 1 column 33"
+      }
+    },
+    {
+      "name": "byte_order_mark",
+      "note": "",
+      "body": "﻿{\"prompt\": \"hi\"}",
+      "ok": false,
+      "error": {
+        "category": "Syntax",
+        "line": 1,
+        "column": 1,
+        "message": "expected value at line 1 column 1"
+      }
+    },
+    {
+      "name": "raw_control_char_in_string",
+      "note": "A literal tab is not allowed in a JSON string",
+      "body": "{\"prompt\": \"a\tb\"}",
+      "ok": false,
+      "error": {
+        "category": "Syntax",
+        "line": 1,
+        "column": 14,
+        "message": "control character (\\u0000-\\u001F) found while parsing a string at line 1 column 14"
+      }
+    },
+    {
+      "name": "escaped_control_chars",
+      "note": "Escaped control characters are allowed",
+      "body": "{\"prompt\": \"a\\u0000b\\u001f\"}",
+      "ok": true,
+      "prompt": {
+        "prompt_kind": {
+          "kind": "prompt",
+          "prompt": "a\u0000b\u001f",
+          "raw": false,
+          "tools": []
+        },
+        "fields": {
+          "stream": false,
+          "max_tokens": 256,
+          "ignore_eos": false,
+          "temperature": {"bits": "0x3f19999a", "value": 0.6},
+          "top_p": null,
+          "top_k": null,
+          "seed": null,
+          "repetition_penalty": null,
+          "frequency_penalty": null,
+          "presence_penalty": null
+        },
+        "debug": "Prompt { prompt: Prompt { prompt: \"a\\0b\\u{1f}\", raw: false, tools: [] }, stream: false, max_tokens: 256, ignore_eos: false, temperature: 0.6, top_p: None, top_k: None, seed: None, repetition_penalty: None, frequency_penalty: None, presence_penalty: None }"
+      }
+    }
+  ]
+}

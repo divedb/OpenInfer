@@ -1,0 +1,248 @@
+{
+  "schema": "infire.golden.batch_traces.scenario/1",
+  "name": "pp1_single_task_max_tokens_one",
+  "note": "The token sampled from the last prompt row is the only token: the task finishes as soon as it is retired.",
+  "executor": {
+    "pipeline_depth": 1,
+    "pre_retirement_supported": true,
+    "explicit_continuation_state": false,
+    "max_slots": 16,
+    "page_cnt": 1024,
+    "page_alignment": 1,
+    "max_batch_sz": 64,
+    "max_task_tokens": 65536,
+    "max_task_pages": 1024,
+    "eos_token": 42,
+    "eos_rules": [],
+    "fixed_sample_token": null
+  },
+  "batcher": {
+    "separate_prefill_jobs": false,
+    "kv_admission": false,
+    "channel_capacity": 256,
+    "tokens_per_page": 64
+  },
+  "tasks": [
+    {
+      "name": "a",
+      "prompt_len": 5,
+      "prompt_first": 1000,
+      "max_tokens": 1,
+      "temperature": {"bits": "0x00000000", "value": 0.0},
+      "top_k": 4294967295,
+      "top_p": {"bits": "0x3f800000", "value": 1.0},
+      "presence_penalty": null,
+      "repetition_penalty": null,
+      "frequency_penalty": null,
+      "seed": 0,
+      "ignore_eos": false
+    }
+  ],
+  "steps": [
+    {
+      "step": 0,
+      "action": "construct",
+      "calls": [
+        ["max_batch_sz", 64],
+        ["pipeline_depth", 1],
+        ["supports_explicit_continuation_state", false]
+      ]
+    },
+    {
+      "step": 1,
+      "action": "send",
+      "task": "a",
+      "outcome": "queued"
+    },
+    {
+      "step": 2,
+      "action": "forward",
+      "queued_before": 1,
+      "calls": [
+        ["pipeline_depth", 1],
+        [
+          "retire_pending_result",
+          0,
+          []
+        ],
+        ["reserve_slot", 0],
+        ["max_task_tokens", 65536],
+        ["pages_required", 0, 5, 1],
+        ["total_pages", 1024],
+        ["total_pages", 1024],
+        ["availabe_pages", 1024],
+        ["reserve_page", 0, 0],
+        ["reserve_slot", 1],
+        {
+          "call": "do_forward",
+          "submission": 0,
+          "continuation_states": null,
+          "batch": [
+            {
+              "kind": "token",
+              "token": 1004,
+              "position": 4,
+              "prefill": false,
+              "temperature": {"bits": "0x00000000", "value": 0.0},
+              "top_k": 4294967295,
+              "top_p": {"bits": "0x3f800000", "value": 1.0},
+              "rand": {"bits": "0x3bc20700", "value": 0.0059212446},
+              "cache_slot": 0,
+              "cache_page": null,
+              "presence_penalty": null,
+              "repetition_penalty": null,
+              "frequency_penalty": null,
+              "penalty_tokens": null
+            },
+            {
+              "kind": "token",
+              "token": 1003,
+              "position": 3,
+              "prefill": true,
+              "temperature": {"bits": "0x00000000", "value": 0.0},
+              "top_k": 4294967295,
+              "top_p": {"bits": "0x3f800000", "value": 1.0},
+              "rand": {"bits": "0x3f7b6582", "value": 0.98201764},
+              "cache_slot": 0,
+              "cache_page": null,
+              "presence_penalty": null,
+              "repetition_penalty": null,
+              "frequency_penalty": null,
+              "penalty_tokens": null
+            },
+            {
+              "kind": "token",
+              "token": 1002,
+              "position": 2,
+              "prefill": true,
+              "temperature": {"bits": "0x00000000", "value": 0.0},
+              "top_k": 4294967295,
+              "top_p": {"bits": "0x3f800000", "value": 1.0},
+              "rand": {"bits": "0x3eddfa44", "value": 0.43355},
+              "cache_slot": 0,
+              "cache_page": null,
+              "presence_penalty": null,
+              "repetition_penalty": null,
+              "frequency_penalty": null,
+              "penalty_tokens": null
+            },
+            {
+              "kind": "token",
+              "token": 1001,
+              "position": 1,
+              "prefill": true,
+              "temperature": {"bits": "0x00000000", "value": 0.0},
+              "top_k": 4294967295,
+              "top_p": {"bits": "0x3f800000", "value": 1.0},
+              "rand": {"bits": "0x3cc79bc0", "value": 0.02436626},
+              "cache_slot": 0,
+              "cache_page": null,
+              "presence_penalty": null,
+              "repetition_penalty": null,
+              "frequency_penalty": null,
+              "penalty_tokens": null
+            },
+            {
+              "kind": "token",
+              "token": 1000,
+              "position": 0,
+              "prefill": true,
+              "temperature": {"bits": "0x00000000", "value": 0.0},
+              "top_k": 4294967295,
+              "top_p": {"bits": "0x3f800000", "value": 1.0},
+              "rand": {"bits": "0x3f01f5f6", "value": 0.5076593},
+              "cache_slot": 0,
+              "cache_page": 0,
+              "presence_penalty": null,
+              "repetition_penalty": null,
+              "frequency_penalty": null,
+              "penalty_tokens": null
+            }
+          ],
+          "sampled_rows": [
+            [0, 1000000, 0]
+          ],
+          "retiring": null,
+          "returned": 0
+        }
+      ],
+      "batch_rows": 5,
+      "all_continue": false,
+      "pages_available_low": 1023,
+      "pages_available_after": 1023,
+      "tokens": {},
+      "released": []
+    },
+    {
+      "step": 3,
+      "action": "forward",
+      "queued_before": 0,
+      "calls": [
+        ["pipeline_depth", 1],
+        [
+          "retire_pending_result",
+          1,
+          [1000000]
+        ],
+        ["is_eos", 1000000, false],
+        ["reserve_slot", 0]
+      ],
+      "batch_rows": 0,
+      "all_continue": null,
+      "pages_available_low": 1023,
+      "pages_available_after": 1024,
+      "error": "Sender disconnected",
+      "admission_released": true,
+      "tokens": {
+        "a": [1000000]
+      },
+      "released": ["a"]
+    }
+  ],
+  "stats": {
+    "forwards": 1,
+    "rows": 5,
+    "max_pages_used": 1,
+    "replays": 0,
+    "tokens": {
+      "a": 1
+    },
+    "unreleased": []
+  },
+  "asserted": [
+    {
+      "check": "forwards",
+      "expected": 1,
+      "actual": 1
+    },
+    {
+      "check": "rows",
+      "expected": 5,
+      "actual": 5
+    },
+    {
+      "check": "max_pages_used",
+      "expected": 1,
+      "actual": 1
+    },
+    {
+      "check": "replays",
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "check": "tokens",
+      "task": "a",
+      "expected": 1,
+      "actual": 1
+    }
+  ],
+  "final": [
+    {
+      "name": "a",
+      "tokens": [1000000],
+      "token_count": 1,
+      "channel_closed": true
+    }
+  ]
+}

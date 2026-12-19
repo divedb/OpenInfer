@@ -1,0 +1,70 @@
+{
+  "schema": "infire.golden.tokenizer.single_id_decode/1",
+  "tokenizer": "llama3-mock",
+  "semantics": {
+    "ids": "Every id below 8192, plus a seeded sample when the vocabulary is larger.",
+    "decode": "tokenizer.decode([id], skip_special_tokens) or the error text."
+  },
+  "results": [
+    {
+      "id": 0,
+      "decode_skip_special_false": "h",
+      "decode_skip_special_true": "h"
+    },
+    {
+      "id": 1,
+      "decode_skip_special_false": "e",
+      "decode_skip_special_true": "e"
+    },
+    {
+      "id": 2,
+      "decode_skip_special_false": "l",
+      "decode_skip_special_true": "l"
+    },
+    {
+      "id": 3,
+      "decode_skip_special_false": "o",
+      "decode_skip_special_true": "o"
+    },
+    {
+      "id": 4,
+      "decode_skip_special_false": "w",
+      "decode_skip_special_true": "w"
+    },
+    {
+      "id": 5,
+      "decode_skip_special_false": "r",
+      "decode_skip_special_true": "r"
+    },
+    {
+      "id": 6,
+      "decode_skip_special_false": "d",
+      "decode_skip_special_true": "d"
+    },
+    {
+      "id": 7,
+      "decode_skip_special_false": "he",
+      "decode_skip_special_true": "he"
+    },
+    {
+      "id": 8,
+      "decode_skip_special_false": "ll",
+      "decode_skip_special_true": "ll"
+    },
+    {
+      "id": 9,
+      "decode_skip_special_false": "lo",
+      "decode_skip_special_true": "lo"
+    },
+    {
+      "id": 10,
+      "decode_skip_special_false": "wor",
+      "decode_skip_special_true": "wor"
+    },
+    {
+      "id": 11,
+      "decode_skip_special_false": "ld",
+      "decode_skip_special_true": "ld"
+    }
+  ]
+}

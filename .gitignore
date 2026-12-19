@@ -1,0 +1,8 @@
+# Build trees live outside the repository (~/.cache/openinfer/build/<preset>);
+# these entries only catch accidental local artifacts.
+/build/
+build/
+.cache/
+compile_commands.json
+__pycache__/
+*.pyc

@@ -1,0 +1,171 @@
+{
+  "schema": "infire.golden.chat.tool_calls/1",
+  "source": "infire/infire-server/src/schema.rs::ChatTemplate::extract_tool_calls",
+  "provenance": "public_api",
+  "semantics": {
+    "cases": "ChatTemplate::extract_tool_calls(response) for each model type. Llama parses the whole response as one ToolCall, Llama4Text as a JSON array of ToolCalls, Mistral and KimiK2 never extract anything. A failed parse yields no calls.",
+    "tool_calls": "serde_json serialization of each ToolCall: {\"name\": …, \"parameters\": …} in struct field order."
+  },
+  "cases": [
+    {
+      "name": "single_object",
+      "response": "{\"name\": \"get_weather\", \"parameters\": {\"city\": \"Paris\"}}",
+      "tool_calls_by_model_type": {
+        "Llama": ["{\"name\":\"get_weather\",\"parameters\":{\"city\":\"Paris\"}}"],
+        "Llama4Text": [],
+        "Mistral": [],
+        "KimiK2": []
+      }
+    },
+    {
+      "name": "array_of_two",
+      "response": "[{\"name\": \"a\", \"parameters\": {}}, {\"name\": \"b\", \"parameters\": {\"x\": 1}}]",
+      "tool_calls_by_model_type": {
+        "Llama": [],
+        "Llama4Text": ["{\"name\":\"a\",\"parameters\":{}}", "{\"name\":\"b\",\"parameters\":{\"x\":1}}"],
+        "Mistral": [],
+        "KimiK2": []
+      }
+    },
+    {
+      "name": "empty_array",
+      "response": "[]",
+      "tool_calls_by_model_type": {
+        "Llama": [],
+        "Llama4Text": [],
+        "Mistral": [],
+        "KimiK2": []
+      }
+    },
+    {
+      "name": "plain_text",
+      "response": "The weather is nice today.",
+      "tool_calls_by_model_type": {
+        "Llama": [],
+        "Llama4Text": [],
+        "Mistral": [],
+        "KimiK2": []
+      }
+    },
+    {
+      "name": "object_in_prose",
+      "response": "Sure! {\"name\": \"get_weather\", \"parameters\": {\"city\": \"Paris\"}} done",
+      "tool_calls_by_model_type": {
+        "Llama": [],
+        "Llama4Text": [],
+        "Mistral": [],
+        "KimiK2": []
+      }
+    },
+    {
+      "name": "missing_parameters",
+      "response": "{\"name\": \"get_weather\"}",
+      "tool_calls_by_model_type": {
+        "Llama": [],
+        "Llama4Text": [],
+        "Mistral": [],
+        "KimiK2": []
+      }
+    },
+    {
+      "name": "null_parameters",
+      "response": "{\"name\": \"get_weather\", \"parameters\": null}",
+      "tool_calls_by_model_type": {
+        "Llama": ["{\"name\":\"get_weather\",\"parameters\":null}"],
+        "Llama4Text": [],
+        "Mistral": [],
+        "KimiK2": []
+      }
+    },
+    {
+      "name": "extra_fields",
+      "response": "{\"name\": \"get_weather\", \"parameters\": {\"city\": \"Paris\"}, \"id\": \"call_1\", \"type\": \"function\"}",
+      "tool_calls_by_model_type": {
+        "Llama": ["{\"name\":\"get_weather\",\"parameters\":{\"city\":\"Paris\"}}"],
+        "Llama4Text": [],
+        "Mistral": [],
+        "KimiK2": []
+      }
+    },
+    {
+      "name": "nested_parameters",
+      "response": "{\"name\": \"f\", \"parameters\": {\"a\": [1, {\"b\": null}], \"c\": {\"d\": \"e\"}}}",
+      "tool_calls_by_model_type": {
+        "Llama": ["{\"name\":\"f\",\"parameters\":{\"a\":[1,{\"b\":null}],\"c\":{\"d\":\"e\"}}}"],
+        "Llama4Text": [],
+        "Mistral": [],
+        "KimiK2": []
+      }
+    },
+    {
+      "name": "unicode",
+      "response": "{\"name\": \"obtener_el_tiempo\", \"parameters\": {\"ville\": \"Strasbourg\", \" Unités\": \"°C\"}}",
+      "tool_calls_by_model_type": {
+        "Llama": ["{\"name\":\"obtener_el_tiempo\",\"parameters\":{\" Unités\":\"°C\",\"ville\":\"Strasbourg\"}}"],
+        "Llama4Text": [],
+        "Mistral": [],
+        "KimiK2": []
+      }
+    },
+    {
+      "name": "array_of_one",
+      "response": "[{\"name\": \"solo\", \"parameters\": {\"k\": \"v\"}}]",
+      "tool_calls_by_model_type": {
+        "Llama": [],
+        "Llama4Text": ["{\"name\":\"solo\",\"parameters\":{\"k\":\"v\"}}"],
+        "Mistral": [],
+        "KimiK2": []
+      }
+    },
+    {
+      "name": "empty_string",
+      "response": "",
+      "tool_calls_by_model_type": {
+        "Llama": [],
+        "Llama4Text": [],
+        "Mistral": [],
+        "KimiK2": []
+      }
+    },
+    {
+      "name": "whitespace",
+      "response": "  \n ",
+      "tool_calls_by_model_type": {
+        "Llama": [],
+        "Llama4Text": [],
+        "Mistral": [],
+        "KimiK2": []
+      }
+    },
+    {
+      "name": "number",
+      "response": "42",
+      "tool_calls_by_model_type": {
+        "Llama": [],
+        "Llama4Text": [],
+        "Mistral": [],
+        "KimiK2": []
+      }
+    },
+    {
+      "name": "array_of_arrays",
+      "response": "[[{\"name\": \"x\", \"parameters\": {}}]]",
+      "tool_calls_by_model_type": {
+        "Llama": [],
+        "Llama4Text": [],
+        "Mistral": [],
+        "KimiK2": []
+      }
+    },
+    {
+      "name": "name_not_string",
+      "response": "{\"name\": 5, \"parameters\": {}}",
+      "tool_calls_by_model_type": {
+        "Llama": [],
+        "Llama4Text": [],
+        "Mistral": [],
+        "KimiK2": []
+      }
+    }
+  ]
+}

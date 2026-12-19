@@ -1,0 +1,50 @@
+{
+  "schema": "infire.golden.env.kimi_fp8_cache/1",
+  "source": "infire/infire/src/arch.rs::kimi_fp8_cache_enabled",
+  "provenance": "public_api",
+  "semantics": {
+    "cases": "infire::kimi_fp8_cache_enabled() with INFIRE_KIMI_FP8_KV_CACHE set to each value (null: unset). Any value other than 0 or 1 panics with the recorded message; the C++ port must reject the same values with an error naming the variable."
+  },
+  "cases": [
+    {
+      "value": null,
+      "panics": false,
+      "enabled": false
+    },
+    {
+      "value": "0",
+      "panics": false,
+      "enabled": false
+    },
+    {
+      "value": "1",
+      "panics": false,
+      "enabled": true
+    },
+    {
+      "value": "",
+      "panics": true,
+      "message": "INFIRE_KIMI_FP8_KV_CACHE must be 0 or 1, got \"\""
+    },
+    {
+      "value": "true",
+      "panics": true,
+      "message": "INFIRE_KIMI_FP8_KV_CACHE must be 0 or 1, got \"true\""
+    },
+    {
+      "value": "2",
+      "panics": true,
+      "message": "INFIRE_KIMI_FP8_KV_CACHE must be 0 or 1, got \"2\""
+    },
+    {
+      "value": "01",
+      "panics": true,
+      "message": "INFIRE_KIMI_FP8_KV_CACHE must be 0 or 1, got \"01\""
+    },
+    {
+      "value": " 1",
+      "panics": true,
+      "message": "INFIRE_KIMI_FP8_KV_CACHE must be 0 or 1, got \" 1\""
+    }
+  ]
+}

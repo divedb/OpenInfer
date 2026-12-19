@@ -1,0 +1,791 @@
+{
+  "schema": "infire.golden.batch_traces.scenario/1",
+  "name": "pp2_two_stage_pipeline",
+  "note": "PP2: results are delayed by two submissions and every Continue row carries its explicit continuation state.",
+  "executor": {
+    "pipeline_depth": 2,
+    "pre_retirement_supported": false,
+    "explicit_continuation_state": true,
+    "max_slots": 16,
+    "page_cnt": 1024,
+    "page_alignment": 1,
+    "max_batch_sz": 64,
+    "max_task_tokens": 65536,
+    "max_task_pages": 1024,
+    "eos_token": 42,
+    "eos_rules": [],
+    "fixed_sample_token": null
+  },
+  "batcher": {
+    "separate_prefill_jobs": false,
+    "kv_admission": false,
+    "channel_capacity": 256,
+    "tokens_per_page": 64
+  },
+  "tasks": [
+    {
+      "name": "a",
+      "prompt_len": 5,
+      "prompt_first": 1000,
+      "max_tokens": 4,
+      "temperature": {"bits": "0x00000000", "value": 0.0},
+      "top_k": 4294967295,
+      "top_p": {"bits": "0x3f800000", "value": 1.0},
+      "presence_penalty": null,
+      "repetition_penalty": null,
+      "frequency_penalty": null,
+      "seed": 0,
+      "ignore_eos": false
+    }
+  ],
+  "steps": [
+    {
+      "step": 0,
+      "action": "construct",
+      "calls": [
+        ["max_batch_sz", 64],
+        ["pipeline_depth", 2],
+        ["supports_explicit_continuation_state", true]
+      ]
+    },
+    {
+      "step": 1,
+      "action": "send",
+      "task": "a",
+      "outcome": "queued"
+    },
+    {
+      "step": 2,
+      "action": "forward",
+      "queued_before": 1,
+      "calls": [
+        ["pipeline_depth", 2],
+        ["reserve_slot", 0],
+        ["max_task_tokens", 65536],
+        ["pages_required", 0, 5, 1],
+        ["total_pages", 1024],
+        ["total_pages", 1024],
+        ["availabe_pages", 1024],
+        ["reserve_page", 0, 0],
+        ["reserve_slot", 1],
+        ["set_continuation_state"],
+        {
+          "call": "do_forward",
+          "submission": 0,
+          "continuation_states": [],
+          "batch": [
+            {
+              "kind": "token",
+              "token": 1004,
+              "position": 4,
+              "prefill": false,
+              "temperature": {"bits": "0x00000000", "value": 0.0},
+              "top_k": 4294967295,
+              "top_p": {"bits": "0x3f800000", "value": 1.0},
+              "rand": {"bits": "0x3bc20700", "value": 0.0059212446},
+              "cache_slot": 0,
+              "cache_page": null,
+              "presence_penalty": null,
+              "repetition_penalty": null,
+              "frequency_penalty": null,
+              "penalty_tokens": null
+            },
+            {
+              "kind": "token",
+              "token": 1003,
+              "position": 3,
+              "prefill": true,
+              "temperature": {"bits": "0x00000000", "value": 0.0},
+              "top_k": 4294967295,
+              "top_p": {"bits": "0x3f800000", "value": 1.0},
+              "rand": {"bits": "0x3f7b6582", "value": 0.98201764},
+              "cache_slot": 0,
+              "cache_page": null,
+              "presence_penalty": null,
+              "repetition_penalty": null,
+              "frequency_penalty": null,
+              "penalty_tokens": null
+            },
+            {
+              "kind": "token",
+              "token": 1002,
+              "position": 2,
+              "prefill": true,
+              "temperature": {"bits": "0x00000000", "value": 0.0},
+              "top_k": 4294967295,
+              "top_p": {"bits": "0x3f800000", "value": 1.0},
+              "rand": {"bits": "0x3eddfa44", "value": 0.43355},
+              "cache_slot": 0,
+              "cache_page": null,
+              "presence_penalty": null,
+              "repetition_penalty": null,
+              "frequency_penalty": null,
+              "penalty_tokens": null
+            },
+            {
+              "kind": "token",
+              "token": 1001,
+              "position": 1,
+              "prefill": true,
+              "temperature": {"bits": "0x00000000", "value": 0.0},
+              "top_k": 4294967295,
+              "top_p": {"bits": "0x3f800000", "value": 1.0},
+              "rand": {"bits": "0x3cc79bc0", "value": 0.02436626},
+              "cache_slot": 0,
+              "cache_page": null,
+              "presence_penalty": null,
+              "repetition_penalty": null,
+              "frequency_penalty": null,
+              "penalty_tokens": null
+            },
+            {
+              "kind": "token",
+              "token": 1000,
+              "position": 0,
+              "prefill": true,
+              "temperature": {"bits": "0x00000000", "value": 0.0},
+              "top_k": 4294967295,
+              "top_p": {"bits": "0x3f800000", "value": 1.0},
+              "rand": {"bits": "0x3f01f5f6", "value": 0.5076593},
+              "cache_slot": 0,
+              "cache_page": 0,
+              "presence_penalty": null,
+              "repetition_penalty": null,
+              "frequency_penalty": null,
+              "penalty_tokens": null
+            }
+          ],
+          "sampled_rows": [
+            [0, 1000000, 0]
+          ],
+          "retiring": {
+            "sampled": 0,
+            "outputs": []
+          },
+          "returned": 0
+        }
+      ],
+      "batch_rows": 5,
+      "all_continue": false,
+      "pages_available_low": 1023,
+      "pages_available_after": 1023,
+      "tokens": {},
+      "released": []
+    },
+    {
+      "step": 3,
+      "action": "forward",
+      "queued_before": 0,
+      "calls": [
+        ["pipeline_depth", 2],
+        ["reserve_slot", 1],
+        ["set_continuation_state"],
+        {
+          "call": "do_forward",
+          "submission": 1,
+          "continuation_states": [],
+          "batch": [],
+          "sampled_rows": [],
+          "retiring": {
+            "sampled": 0,
+            "outputs": []
+          },
+          "returned": 0
+        }
+      ],
+      "batch_rows": 0,
+      "all_continue": false,
+      "pages_available_low": 1023,
+      "pages_available_after": 1023,
+      "tokens": {},
+      "released": []
+    },
+    {
+      "step": 4,
+      "action": "forward",
+      "queued_before": 0,
+      "calls": [
+        ["pipeline_depth", 2],
+        ["reserve_slot", 1],
+        ["set_continuation_state"],
+        {
+          "call": "do_forward",
+          "submission": 2,
+          "continuation_states": [],
+          "batch": [],
+          "sampled_rows": [],
+          "retiring": {
+            "sampled": 1,
+            "outputs": [1000000]
+          },
+          "returned": 1
+        },
+        ["is_eos", 1000000, false]
+      ],
+      "batch_rows": 0,
+      "all_continue": false,
+      "pages_available_low": 1023,
+      "pages_available_after": 1023,
+      "tokens": {
+        "a": [1000000]
+      },
+      "released": []
+    },
+    {
+      "step": 5,
+      "action": "forward",
+      "queued_before": 0,
+      "calls": [
+        ["pipeline_depth", 2],
+        ["reserve_slot", 1],
+        ["set_continuation_state"],
+        {
+          "call": "do_forward",
+          "submission": 3,
+          "continuation_states": [],
+          "batch": [],
+          "sampled_rows": [],
+          "retiring": {
+            "sampled": 0,
+            "outputs": []
+          },
+          "returned": 0
+        }
+      ],
+      "batch_rows": 0,
+      "all_continue": false,
+      "pages_available_low": 1023,
+      "pages_available_after": 1023,
+      "tokens": {},
+      "released": []
+    },
+    {
+      "step": 6,
+      "action": "forward",
+      "queued_before": 0,
+      "calls": [
+        ["pipeline_depth", 2],
+        ["reserve_slot", 1],
+        [
+          "set_continuation_state",
+          {
+            "submitted_batch_row": 0,
+            "latest_token": 1000000,
+            "position": 5,
+            "cache_slot": 0,
+            "temperature": {"bits": "0x00000000", "value": 0.0},
+            "top_k": 4294967295,
+            "top_p": {"bits": "0x3f800000", "value": 1.0},
+            "presence_penalty": {"bits": "0x00000000", "value": 0.0},
+            "repetition_penalty": {"bits": "0x3f800000", "value": 1.0},
+            "frequency_penalty": {"bits": "0x00000000", "value": 0.0},
+            "use_penalties": false
+          }
+        ],
+        {
+          "call": "do_forward",
+          "submission": 4,
+          "continuation_states": [
+            {
+              "submitted_batch_row": 0,
+              "latest_token": 1000000,
+              "position": 5,
+              "cache_slot": 0,
+              "temperature": {"bits": "0x00000000", "value": 0.0},
+              "top_k": 4294967295,
+              "top_p": {"bits": "0x3f800000", "value": 1.0},
+              "presence_penalty": {"bits": "0x00000000", "value": 0.0},
+              "repetition_penalty": {"bits": "0x3f800000", "value": 1.0},
+              "frequency_penalty": {"bits": "0x00000000", "value": 0.0},
+              "use_penalties": false
+            }
+          ],
+          "batch": [
+            {
+              "kind": "continue",
+              "slot": 0,
+              "position": 5,
+              "rand": {"bits": "0x3f5c5b6a", "value": 0.86076987},
+              "cache_page": null,
+              "penalty_tokens": null
+            }
+          ],
+          "sampled_rows": [
+            [0, 1040000, 0]
+          ],
+          "retiring": {
+            "sampled": 0,
+            "outputs": []
+          },
+          "returned": 0
+        }
+      ],
+      "batch_rows": 1,
+      "all_continue": true,
+      "pages_available_low": 1023,
+      "pages_available_after": 1023,
+      "tokens": {},
+      "released": []
+    },
+    {
+      "step": 7,
+      "action": "forward",
+      "queued_before": 0,
+      "calls": [
+        ["pipeline_depth", 2],
+        ["reserve_slot", 1],
+        ["set_continuation_state"],
+        {
+          "call": "do_forward",
+          "submission": 5,
+          "continuation_states": [],
+          "batch": [],
+          "sampled_rows": [],
+          "retiring": {
+            "sampled": 0,
+            "outputs": []
+          },
+          "returned": 0
+        }
+      ],
+      "batch_rows": 0,
+      "all_continue": false,
+      "pages_available_low": 1023,
+      "pages_available_after": 1023,
+      "tokens": {},
+      "released": []
+    },
+    {
+      "step": 8,
+      "action": "forward",
+      "queued_before": 0,
+      "calls": [
+        ["pipeline_depth", 2],
+        ["reserve_slot", 1],
+        ["set_continuation_state"],
+        {
+          "call": "do_forward",
+          "submission": 6,
+          "continuation_states": [],
+          "batch": [],
+          "sampled_rows": [],
+          "retiring": {
+            "sampled": 1,
+            "outputs": [1040000]
+          },
+          "returned": 1
+        },
+        ["is_eos", 1040000, false]
+      ],
+      "batch_rows": 0,
+      "all_continue": false,
+      "pages_available_low": 1023,
+      "pages_available_after": 1023,
+      "tokens": {
+        "a": [1040000]
+      },
+      "released": []
+    },
+    {
+      "step": 9,
+      "action": "forward",
+      "queued_before": 0,
+      "calls": [
+        ["pipeline_depth", 2],
+        ["reserve_slot", 1],
+        ["set_continuation_state"],
+        {
+          "call": "do_forward",
+          "submission": 7,
+          "continuation_states": [],
+          "batch": [],
+          "sampled_rows": [],
+          "retiring": {
+            "sampled": 0,
+            "outputs": []
+          },
+          "returned": 0
+        }
+      ],
+      "batch_rows": 0,
+      "all_continue": false,
+      "pages_available_low": 1023,
+      "pages_available_after": 1023,
+      "tokens": {},
+      "released": []
+    },
+    {
+      "step": 10,
+      "action": "forward",
+      "queued_before": 0,
+      "calls": [
+        ["pipeline_depth", 2],
+        ["reserve_slot", 1],
+        [
+          "set_continuation_state",
+          {
+            "submitted_batch_row": 0,
+            "latest_token": 1040000,
+            "position": 6,
+            "cache_slot": 0,
+            "temperature": {"bits": "0x00000000", "value": 0.0},
+            "top_k": 4294967295,
+            "top_p": {"bits": "0x3f800000", "value": 1.0},
+            "presence_penalty": {"bits": "0x00000000", "value": 0.0},
+            "repetition_penalty": {"bits": "0x3f800000", "value": 1.0},
+            "frequency_penalty": {"bits": "0x00000000", "value": 0.0},
+            "use_penalties": false
+          }
+        ],
+        {
+          "call": "do_forward",
+          "submission": 8,
+          "continuation_states": [
+            {
+              "submitted_batch_row": 0,
+              "latest_token": 1040000,
+              "position": 6,
+              "cache_slot": 0,
+              "temperature": {"bits": "0x00000000", "value": 0.0},
+              "top_k": 4294967295,
+              "top_p": {"bits": "0x3f800000", "value": 1.0},
+              "presence_penalty": {"bits": "0x00000000", "value": 0.0},
+              "repetition_penalty": {"bits": "0x3f800000", "value": 1.0},
+              "frequency_penalty": {"bits": "0x00000000", "value": 0.0},
+              "use_penalties": false
+            }
+          ],
+          "batch": [
+            {
+              "kind": "continue",
+              "slot": 0,
+              "position": 6,
+              "rand": {"bits": "0x3f52a6f4", "value": 0.82286},
+              "cache_page": null,
+              "penalty_tokens": null
+            }
+          ],
+          "sampled_rows": [
+            [0, 1080000, 0]
+          ],
+          "retiring": {
+            "sampled": 0,
+            "outputs": []
+          },
+          "returned": 0
+        }
+      ],
+      "batch_rows": 1,
+      "all_continue": true,
+      "pages_available_low": 1023,
+      "pages_available_after": 1023,
+      "tokens": {},
+      "released": []
+    },
+    {
+      "step": 11,
+      "action": "forward",
+      "queued_before": 0,
+      "calls": [
+        ["pipeline_depth", 2],
+        ["reserve_slot", 1],
+        ["set_continuation_state"],
+        {
+          "call": "do_forward",
+          "submission": 9,
+          "continuation_states": [],
+          "batch": [],
+          "sampled_rows": [],
+          "retiring": {
+            "sampled": 0,
+            "outputs": []
+          },
+          "returned": 0
+        }
+      ],
+      "batch_rows": 0,
+      "all_continue": false,
+      "pages_available_low": 1023,
+      "pages_available_after": 1023,
+      "tokens": {},
+      "released": []
+    },
+    {
+      "step": 12,
+      "action": "forward",
+      "queued_before": 0,
+      "calls": [
+        ["pipeline_depth", 2],
+        ["reserve_slot", 1],
+        ["set_continuation_state"],
+        {
+          "call": "do_forward",
+          "submission": 10,
+          "continuation_states": [],
+          "batch": [],
+          "sampled_rows": [],
+          "retiring": {
+            "sampled": 1,
+            "outputs": [1080000]
+          },
+          "returned": 1
+        },
+        ["is_eos", 1080000, false]
+      ],
+      "batch_rows": 0,
+      "all_continue": false,
+      "pages_available_low": 1023,
+      "pages_available_after": 1023,
+      "tokens": {
+        "a": [1080000]
+      },
+      "released": []
+    },
+    {
+      "step": 13,
+      "action": "forward",
+      "queued_before": 0,
+      "calls": [
+        ["pipeline_depth", 2],
+        ["reserve_slot", 1],
+        ["set_continuation_state"],
+        {
+          "call": "do_forward",
+          "submission": 11,
+          "continuation_states": [],
+          "batch": [],
+          "sampled_rows": [],
+          "retiring": {
+            "sampled": 0,
+            "outputs": []
+          },
+          "returned": 0
+        }
+      ],
+      "batch_rows": 0,
+      "all_continue": false,
+      "pages_available_low": 1023,
+      "pages_available_after": 1023,
+      "tokens": {},
+      "released": []
+    },
+    {
+      "step": 14,
+      "action": "forward",
+      "queued_before": 0,
+      "calls": [
+        ["pipeline_depth", 2],
+        ["reserve_slot", 1],
+        [
+          "set_continuation_state",
+          {
+            "submitted_batch_row": 0,
+            "latest_token": 1080000,
+            "position": 7,
+            "cache_slot": 0,
+            "temperature": {"bits": "0x00000000", "value": 0.0},
+            "top_k": 4294967295,
+            "top_p": {"bits": "0x3f800000", "value": 1.0},
+            "presence_penalty": {"bits": "0x00000000", "value": 0.0},
+            "repetition_penalty": {"bits": "0x3f800000", "value": 1.0},
+            "frequency_penalty": {"bits": "0x00000000", "value": 0.0},
+            "use_penalties": false
+          }
+        ],
+        {
+          "call": "do_forward",
+          "submission": 12,
+          "continuation_states": [
+            {
+              "submitted_batch_row": 0,
+              "latest_token": 1080000,
+              "position": 7,
+              "cache_slot": 0,
+              "temperature": {"bits": "0x00000000", "value": 0.0},
+              "top_k": 4294967295,
+              "top_p": {"bits": "0x3f800000", "value": 1.0},
+              "presence_penalty": {"bits": "0x00000000", "value": 0.0},
+              "repetition_penalty": {"bits": "0x3f800000", "value": 1.0},
+              "frequency_penalty": {"bits": "0x00000000", "value": 0.0},
+              "use_penalties": false
+            }
+          ],
+          "batch": [
+            {
+              "kind": "continue",
+              "slot": 0,
+              "position": 7,
+              "rand": {"bits": "0x3e3e48f8", "value": 0.18582523},
+              "cache_page": null,
+              "penalty_tokens": null
+            }
+          ],
+          "sampled_rows": [
+            [0, 1120000, 0]
+          ],
+          "retiring": {
+            "sampled": 0,
+            "outputs": []
+          },
+          "returned": 0
+        }
+      ],
+      "batch_rows": 1,
+      "all_continue": true,
+      "pages_available_low": 1023,
+      "pages_available_after": 1023,
+      "tokens": {},
+      "released": []
+    },
+    {
+      "step": 15,
+      "action": "forward",
+      "queued_before": 0,
+      "calls": [
+        ["pipeline_depth", 2],
+        ["reserve_slot", 1],
+        ["set_continuation_state"],
+        {
+          "call": "do_forward",
+          "submission": 13,
+          "continuation_states": [],
+          "batch": [],
+          "sampled_rows": [],
+          "retiring": {
+            "sampled": 0,
+            "outputs": []
+          },
+          "returned": 0
+        }
+      ],
+      "batch_rows": 0,
+      "all_continue": false,
+      "pages_available_low": 1023,
+      "pages_available_after": 1023,
+      "tokens": {},
+      "released": []
+    },
+    {
+      "step": 16,
+      "action": "forward",
+      "queued_before": 0,
+      "calls": [
+        ["pipeline_depth", 2],
+        ["reserve_slot", 1],
+        ["set_continuation_state"],
+        {
+          "call": "do_forward",
+          "submission": 14,
+          "continuation_states": [],
+          "batch": [],
+          "sampled_rows": [],
+          "retiring": {
+            "sampled": 1,
+            "outputs": [1120000]
+          },
+          "returned": 1
+        },
+        ["is_eos", 1120000, false]
+      ],
+      "batch_rows": 0,
+      "all_continue": false,
+      "pages_available_low": 1023,
+      "pages_available_after": 1023,
+      "tokens": {
+        "a": [1120000]
+      },
+      "released": []
+    },
+    {
+      "step": 17,
+      "action": "forward",
+      "queued_before": 0,
+      "calls": [
+        ["pipeline_depth", 2],
+        ["reserve_slot", 1],
+        ["set_continuation_state"],
+        {
+          "call": "do_forward",
+          "submission": 15,
+          "continuation_states": [],
+          "batch": [],
+          "sampled_rows": [],
+          "retiring": {
+            "sampled": 0,
+            "outputs": []
+          },
+          "returned": 0
+        }
+      ],
+      "batch_rows": 0,
+      "all_continue": false,
+      "pages_available_low": 1023,
+      "pages_available_after": 1023,
+      "tokens": {},
+      "released": []
+    },
+    {
+      "step": 18,
+      "action": "forward",
+      "queued_before": 0,
+      "calls": [
+        ["pipeline_depth", 2],
+        ["reserve_slot", 0]
+      ],
+      "batch_rows": 0,
+      "all_continue": null,
+      "pages_available_low": 1023,
+      "pages_available_after": 1024,
+      "error": "Sender disconnected",
+      "admission_released": true,
+      "tokens": {},
+      "released": ["a"]
+    }
+  ],
+  "stats": {
+    "forwards": 16,
+    "rows": 8,
+    "max_pages_used": 1,
+    "replays": 0,
+    "tokens": {
+      "a": 4
+    },
+    "unreleased": []
+  },
+  "asserted": [
+    {
+      "check": "forwards",
+      "expected": 16,
+      "actual": 16
+    },
+    {
+      "check": "rows",
+      "expected": 8,
+      "actual": 8
+    },
+    {
+      "check": "max_pages_used",
+      "expected": 1,
+      "actual": 1
+    },
+    {
+      "check": "replays",
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "check": "tokens",
+      "task": "a",
+      "expected": 4,
+      "actual": 4
+    }
+  ],
+  "final": [
+    {
+      "name": "a",
+      "tokens": [1000000, 1040000, 1080000, 1120000],
+      "token_count": 4,
+      "channel_closed": true
+    }
+  ]
+}

@@ -1,0 +1,1525 @@
+{
+  "schema": "infire.golden.kv.page_manager/1",
+  "source": "infire/infire/src/cache.rs",
+  "provenance": "public_api",
+  "semantics": {
+    "trace": "One entry per operation on a fresh KVPageManager::new(max_slots, page_cnt). `result` is what the call handed out (null when the manager is exhausted) and `state` the manager after the operation.",
+    "reserve_slot": "KVPageManager::reserve_slot(): the first zero bit of the slot map. `handle` numbers the handles in acquisition order.",
+    "reserve_page": "KVPageManager::reserve_page_with_alignment(alignment): start at the first zero bit rounded up to a multiple of the alignment, then step by the alignment until a free run of that length exists.",
+    "drop_slot / drop_page": "The RAII handle is dropped: the slot bit, or the page range [page, page + alignment), is cleared.",
+    "pages_available": "KVPageManager::pages_avalable() (sic); is_empty and is_full are read after every operation."
+  },
+  "scenarios": [
+    {
+      "name": "slots_first_fit",
+      "note": "Slots are handed out from the lowest free index; freed slots are reused first.",
+      "max_slots": 4,
+      "page_cnt": 16,
+      "trace": [
+        {
+          "op": "reserve_slot",
+          "result": {
+            "handle": 0,
+            "slot": 0
+          },
+          "state": {
+            "pages_available": 16,
+            "total_pages": 16,
+            "is_empty": false,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_slot",
+          "result": {
+            "handle": 1,
+            "slot": 1
+          },
+          "state": {
+            "pages_available": 16,
+            "total_pages": 16,
+            "is_empty": false,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_slot",
+          "result": {
+            "handle": 2,
+            "slot": 2
+          },
+          "state": {
+            "pages_available": 16,
+            "total_pages": 16,
+            "is_empty": false,
+            "is_full": false
+          }
+        },
+        {
+          "op": "drop_slot",
+          "result": {
+            "handle": 1
+          },
+          "state": {
+            "pages_available": 16,
+            "total_pages": 16,
+            "is_empty": false,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_slot",
+          "result": {
+            "handle": 3,
+            "slot": 1
+          },
+          "state": {
+            "pages_available": 16,
+            "total_pages": 16,
+            "is_empty": false,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_slot",
+          "result": {
+            "handle": 4,
+            "slot": 3
+          },
+          "state": {
+            "pages_available": 16,
+            "total_pages": 16,
+            "is_empty": false,
+            "is_full": true
+          }
+        },
+        {
+          "op": "reserve_slot",
+          "result": {
+            "handle": null
+          },
+          "state": {
+            "pages_available": 16,
+            "total_pages": 16,
+            "is_empty": false,
+            "is_full": true
+          }
+        },
+        {
+          "op": "drop_slot",
+          "result": {
+            "handle": 0
+          },
+          "state": {
+            "pages_available": 16,
+            "total_pages": 16,
+            "is_empty": false,
+            "is_full": false
+          }
+        },
+        {
+          "op": "drop_slot",
+          "result": {
+            "handle": 2
+          },
+          "state": {
+            "pages_available": 16,
+            "total_pages": 16,
+            "is_empty": false,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_slot",
+          "result": {
+            "handle": 5,
+            "slot": 0
+          },
+          "state": {
+            "pages_available": 16,
+            "total_pages": 16,
+            "is_empty": false,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_slot",
+          "result": {
+            "handle": 6,
+            "slot": 2
+          },
+          "state": {
+            "pages_available": 16,
+            "total_pages": 16,
+            "is_empty": false,
+            "is_full": true
+          }
+        },
+        {
+          "op": "drop_slot",
+          "result": {
+            "handle": 3
+          },
+          "state": {
+            "pages_available": 16,
+            "total_pages": 16,
+            "is_empty": false,
+            "is_full": false
+          }
+        },
+        {
+          "op": "drop_slot",
+          "result": {
+            "handle": 4
+          },
+          "state": {
+            "pages_available": 16,
+            "total_pages": 16,
+            "is_empty": false,
+            "is_full": false
+          }
+        },
+        {
+          "op": "drop_slot",
+          "result": {
+            "handle": 5
+          },
+          "state": {
+            "pages_available": 16,
+            "total_pages": 16,
+            "is_empty": false,
+            "is_full": false
+          }
+        },
+        {
+          "op": "drop_slot",
+          "result": {
+            "handle": 6
+          },
+          "state": {
+            "pages_available": 16,
+            "total_pages": 16,
+            "is_empty": true,
+            "is_full": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "single_slot",
+      "note": "One slot and one page.",
+      "max_slots": 1,
+      "page_cnt": 1,
+      "trace": [
+        {
+          "op": "reserve_slot",
+          "result": {
+            "handle": 0,
+            "slot": 0
+          },
+          "state": {
+            "pages_available": 1,
+            "total_pages": 1,
+            "is_empty": false,
+            "is_full": true
+          }
+        },
+        {
+          "op": "reserve_slot",
+          "result": {
+            "handle": null
+          },
+          "state": {
+            "pages_available": 1,
+            "total_pages": 1,
+            "is_empty": false,
+            "is_full": true
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 0,
+            "page": 0,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 0,
+            "total_pages": 1,
+            "is_empty": false,
+            "is_full": true
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": null,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 0,
+            "total_pages": 1,
+            "is_empty": false,
+            "is_full": true
+          }
+        },
+        {
+          "op": "drop_slot",
+          "result": {
+            "handle": 0
+          },
+          "state": {
+            "pages_available": 0,
+            "total_pages": 1,
+            "is_empty": true,
+            "is_full": true
+          }
+        },
+        {
+          "op": "reserve_slot",
+          "result": {
+            "handle": 1,
+            "slot": 0
+          },
+          "state": {
+            "pages_available": 0,
+            "total_pages": 1,
+            "is_empty": false,
+            "is_full": true
+          }
+        },
+        {
+          "op": "drop_page",
+          "result": {
+            "handle": 0
+          },
+          "state": {
+            "pages_available": 1,
+            "total_pages": 1,
+            "is_empty": false,
+            "is_full": true
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 1,
+            "page": 0,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 0,
+            "total_pages": 1,
+            "is_empty": false,
+            "is_full": true
+          }
+        },
+        {
+          "op": "drop_slot",
+          "result": {
+            "handle": 1
+          },
+          "state": {
+            "pages_available": 0,
+            "total_pages": 1,
+            "is_empty": true,
+            "is_full": true
+          }
+        },
+        {
+          "op": "drop_page",
+          "result": {
+            "handle": 1
+          },
+          "state": {
+            "pages_available": 1,
+            "total_pages": 1,
+            "is_empty": true,
+            "is_full": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "zero_capacity",
+      "note": "An empty manager reports is_empty and is_full at once and hands out nothing.",
+      "max_slots": 0,
+      "page_cnt": 0,
+      "trace": [
+        {
+          "op": "reserve_slot",
+          "result": {
+            "handle": null
+          },
+          "state": {
+            "pages_available": 0,
+            "total_pages": 0,
+            "is_empty": true,
+            "is_full": true
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": null,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 0,
+            "total_pages": 0,
+            "is_empty": true,
+            "is_full": true
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": null,
+            "alignment": 4
+          },
+          "state": {
+            "pages_available": 0,
+            "total_pages": 0,
+            "is_empty": true,
+            "is_full": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "pages_first_fit",
+      "note": "Unaligned pages fill the lowest free page.",
+      "max_slots": 4,
+      "page_cnt": 8,
+      "trace": [
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 0,
+            "page": 0,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 7,
+            "total_pages": 8,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 1,
+            "page": 1,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 6,
+            "total_pages": 8,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 2,
+            "page": 2,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 5,
+            "total_pages": 8,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "drop_page",
+          "result": {
+            "handle": 1
+          },
+          "state": {
+            "pages_available": 6,
+            "total_pages": 8,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 3,
+            "page": 1,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 5,
+            "total_pages": 8,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 4,
+            "page": 3,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 4,
+            "total_pages": 8,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 5,
+            "page": 4,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 3,
+            "total_pages": 8,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 6,
+            "page": 5,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 2,
+            "total_pages": 8,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 7,
+            "page": 6,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 1,
+            "total_pages": 8,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 8,
+            "page": 7,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 0,
+            "total_pages": 8,
+            "is_empty": true,
+            "is_full": true
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": null,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 0,
+            "total_pages": 8,
+            "is_empty": true,
+            "is_full": true
+          }
+        },
+        {
+          "op": "drop_page",
+          "result": {
+            "handle": 0
+          },
+          "state": {
+            "pages_available": 1,
+            "total_pages": 8,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 9,
+            "page": 0,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 0,
+            "total_pages": 8,
+            "is_empty": true,
+            "is_full": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "alignment_4_contiguous",
+      "note": "Aligned allocations start at multiples of the alignment.",
+      "max_slots": 4,
+      "page_cnt": 64,
+      "trace": [
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 0,
+            "page": 0,
+            "alignment": 4
+          },
+          "state": {
+            "pages_available": 60,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 1,
+            "page": 4,
+            "alignment": 4
+          },
+          "state": {
+            "pages_available": 56,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 2,
+            "page": 8,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 55,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 3,
+            "page": 12,
+            "alignment": 4
+          },
+          "state": {
+            "pages_available": 51,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 4,
+            "page": 10,
+            "alignment": 2
+          },
+          "state": {
+            "pages_available": 49,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 5,
+            "page": 16,
+            "alignment": 4
+          },
+          "state": {
+            "pages_available": 45,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "alignment_4_skips_occupied_run",
+      "note": "The first zero bit lies inside a live run, so the search moves on to the next aligned free run.",
+      "max_slots": 4,
+      "page_cnt": 64,
+      "trace": [
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 0,
+            "page": 0,
+            "alignment": 4
+          },
+          "state": {
+            "pages_available": 60,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 1,
+            "page": 4,
+            "alignment": 4
+          },
+          "state": {
+            "pages_available": 56,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "drop_page",
+          "result": {
+            "handle": 0
+          },
+          "state": {
+            "pages_available": 60,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 2,
+            "page": 0,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 59,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 3,
+            "page": 8,
+            "alignment": 4
+          },
+          "state": {
+            "pages_available": 55,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 4,
+            "page": 1,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 54,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 5,
+            "page": 12,
+            "alignment": 4
+          },
+          "state": {
+            "pages_available": 50,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "alignment_exhaustion",
+      "note": "Ten pages hold two 4-page runs; the third does not fit while unaligned pages still do.",
+      "max_slots": 2,
+      "page_cnt": 10,
+      "trace": [
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 0,
+            "page": 0,
+            "alignment": 4
+          },
+          "state": {
+            "pages_available": 6,
+            "total_pages": 10,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 1,
+            "page": 4,
+            "alignment": 4
+          },
+          "state": {
+            "pages_available": 2,
+            "total_pages": 10,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": null,
+            "alignment": 4
+          },
+          "state": {
+            "pages_available": 2,
+            "total_pages": 10,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 2,
+            "page": 8,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 1,
+            "total_pages": 10,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 3,
+            "page": 9,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 0,
+            "total_pages": 10,
+            "is_empty": true,
+            "is_full": true
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": null,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 0,
+            "total_pages": 10,
+            "is_empty": true,
+            "is_full": true
+          }
+        },
+        {
+          "op": "drop_page",
+          "result": {
+            "handle": 0
+          },
+          "state": {
+            "pages_available": 4,
+            "total_pages": 10,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 4,
+            "page": 0,
+            "alignment": 4
+          },
+          "state": {
+            "pages_available": 0,
+            "total_pages": 10,
+            "is_empty": true,
+            "is_full": true
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": null,
+            "alignment": 2
+          },
+          "state": {
+            "pages_available": 0,
+            "total_pages": 10,
+            "is_empty": true,
+            "is_full": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "alignment_rounds_up_to_capacity",
+      "note": "Rounding the start up to the alignment can move it past the end of a small page map.",
+      "max_slots": 1,
+      "page_cnt": 3,
+      "trace": [
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 0,
+            "page": 0,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 2,
+            "total_pages": 3,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 1,
+            "page": 1,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 1,
+            "total_pages": 3,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": null,
+            "alignment": 4
+          },
+          "state": {
+            "pages_available": 1,
+            "total_pages": 3,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": null,
+            "alignment": 2
+          },
+          "state": {
+            "pages_available": 1,
+            "total_pages": 3,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "drop_page",
+          "result": {
+            "handle": 0
+          },
+          "state": {
+            "pages_available": 2,
+            "total_pages": 3,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": null,
+            "alignment": 2
+          },
+          "state": {
+            "pages_available": 2,
+            "total_pages": 3,
+            "is_empty": true,
+            "is_full": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "alignment_8_and_1_interleaved",
+      "note": "Mixed alignments fragment the map.",
+      "max_slots": 6,
+      "page_cnt": 64,
+      "trace": [
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 0,
+            "page": 0,
+            "alignment": 8
+          },
+          "state": {
+            "pages_available": 56,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 1,
+            "page": 8,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 55,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 2,
+            "page": 16,
+            "alignment": 8
+          },
+          "state": {
+            "pages_available": 47,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 3,
+            "page": 9,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 46,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 4,
+            "page": 10,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 45,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 5,
+            "page": 11,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 44,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "drop_page",
+          "result": {
+            "handle": 0
+          },
+          "state": {
+            "pages_available": 52,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 6,
+            "page": 0,
+            "alignment": 8
+          },
+          "state": {
+            "pages_available": 44,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 7,
+            "page": 12,
+            "alignment": 4
+          },
+          "state": {
+            "pages_available": 40,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 8,
+            "page": 24,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 39,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 9,
+            "page": 25,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 38,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 10,
+            "page": 26,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 37,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 11,
+            "page": 27,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 36,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 12,
+            "page": 32,
+            "alignment": 8
+          },
+          "state": {
+            "pages_available": 28,
+            "total_pages": 64,
+            "is_empty": true,
+            "is_full": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "release_all_then_reuse",
+      "note": "Every handle is released and the whole map can be taken again.",
+      "max_slots": 3,
+      "page_cnt": 32,
+      "trace": [
+        {
+          "op": "reserve_slot",
+          "result": {
+            "handle": 0,
+            "slot": 0
+          },
+          "state": {
+            "pages_available": 32,
+            "total_pages": 32,
+            "is_empty": false,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_slot",
+          "result": {
+            "handle": 1,
+            "slot": 1
+          },
+          "state": {
+            "pages_available": 32,
+            "total_pages": 32,
+            "is_empty": false,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_slot",
+          "result": {
+            "handle": 2,
+            "slot": 2
+          },
+          "state": {
+            "pages_available": 32,
+            "total_pages": 32,
+            "is_empty": false,
+            "is_full": true
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 0,
+            "page": 0,
+            "alignment": 4
+          },
+          "state": {
+            "pages_available": 28,
+            "total_pages": 32,
+            "is_empty": false,
+            "is_full": true
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 1,
+            "page": 4,
+            "alignment": 4
+          },
+          "state": {
+            "pages_available": 24,
+            "total_pages": 32,
+            "is_empty": false,
+            "is_full": true
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 2,
+            "page": 8,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 23,
+            "total_pages": 32,
+            "is_empty": false,
+            "is_full": true
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 3,
+            "page": 16,
+            "alignment": 8
+          },
+          "state": {
+            "pages_available": 15,
+            "total_pages": 32,
+            "is_empty": false,
+            "is_full": true
+          }
+        },
+        {
+          "op": "drop_slot",
+          "result": {
+            "handle": 0
+          },
+          "state": {
+            "pages_available": 15,
+            "total_pages": 32,
+            "is_empty": false,
+            "is_full": false
+          }
+        },
+        {
+          "op": "drop_slot",
+          "result": {
+            "handle": 1
+          },
+          "state": {
+            "pages_available": 15,
+            "total_pages": 32,
+            "is_empty": false,
+            "is_full": false
+          }
+        },
+        {
+          "op": "drop_slot",
+          "result": {
+            "handle": 2
+          },
+          "state": {
+            "pages_available": 15,
+            "total_pages": 32,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "drop_page",
+          "result": {
+            "handle": 0
+          },
+          "state": {
+            "pages_available": 19,
+            "total_pages": 32,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "drop_page",
+          "result": {
+            "handle": 1
+          },
+          "state": {
+            "pages_available": 23,
+            "total_pages": 32,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "drop_page",
+          "result": {
+            "handle": 2
+          },
+          "state": {
+            "pages_available": 24,
+            "total_pages": 32,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "drop_page",
+          "result": {
+            "handle": 3
+          },
+          "state": {
+            "pages_available": 32,
+            "total_pages": 32,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 4,
+            "page": 0,
+            "alignment": 32
+          },
+          "state": {
+            "pages_available": 0,
+            "total_pages": 32,
+            "is_empty": true,
+            "is_full": true
+          }
+        },
+        {
+          "op": "drop_page",
+          "result": {
+            "handle": 4
+          },
+          "state": {
+            "pages_available": 32,
+            "total_pages": 32,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 5,
+            "page": 0,
+            "alignment": 32
+          },
+          "state": {
+            "pages_available": 0,
+            "total_pages": 32,
+            "is_empty": true,
+            "is_full": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "alignment_equals_capacity",
+      "note": "One allocation spanning the whole page map.",
+      "max_slots": 2,
+      "page_cnt": 16,
+      "trace": [
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 0,
+            "page": 0,
+            "alignment": 16
+          },
+          "state": {
+            "pages_available": 0,
+            "total_pages": 16,
+            "is_empty": true,
+            "is_full": true
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": null,
+            "alignment": 16
+          },
+          "state": {
+            "pages_available": 0,
+            "total_pages": 16,
+            "is_empty": true,
+            "is_full": true
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": null,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 0,
+            "total_pages": 16,
+            "is_empty": true,
+            "is_full": true
+          }
+        },
+        {
+          "op": "drop_page",
+          "result": {
+            "handle": 0
+          },
+          "state": {
+            "pages_available": 16,
+            "total_pages": 16,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 1,
+            "page": 0,
+            "alignment": 16
+          },
+          "state": {
+            "pages_available": 0,
+            "total_pages": 16,
+            "is_empty": true,
+            "is_full": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "alignment_larger_than_capacity",
+      "note": "An alignment beyond the page count can never be satisfied.",
+      "max_slots": 1,
+      "page_cnt": 16,
+      "trace": [
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": null,
+            "alignment": 32
+          },
+          "state": {
+            "pages_available": 16,
+            "total_pages": 16,
+            "is_empty": true,
+            "is_full": false
+          }
+        },
+        {
+          "op": "reserve_page",
+          "result": {
+            "handle": 0,
+            "page": 0,
+            "alignment": 1
+          },
+          "state": {
+            "pages_available": 15,
+            "total_pages": 16,
+            "is_empty": true,
+            "is_full": false
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,3741 @@
+{
+  "schema": "infire.golden.kernel_launch/1",
+  "source": "infire/src/cuda/kernels/*.rs (gpu! launch sites and KernelLauncher impls); the gpu! builder is cuda-jit/src/kernel_module.rs",
+  "provenance": "static_extraction",
+  "semantics": {
+    "sites": "One record per gpu!(...) invocation, in source order. line is the line of the gpu token; test_only marks a launch that exists only in a unit test. form method is the shorthand gpu!(module.func(args)), whose kernel name is the function identifier; form named passes the kernel name expression. args are the kernel argument expressions in order. chain lists the KernelCall builder calls with their argument expression: those written directly on the invocation, or, when chain_via is set, those applied later to the local it was bound to. The builder defaults are grid (1, 1, 1), block (1, 1, 1), smem 0 and no cluster; grid_x, grid_y, grid_z, block_x, smem and cluster_x give the last expression assigned to that field (block_x is 1024 when the chain uses block_x_max_1024). helpers holds the bodies of the impl functions the chain calls through self, consts the file-level constants the chain names. Expressions are printed from the tokens: whitespace is normalised and comments dropped.",
+    "enclosing": "impl_type and trait are the impl block around the site (trait is absent for an inherent impl), fn the function that contains it and macro the macro_rules body it is written in, if any. kernel_launcher_impl is true for a site inside the KernelLauncher impl of its type.",
+    "launchers": "One record per `impl KernelLauncher for ..`: name, smem, cluster_size and prefill_batch are the trait method bodies (null when the default applies: no shared-memory attribute, no cluster, prefill_batch 1). new_string_literals are the string literals of the type's constructor, which hold the kernel-name templates. KernelCompiler::new compiles the kernels of a launcher set sorted by name and takes the first prefill_batch for CudaKernels::prefill_batch.",
+    "curated": "kernel_launch/llama3_dense.json lists the launch tuples of the Llama 3 dense path for representative shapes. Every value there cites the source lines it was read from; the harness verifies each anchor against the reference text and each entry against this inventory on every run."
+  },
+  "counts": {
+    "files": 24,
+    "sites": 74,
+    "test_sites": 10,
+    "launchers": 50
+  },
+  "sites": [
+    {
+      "id": "attention.rs:252",
+      "file": "infire/src/cuda/kernels/attention.rs",
+      "line": 252,
+      "enclosing": {
+        "impl_type": "AttentionKernelLauncher<C>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "self.name()",
+      "args": ["&attn_tiled", "&q_tiled", "&cached_keys_tiled", "&cached_values_tiled",
+        "&self.head_dim_rsqrt", "params", "alloc_map", "&cache_layer.cache_layer"],
+      "chain": [
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "grid_x",
+          "arg": "self.grid_x()"
+        },
+        {
+          "method": "grid_y",
+          "arg": "batch_size"
+        },
+        {
+          "method": "smem",
+          "arg": "self.smem"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "self.grid_x()",
+      "grid_y": "batch_size",
+      "grid_z": null,
+      "block_x": "self.block_x()",
+      "smem": "self.smem",
+      "cluster_x": null,
+      "helpers": {
+        "block_x": "2 * 128 + 128",
+        "grid_x": "self.num_kv_heads"
+      },
+      "consts": {}
+    },
+    {
+      "id": "attention.rs:281",
+      "file": "infire/src/cuda/kernels/attention.rs",
+      "line": 281,
+      "enclosing": {
+        "impl_type": "AttentionKernelLauncher<C>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "self.name()",
+      "args": ["&attn_pretiled[0]", "&q_tiled", "&cached_keys_tiled", "&cached_values_tiled",
+        "&self.head_dim_rsqrt", "params", "alloc_map", "&cache_layer.cache_layer"],
+      "chain": [
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "grid_x",
+          "arg": "self.grid_x()"
+        },
+        {
+          "method": "grid_y",
+          "arg": "batch_size"
+        },
+        {
+          "method": "smem",
+          "arg": "self.smem"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "self.grid_x()",
+      "grid_y": "batch_size",
+      "grid_z": null,
+      "block_x": "self.block_x()",
+      "smem": "self.smem",
+      "cluster_x": null,
+      "helpers": {
+        "block_x": "2 * 128 + 128",
+        "grid_x": "self.num_kv_heads"
+      },
+      "consts": {}
+    },
+    {
+      "id": "experts.rs:100",
+      "file": "infire/src/cuda/kernels/experts.rs",
+      "line": 100,
+      "enclosing": {
+        "impl_type": "ExpertsMatmulKernelLauncher<C>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "self.name()",
+      "args": ["&out_tiled[0]", "&state_tiled", "&experts_tiled", "&experts_tiled", "&experts_tiled",
+        "counts", "offsets", "&k"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "self.grid_x(n)"
+        },
+        {
+          "method": "grid_y",
+          "arg": "self.grid_y(m)"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "smem",
+          "arg": "self.smem"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "self.grid_x(n)",
+      "grid_y": "self.grid_y(m)",
+      "grid_z": null,
+      "block_x": "self.block_x()",
+      "smem": "self.smem",
+      "cluster_x": null,
+      "helpers": {
+        "block_x": "self.n_consumers * 128 + 1",
+        "grid_x": "n.div_ceil(self.stride_n * self.n_consumers)",
+        "grid_y": "m.div_ceil(self.bm) + self.n_experts"
+      },
+      "consts": {}
+    },
+    {
+      "id": "experts.rs:270",
+      "file": "infire/src/cuda/kernels/experts.rs",
+      "line": 270,
+      "enclosing": {
+        "impl_type": "ExpertsInt4MatmulWgmmaLauncher<C>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "self.name()",
+      "args": ["&out_tiled[0]", "&state_tiled", "&state_tiled", "&packed_tiled", "&scale_tiled",
+        "counts", "offsets", "&k"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "self.grid_x(n)"
+        },
+        {
+          "method": "grid_y",
+          "arg": "self.grid_y(m)"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "smem",
+          "arg": "self.smem"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "self.grid_x(n)",
+      "grid_y": "self.grid_y(m)",
+      "grid_z": null,
+      "block_x": "self.block_x()",
+      "smem": "self.smem",
+      "cluster_x": null,
+      "helpers": {
+        "block_x": "self.n_consumers * 128 + 128 + 1",
+        "grid_x": "n.div_ceil(self.stride_n * self.n_consumers)",
+        "grid_y": "m.div_ceil(self.bm) + self.n_experts.min(m)"
+      },
+      "consts": {}
+    },
+    {
+      "id": "experts.rs:435",
+      "file": "infire/src/cuda/kernels/experts.rs",
+      "line": 435,
+      "enclosing": {
+        "impl_type": "ExpertsInt4MatmulDecodeDirectSiluLauncher<C>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "self.name()",
+      "args": ["r", "state", "experts_packed", "experts_scale", "row_experts", "&out_stride",
+        "&state_stride", "&m", "&n", "&k"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "n.div_ceil(4)"
+        },
+        {
+          "method": "grid_y",
+          "arg": "m"
+        },
+        {
+          "method": "block_x",
+          "arg": "256"
+        },
+        {
+          "method": "smem",
+          "arg": "state_smem"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "n.div_ceil(4)",
+      "grid_y": "m",
+      "grid_z": null,
+      "block_x": "256",
+      "smem": "state_smem",
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "experts.rs:675",
+      "file": "infire/src/cuda/kernels/experts.rs",
+      "line": 675,
+      "enclosing": {
+        "impl_type": "ExpertsInt4MarlinGateSiluLauncher<C>",
+        "trait": null,
+        "fn": "launch_impl",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "self.name()",
+      "args": ["out", "state", "&weights_map", "&scales_map", "counts", "offsets", "row_sources",
+        "row_experts", "&out_stride", "&state_stride", "&n", "&k"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "n / self.cols"
+        },
+        {
+          "method": "grid_y",
+          "arg": "marlin_chunk_grid_size(self.n_experts, routed_rows)"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.warps * 32"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "n / self.cols",
+      "grid_y": "marlin_chunk_grid_size(self.n_experts, routed_rows)",
+      "grid_z": null,
+      "block_x": "self.warps * 32",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "experts.rs:684",
+      "file": "infire/src/cuda/kernels/experts.rs",
+      "line": 684,
+      "enclosing": {
+        "impl_type": "ExpertsInt4MarlinGateSiluLauncher<C>",
+        "trait": null,
+        "fn": "launch_impl",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "self.name()",
+      "args": ["out", "state", "experts_marlin", "experts_scale", "counts", "offsets", "row_sources",
+        "row_experts", "&out_stride", "&state_stride", "&n", "&k"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "n / self.cols"
+        },
+        {
+          "method": "grid_y",
+          "arg": "if self.compact_chunks { marlin_chunk_grid_size(self.n_experts, routed_rows) } else if self.row_schedule || self.chunk_schedule { routed_rows } else { self.n_experts }"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.warps * 32"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "n / self.cols",
+      "grid_y": "if self.compact_chunks { marlin_chunk_grid_size(self.n_experts, routed_rows) } else if self.row_schedule || self.chunk_schedule { routed_rows } else { self.n_experts }",
+      "grid_z": null,
+      "block_x": "self.warps * 32",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "experts.rs:1028",
+      "file": "infire/src/cuda/kernels/experts.rs",
+      "line": 1028,
+      "enclosing": {
+        "impl_type": "ExpertsInt4MarlinDownLauncher<C>",
+        "trait": null,
+        "fn": "launch_impl",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "self.name()",
+      "args": ["out", "state", "&weights_map", "&scales_map", "counts", "offsets", "row_experts",
+        "&out_stride", "&state_stride", "&n", "&k"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "n / self.ntile"
+        },
+        {
+          "method": "grid_y",
+          "arg": "marlin_chunk_grid_size(self.n_experts, routed_rows)"
+        },
+        {
+          "method": "block_x",
+          "arg": "256"
+        },
+        {
+          "method": "smem",
+          "arg": "self.shared_bytes()"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "n / self.ntile",
+      "grid_y": "marlin_chunk_grid_size(self.n_experts, routed_rows)",
+      "grid_z": null,
+      "block_x": "256",
+      "smem": "self.shared_bytes()",
+      "cluster_x": null,
+      "helpers": {
+        "shared_bytes": "let pad = if self.tma_weights { 0 } else { 4 }; self.ntile * (self.k / 8 + pad) * 4 + 16 * (self.k + 8) * 2"
+      },
+      "consts": {}
+    },
+    {
+      "id": "experts.rs:1038",
+      "file": "infire/src/cuda/kernels/experts.rs",
+      "line": 1038,
+      "enclosing": {
+        "impl_type": "ExpertsInt4MarlinDownLauncher<C>",
+        "trait": null,
+        "fn": "launch_impl",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "self.name()",
+      "args": ["out", "state", "experts_marlin", "experts_scale", "counts", "offsets", "row_experts",
+        "&out_stride", "&state_stride", "&n", "&k"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "n / self.ntile"
+        },
+        {
+          "method": "grid_y",
+          "arg": "if self.compact_chunks { marlin_chunk_grid_size(self.n_experts, routed_rows) } else if self.row_schedule || self.chunk_schedule { routed_rows } else { self.n_experts }"
+        },
+        {
+          "method": "block_x",
+          "arg": "256"
+        },
+        {
+          "method": "smem",
+          "arg": "self.shared_bytes()"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "n / self.ntile",
+      "grid_y": "if self.compact_chunks { marlin_chunk_grid_size(self.n_experts, routed_rows) } else if self.row_schedule || self.chunk_schedule { routed_rows } else { self.n_experts }",
+      "grid_z": null,
+      "block_x": "256",
+      "smem": "self.shared_bytes()",
+      "cluster_x": null,
+      "helpers": {
+        "shared_bytes": "let pad = if self.tma_weights { 0 } else { 4 }; self.ntile * (self.k / 8 + pad) * 4 + 16 * (self.k + 8) * 2"
+      },
+      "consts": {}
+    },
+    {
+      "id": "experts.rs:1240",
+      "file": "infire/src/cuda/kernels/experts.rs",
+      "line": 1240,
+      "enclosing": {
+        "impl_type": "ExpertsInt4MatmulDecodeDirectAddTopkLauncher<C>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "self.name()",
+      "args": ["hidden_state", "state", "experts_packed", "experts_scale", "expert_selection",
+        "expert_scale", "&out_stride", "&state_stride", "&batch_size", "&n", "&k"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "n.div_ceil(4)"
+        },
+        {
+          "method": "grid_y",
+          "arg": "batch_size"
+        },
+        {
+          "method": "block_x",
+          "arg": "256"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "n.div_ceil(4)",
+      "grid_y": "batch_size",
+      "grid_z": null,
+      "block_x": "256",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "experts_continuation.rs:160",
+      "file": "infire/src/cuda/kernels/experts_continuation.rs",
+      "line": 160,
+      "enclosing": {
+        "impl_type": "ExpertContinuationKernels<C>",
+        "trait": null,
+        "fn": "launch_map",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "self.map.name()",
+      "args": ["&workspace.counts", "&workspace.offsets", "selection", "&workspace.tasks",
+        "&workspace.sources", "&routed"],
+      "chain": [
+        {
+          "method": "block_x",
+          "arg": "512"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": null,
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "512",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "experts_continuation.rs:231",
+      "file": "infire/src/cuda/kernels/experts_continuation.rs",
+      "line": 231,
+      "enclosing": {
+        "impl_type": "ExpertContinuationKernels<C>",
+        "trait": null,
+        "fn": "launch_gate",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "self.gate.name()",
+      "args": ["&workspace.gate", "state", "packed", "scale", "&workspace.tasks", "&workspace.sources",
+        "&out_stride", "&state_stride", "&n", "&k"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "n.div_ceil(4)"
+        },
+        {
+          "method": "grid_y",
+          "arg": "capacity"
+        },
+        {
+          "method": "block_x",
+          "arg": "256"
+        },
+        {
+          "method": "smem",
+          "arg": "self.gate.smem"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "n.div_ceil(4)",
+      "grid_y": "capacity",
+      "grid_z": null,
+      "block_x": "256",
+      "smem": "self.gate.smem",
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "experts_continuation.rs:301",
+      "file": "infire/src/cuda/kernels/experts_continuation.rs",
+      "line": 301,
+      "enclosing": {
+        "impl_type": "ExpertContinuationKernels<C>",
+        "trait": null,
+        "fn": "launch_down",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "self.down.name()",
+      "args": ["&workspace.down", "&workspace.gate", "packed", "scale", "&workspace.tasks",
+        "&workspace.sources", "&out_stride", "&state_stride", "&n", "&k", "&routed"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "n.div_ceil(32)"
+        },
+        {
+          "method": "grid_y",
+          "arg": "capacity.min(16)"
+        },
+        {
+          "method": "block_x",
+          "arg": "256"
+        },
+        {
+          "method": "smem",
+          "arg": "self.rows_per_task * k * size_of::< C > ()"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "n.div_ceil(32)",
+      "grid_y": "capacity.min(16)",
+      "grid_z": null,
+      "block_x": "256",
+      "smem": "self.rows_per_task * k * size_of::< C > ()",
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "experts_continuation.rs:360",
+      "file": "infire/src/cuda/kernels/experts_continuation.rs",
+      "line": 360,
+      "enclosing": {
+        "impl_type": "ExpertContinuationKernels<C>",
+        "trait": null,
+        "fn": "launch_add",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "self.add.name()",
+      "args": ["residual", "&workspace.down", "scales", "&residual_stride", "&dots_stride", "&rows",
+        "&n"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "n.div_ceil(1024)"
+        },
+        {
+          "method": "grid_y",
+          "arg": "rows"
+        },
+        {
+          "method": "block_x",
+          "arg": "256"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "n.div_ceil(1024)",
+      "grid_y": "rows",
+      "grid_z": null,
+      "block_x": "256",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "fa3_exact.rs:181",
+      "file": "infire/src/cuda/kernels/fa3_exact.rs",
+      "line": 181,
+      "enclosing": {
+        "impl_type": "NativeExactMlaPrefillDirect",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "self.name()",
+      "args": ["&attn_pretiled[0]", "&q_tiled", "&key_nope_tiled", "&key_pe_tiled", "&value_tiled",
+        "&self.softmax_scale", "params", "&num_instructions", "&dense_seqlen", "&dense_seqlen"],
+      "chain": [
+        {
+          "method": "block_x",
+          "arg": "3 * 128"
+        },
+        {
+          "method": "grid_x",
+          "arg": "num_instructions"
+        },
+        {
+          "method": "grid_y",
+          "arg": "self.heads"
+        },
+        {
+          "method": "smem",
+          "arg": "self.smem"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "num_instructions",
+      "grid_y": "self.heads",
+      "grid_z": null,
+      "block_x": "3 * 128",
+      "smem": "self.smem",
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "fa3_exact.rs:258",
+      "file": "infire/src/cuda/kernels/fa3_exact.rs",
+      "line": 258,
+      "enclosing": {
+        "impl_type": "NativeExactMlaPrefillDirect",
+        "trait": null,
+        "fn": "launch_dense",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": true,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "self.name()",
+      "args": ["&attn_pretiled[0]", "&q_tiled", "&key_nope_tiled", "&key_pe_tiled", "&value_tiled",
+        "&self.softmax_scale", "&null_params", "&num_instructions", "&seqlen_q", "&seqlen_k"],
+      "chain": [
+        {
+          "method": "block_x",
+          "arg": "3 * 128"
+        },
+        {
+          "method": "grid_x",
+          "arg": "num_instructions"
+        },
+        {
+          "method": "grid_y",
+          "arg": "self.heads"
+        },
+        {
+          "method": "smem",
+          "arg": "self.smem"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "num_instructions",
+      "grid_y": "self.heads",
+      "grid_z": null,
+      "block_x": "3 * 128",
+      "smem": "self.smem",
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "fa3_exact.rs:431",
+      "file": "infire/src/cuda/kernels/fa3_exact.rs",
+      "line": 431,
+      "enclosing": {
+        "impl_type": "NativeFp8MlaPrefillDirect",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "self.name()",
+      "args": ["&attn_pretiled[0]", "&q_tiled", "&key_tiled", "&key_pe_tiled", "&value_tiled", "spill",
+        "&self.softmax_scale", "&seqlen_q", "&seqlen_k"],
+      "chain": [
+        {
+          "method": "block_x",
+          "arg": "3 * 128"
+        },
+        {
+          "method": "grid_x",
+          "arg": "seqlen_q.div_ceil(128)"
+        },
+        {
+          "method": "grid_y",
+          "arg": "self.heads"
+        },
+        {
+          "method": "smem",
+          "arg": "self.smem"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "seqlen_q.div_ceil(128)",
+      "grid_y": "self.heads",
+      "grid_z": null,
+      "block_x": "3 * 128",
+      "smem": "self.smem",
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "fa3_fp8.rs:616",
+      "file": "infire/src/cuda/kernels/fa3_fp8.rs",
+      "line": 616,
+      "enclosing": {
+        "impl_type": null,
+        "trait": null,
+        "fn": null,
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": true,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "probe.name()",
+      "args": ["&reference_map", "&blocked_map", "&output"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "ROWS / 160"
+        },
+        {
+          "method": "grid_y",
+          "arg": "heads"
+        },
+        {
+          "method": "block_x",
+          "arg": "128"
+        },
+        {
+          "method": "smem",
+          "arg": "62464"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        },
+        {
+          "method": "unwrap",
+          "arg": ""
+        }
+      ],
+      "grid_x": "ROWS / 160",
+      "grid_y": "heads",
+      "grid_z": null,
+      "block_x": "128",
+      "smem": "62464",
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "gather_embeddings.rs:46",
+      "file": "infire/src/cuda/kernels/gather_embeddings.rs",
+      "line": 46,
+      "enclosing": {
+        "impl_type": "GatherEmbeddingsKernelLauncher<C>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "self.name()",
+      "args": ["hidden_state", "token_embeddings", "params", "frequencies"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "batch_sz",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "self.block_x()",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {
+        "block_x": "1024"
+      },
+      "consts": {}
+    },
+    {
+      "id": "gemv.rs:55",
+      "file": "infire/src/cuda/kernels/gemv.rs",
+      "line": 55,
+      "enclosing": {
+        "impl_type": "GemvDecodeKernelLauncher",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": "gpu_call",
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "\"gemv_decode_bf16\"",
+      "args": ["out", "&out_stride", "input", "&in_stride", "weight", "&n", "&k"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "n"
+        },
+        {
+          "method": "grid_y",
+          "arg": "rows"
+        },
+        {
+          "method": "block_x",
+          "arg": "block_x"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "n",
+      "grid_y": "rows",
+      "grid_z": null,
+      "block_x": "block_x",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "materialize_mla_kv.rs:65",
+      "file": "infire/src/cuda/kernels/materialize_mla_kv.rs",
+      "line": 65,
+      "enclosing": {
+        "impl_type": "GatherMlaLatentKernelLauncher<T>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["kv_c_g", "k_pe_g", "key_cache", "params", "alloc_map", "&total_cache_layers",
+        "&latent_cache_layer"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "num_pages"
+        },
+        {
+          "method": "grid_z",
+          "arg": "num_instructions"
+        },
+        {
+          "method": "block_x",
+          "arg": "1024"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "num_pages",
+      "grid_y": null,
+      "grid_z": "num_instructions",
+      "block_x": "1024",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "materialize_mla_kv.rs:136",
+      "file": "infire/src/cuda/kernels/materialize_mla_kv.rs",
+      "line": 136,
+      "enclosing": {
+        "impl_type": "OverlayMlaCurrentLatentKernelLauncher<T>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["kv_c_g", "k_pe_g", "qkv_latent", "&qkv_stride", "params"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "num_instructions"
+        },
+        {
+          "method": "block_x",
+          "arg": "256"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "num_instructions",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "256",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "materialize_mla_kv.rs:191",
+      "file": "infire/src/cuda/kernels/materialize_mla_kv.rs",
+      "line": 191,
+      "enclosing": {
+        "impl_type": "Fp8Fa3PackQKernelLauncher<T>",
+        "trait": null,
+        "fn": null,
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": true,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["dst", "src", "params", "&dst_stride", "&src_stride", "&num_instructions"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "num_instructions"
+        },
+        {
+          "method": "grid_y",
+          "arg": "TOKENS_PER_PAGE.div_ceil(ROWS_PER_BLOCK)"
+        },
+        {
+          "method": "block_x",
+          "arg": "256"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "num_instructions",
+      "grid_y": "TOKENS_PER_PAGE.div_ceil(ROWS_PER_BLOCK)",
+      "grid_z": null,
+      "block_x": "256",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "materialize_mla_kv.rs:347",
+      "file": "infire/src/cuda/kernels/materialize_mla_kv.rs",
+      "line": 347,
+      "enclosing": {
+        "impl_type": "Fp8Fa3PackKvKernelLauncher<T>",
+        "trait": null,
+        "fn": null,
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["k_dst", "k_pe_dst", "&v_suffix", "k_nope", "k_pe", "v_src", "&k_nope_stride",
+        "&k_pe_stride", "&v_src_stride", "&rows"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "rows.div_ceil(ROWS_PER_BLOCK)"
+        },
+        {
+          "method": "grid_y",
+          "arg": "self.heads"
+        },
+        {
+          "method": "block_x",
+          "arg": "ROWS_PER_BLOCK * 32"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "rows.div_ceil(ROWS_PER_BLOCK)",
+      "grid_y": "self.heads",
+      "grid_z": null,
+      "block_x": "ROWS_PER_BLOCK * 32",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "materialize_mla_kv.rs:359",
+      "file": "infire/src/cuda/kernels/materialize_mla_kv.rs",
+      "line": 359,
+      "enclosing": {
+        "impl_type": "Fp8Fa3PackKvKernelLauncher<T>",
+        "trait": null,
+        "fn": "launch_at",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["k_dst", "k_pe_dst", "v_dst", "k_nope", "k_pe", "v_src", "&k_nope_stride",
+        "&k_pe_stride", "&v_src_stride", "&rows", "&dst_offset"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "(dst_offset % 32 + rows).div_ceil(32)"
+        },
+        {
+          "method": "grid_y",
+          "arg": "self.heads"
+        },
+        {
+          "method": "block_x",
+          "arg": "256"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "(dst_offset % 32 + rows).div_ceil(32)",
+      "grid_y": "self.heads",
+      "grid_z": null,
+      "block_x": "256",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "materialize_mla_kv.rs:417",
+      "file": "infire/src/cuda/kernels/materialize_mla_kv.rs",
+      "line": 417,
+      "enclosing": {
+        "impl_type": "Fa3MlaUnpackOKernelLauncher<T>",
+        "trait": null,
+        "fn": null,
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": true,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["dst", "src", "params", "&dst_stride", "&src_stride", "&num_instructions"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "num_instructions"
+        },
+        {
+          "method": "grid_y",
+          "arg": "TOKENS_PER_PAGE.div_ceil(ROWS_PER_BLOCK)"
+        },
+        {
+          "method": "block_x",
+          "arg": "256"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "num_instructions",
+      "grid_y": "TOKENS_PER_PAGE.div_ceil(ROWS_PER_BLOCK)",
+      "grid_z": null,
+      "block_x": "256",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "merge_params.rs:36",
+      "file": "infire/src/cuda/kernels/merge_params.rs",
+      "line": 36,
+      "enclosing": {
+        "impl_type": "MergeParamsKernelLauncher",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "self.name()",
+      "args": ["params", "params_prev", "params_in", "alloc_map", "&batch_sz", "&alloc_map.shape()[0]",
+        "&relay"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "self.grid_x(batch_sz)"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x(batch_sz)"
+        },
+        {
+          "method": "cluster_x",
+          "arg": "self.grid_x(batch_sz)"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "self.grid_x(batch_sz)",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "self.block_x(batch_sz)",
+      "smem": null,
+      "cluster_x": "self.grid_x(batch_sz)",
+      "helpers": {
+        "block_x": "batch_sz.div_ceil(self.grid_x(batch_sz))",
+        "grid_x": "batch_sz.div_ceil(1024)"
+      },
+      "consts": {}
+    },
+    {
+      "id": "merge_params.rs:84",
+      "file": "infire/src/cuda/kernels/merge_params.rs",
+      "line": 84,
+      "enclosing": {
+        "impl_type": "MergeParamsPrefillKernelLauncher",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "self.name()",
+      "args": ["params", "params_in", "alloc_map", "&batch_sz", "&alloc_map.shape()[0]"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "batch_sz.div_ceil(1024)"
+        },
+        {
+          "method": "block_x",
+          "arg": "1024"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "batch_sz.div_ceil(1024)",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "1024",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "mla.rs:62",
+      "file": "infire/src/cuda/kernels/mla.rs",
+      "line": 62,
+      "enclosing": {
+        "impl_type": "MlaQkvNormScatterKernelLauncher<C>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["qkv_latent", "&qkv_stride", "q_weight", "kv_weight", "&self.eps", "inv_freq", "params",
+        "key_cache", "&total_cache_layers", "alloc_map", "&cache_layer.cache_layer"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "256"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "batch_sz",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "256",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "mla.rs:115",
+      "file": "infire/src/cuda/kernels/mla.rs",
+      "line": 115,
+      "enclosing": {
+        "impl_type": "MlaFp8PrepareKernelLauncher",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["query_fp8", "query", "&self.num_heads", "&n"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "elements.div_ceil(256)"
+        },
+        {
+          "method": "block_x",
+          "arg": "256"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "elements.div_ceil(256)",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "256",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "mla.rs:164",
+      "file": "infire/src/cuda/kernels/mla.rs",
+      "line": 164,
+      "enclosing": {
+        "impl_type": "MlaQueryRopeKernelLauncher<C>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["out", "&out_token_stride", "&out_head_stride", "query", "&query_token_stride",
+        "&query_head_stride", "inv_freq", "params", "&n"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "n.div_ceil(8)"
+        },
+        {
+          "method": "grid_y",
+          "arg": "self.heads"
+        },
+        {
+          "method": "block_x",
+          "arg": "256"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "n.div_ceil(8)",
+      "grid_y": "self.heads",
+      "grid_z": null,
+      "block_x": "256",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "mla.rs:304",
+      "file": "infire/src/cuda/kernels/mla.rs",
+      "line": 304,
+      "enclosing": {
+        "impl_type": "MlaPrefillFp8QueryRopeKernelLauncher<C>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["out", "query", "query_fp8", "inv_freq", "params", "&out_stride", "&query_stride",
+        "&fp8_stride", "&n", "&absorbed_rows"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "n.div_ceil(8)"
+        },
+        {
+          "method": "grid_y",
+          "arg": "self.heads"
+        },
+        {
+          "method": "block_x",
+          "arg": "256"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "n.div_ceil(8)",
+      "grid_y": "self.heads",
+      "grid_z": null,
+      "block_x": "256",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "mla.rs:422",
+      "file": "infire/src/cuda/kernels/mla.rs",
+      "line": 422,
+      "enclosing": {
+        "impl_type": "FlashAttentionMlaReduceKernelLauncher<C>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["attn_out", "&attn_out_stride", "partial_o", "partial_m", "partial_l", "&splits",
+        "&self.head_dim_rsqrt"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "self.num_heads"
+        },
+        {
+          "method": "grid_y",
+          "arg": "n"
+        },
+        {
+          "method": "grid_z",
+          "arg": "self.col_splits"
+        },
+        {
+          "method": "block_x",
+          "arg": "FLASH_ATTENTION_MLA_REDUCE_WARPS * 32"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "self.num_heads",
+      "grid_y": "n",
+      "grid_z": "self.col_splits",
+      "block_x": "FLASH_ATTENTION_MLA_REDUCE_WARPS * 32",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {
+        "FLASH_ATTENTION_MLA_REDUCE_WARPS": "8"
+      }
+    },
+    {
+      "id": "mla.rs:855",
+      "file": "infire/src/cuda/kernels/mla.rs",
+      "line": 855,
+      "enclosing": {
+        "impl_type": "FlashAttentionMlaWgmma2KernelLauncher<C>",
+        "trait": null,
+        "fn": null,
+        "macro": "launch"
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "kernel_name",
+      "args": ["$query_map", "$key_map", "attn_out", "&attn_out_stride", "partial_o", "partial_m",
+        "partial_l", "&total_cache_layers", "&cache_layer_idx", "&self.head_dim_rsqrt",
+        "params", "alloc_map", "&num_heads", "&alloc_map_pages", "&q_box_rows",
+        "&adaptive_budget", "&n"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "splits"
+        },
+        {
+          "method": "grid_y",
+          "arg": "n"
+        },
+        {
+          "method": "block_x",
+          "arg": "384"
+        },
+        {
+          "method": "smem",
+          "arg": "MLA_WGMMA2_SMEM"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "splits",
+      "grid_y": "n",
+      "grid_z": null,
+      "block_x": "384",
+      "smem": "MLA_WGMMA2_SMEM",
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {
+        "MLA_WGMMA2_SMEM": "(64 * 576 + 4 * 32 * 576 + 2 * 64 * 32) * size_of::< bf16 > () + (64 + 2 * 64) * size_of::< f32 > () + 1024"
+      }
+    },
+    {
+      "id": "peer_allreduce.rs:282",
+      "file": "infire/src/cuda/kernels/peer_allreduce.rs",
+      "line": 282,
+      "enclosing": {
+        "impl_type": null,
+        "trait": null,
+        "fn": "peer_allreduce_rms_2sp_launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "\"peer_allreduce_rms_2sp_k\"",
+      "args": ["residual", "&sync_in.data_ptrs", "out_ptrs", "&sync_in.flags", "&sync_in.arrive",
+        "&sync_in.arrive_ptrs", "&sync2.arrive2", "&sync2.arrive2_ptrs", "&rank", "&ranks",
+        "&rows_arg", "&width"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "rows"
+        },
+        {
+          "method": "block_x",
+          "arg": "512"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "rows",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "512",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "peer_allreduce.rs:545",
+      "file": "infire/src/cuda/kernels/peer_allreduce.rs",
+      "line": 545,
+      "enclosing": {
+        "impl_type": null,
+        "trait": null,
+        "fn": "peer_allreduce_rms_launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "\"peer_allreduce_rms_k\"",
+      "args": ["residual", "normed", "&sync.data_ptrs", "weight", "&sync.flags", "&sync.arrive",
+        "&sync.arrive_ptrs", "&rank", "&ranks", "&width_arg", "&eps"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "rows"
+        },
+        {
+          "method": "block_x",
+          "arg": "512"
+        },
+        {
+          "method": "smem",
+          "arg": "width * size_of::< f32 > ()"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "rows",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "512",
+      "smem": "width * size_of::< f32 > ()",
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "peer_allreduce.rs:650",
+      "file": "infire/src/cuda/kernels/peer_allreduce.rs",
+      "line": 650,
+      "enclosing": {
+        "impl_type": null,
+        "trait": null,
+        "fn": "peer_allreduce_rms_push_generic_launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "\"peer_allreduce_rms_push_k\"",
+      "args": ["residual", "normed", "input", "&mailbox_ptrs", "&sync.mailbox_va", "&sync.phase",
+        "weight", "&rank", "&ranks", "&width_arg", "&eps", "&sync.mailbox_mc", "&backoff_cap"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "rows"
+        },
+        {
+          "method": "block_x",
+          "arg": "512"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "rows",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "512",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "peer_allreduce.rs:702",
+      "file": "infire/src/cuda/kernels/peer_allreduce.rs",
+      "line": 702,
+      "enclosing": {
+        "impl_type": null,
+        "trait": null,
+        "fn": "peer_allreduce_rms_push_cluster8_launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "\"peer_allreduce_rms_push_cluster8_k\"",
+      "args": ["residual", "normed", "input", "&mailbox_ptrs", "&sync.mailbox_va", "&sync.phase",
+        "sync.cluster8_partials.as_ref().expect(\"cluster8 partial state\")", "weight", "&rank",
+        "&eps", "&sync.mailbox_mc", "&backoff_cap"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "rows * PEER_AR_RMS_CLUSTER8_BLOCKS"
+        },
+        {
+          "method": "block_x",
+          "arg": "112"
+        },
+        {
+          "method": "cluster_x",
+          "arg": "PEER_AR_RMS_CLUSTER8_BLOCKS"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "rows * PEER_AR_RMS_CLUSTER8_BLOCKS",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "112",
+      "smem": null,
+      "cluster_x": "PEER_AR_RMS_CLUSTER8_BLOCKS",
+      "helpers": {},
+      "consts": {
+        "PEER_AR_RMS_CLUSTER8_BLOCKS": "8"
+      }
+    },
+    {
+      "id": "peer_allreduce.rs:764",
+      "file": "infire/src/cuda/kernels/peer_allreduce.rs",
+      "line": 764,
+      "enclosing": {
+        "impl_type": null,
+        "trait": null,
+        "fn": "peer_allreduce_rms_push_rows1_4cta_launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "\"peer_allreduce_rms_push_rows1_4cta_k\"",
+      "args": ["residual", "normed", "input", "&mailbox_ptrs", "&rows1.mailbox_va", "&rows1.metadata",
+        "&partials", "weight", "&rank", "&eps", "&rows1.mailbox_mc", "&backoff_cap"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "PEER_AR_RMS_ROWS1_BLOCKS"
+        },
+        {
+          "method": "block_x",
+          "arg": "PEER_AR_RMS_ROWS1_THREADS"
+        },
+        {
+          "method": "cluster_x",
+          "arg": "PEER_AR_RMS_ROWS1_BLOCKS"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "PEER_AR_RMS_ROWS1_BLOCKS",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "PEER_AR_RMS_ROWS1_THREADS",
+      "smem": null,
+      "cluster_x": "PEER_AR_RMS_ROWS1_BLOCKS",
+      "helpers": {},
+      "consts": {
+        "PEER_AR_RMS_ROWS1_BLOCKS": "4",
+        "PEER_AR_RMS_ROWS1_THREADS": "224"
+      }
+    },
+    {
+      "id": "peer_allreduce.rs:807",
+      "file": "infire/src/cuda/kernels/peer_allreduce.rs",
+      "line": 807,
+      "enclosing": {
+        "impl_type": null,
+        "trait": null,
+        "fn": "peer_allreduce_launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "\"peer_allreduce_k\"",
+      "args": ["&sync.out", "&sync.data_ptrs", "&flags", "&sync.flag_ptrs", "&rank", "&ranks",
+        "&rows_arg", "&width_arg"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "1"
+        },
+        {
+          "method": "block_x",
+          "arg": "512"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "1",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "512",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "peer_allreduce.rs:824",
+      "file": "infire/src/cuda/kernels/peer_allreduce.rs",
+      "line": 824,
+      "enclosing": {
+        "impl_type": null,
+        "trait": null,
+        "fn": "peer_allreduce_launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "\"copy_bf16_k\"",
+      "args": ["data", "&sync.out", "&n_uint4"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "1"
+        },
+        {
+          "method": "block_x",
+          "arg": "512"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "1",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "512",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "peer_allreduce.rs:895",
+      "file": "infire/src/cuda/kernels/peer_allreduce.rs",
+      "line": 895,
+      "enclosing": {
+        "impl_type": "PeerBroadcast",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "\"peer_broadcast_k\"",
+      "args": ["tokens", "&sync.token_ptrs", "&flags", "&phase", "&sync.flag_ptrs", "root_ack", "&rank",
+        "&ranks", "&root", "&n"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "1"
+        },
+        {
+          "method": "block_x",
+          "arg": "256"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "1",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "256",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "peer_allreduce.rs:976",
+      "file": "infire/src/cuda/kernels/peer_allreduce.rs",
+      "line": 976,
+      "enclosing": {
+        "impl_type": "PeerGather",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "\"peer_gather_k\"",
+      "args": ["my_logits", "my_indices", "&self.root_logits_va", "&self.root_indices_va",
+        "&self.arrive", "&self.phases[rank as usize]", "&rank", "&ranks", "&root", "&rows",
+        "&k", "&k_log"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "1"
+        },
+        {
+          "method": "block_x",
+          "arg": "128"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "1",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "128",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "peer_reduce_rms.rs:52",
+      "file": "infire/src/cuda/kernels/peer_reduce_rms.rs",
+      "line": 52,
+      "enclosing": {
+        "impl_type": "PeerReduceRmsNormKernelLauncher<T>",
+        "trait": null,
+        "fn": "launch_direct",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["norm_out", "reduced_state", "peer_ptrs", "weights", "&self.eps"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "1"
+        },
+        {
+          "method": "grid_y",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "1024"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "1",
+      "grid_y": "batch_sz",
+      "grid_z": null,
+      "block_x": "1024",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "rmsnorm.rs:67",
+      "file": "infire/src/cuda/kernels/rmsnorm.rs",
+      "line": 67,
+      "enclosing": {
+        "impl_type": "RMSNormKernelLauncher<T>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["temp_hs", "hidden_state", "weights", "&self.eps", "&row_stride"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "batch_sz",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "self.block_x()",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {
+        "block_x": "256"
+      },
+      "consts": {}
+    },
+    {
+      "id": "rope.rs:80",
+      "file": "infire/src/cuda/kernels/rope.rs",
+      "line": 80,
+      "enclosing": {
+        "impl_type": "RopeKernelLauncher<T>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["v", "freq", "params", "&self.rms_norm_eps", "&state_stride"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "self.grid_x()"
+        },
+        {
+          "method": "grid_y",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "self.grid_x()",
+      "grid_y": "batch_sz",
+      "grid_z": null,
+      "block_x": "self.block_x()",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {
+        "block_x": "self.hidden_size.div_ceil(2).min(1024)",
+        "grid_x": "1"
+      },
+      "consts": {}
+    },
+    {
+      "id": "rope.rs:152",
+      "file": "infire/src/cuda/kernels/rope.rs",
+      "line": 152,
+      "enclosing": {
+        "impl_type": "RopeInPlaceKernelLauncher<T>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["state", "inv_freq", "params", "&num_heads", "&head_stride", "&batch_stride"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "(num_heads * 32).min(1024)"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "batch_sz",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "(num_heads * 32).min(1024)",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "rope_scatter.rs:123",
+      "file": "infire/src/cuda/kernels/rope_scatter.rs",
+      "line": 123,
+      "enclosing": {
+        "impl_type": "FusedRopeScatterKernelLauncher<T>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["q", "&q_stride", "k", "&k_stride", "v", "&v_stride", "freq", "params", "alloc_map",
+        "&self.rms_norm_eps", "&cache_layer.cache_layer", "&cached_keys_tiled",
+        "&cached_values_tiled"],
+      "chain": [
+        {
+          "method": "grid_y",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": null,
+      "grid_y": "batch_sz",
+      "grid_z": null,
+      "block_x": "self.block_x()",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {
+        "block_x": "self.q_len.div_ceil(2).min(1024)"
+      },
+      "consts": {}
+    },
+    {
+      "id": "router.rs:43",
+      "file": "infire/src/cuda/kernels/router.rs",
+      "line": 43,
+      "enclosing": {
+        "impl_type": "RouterKernelLauncher<T>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["expert_selection", "expert_scale", "expert_count", "expert_offsets", "routing_scores",
+        "&batch_size", "&score_stride"],
+      "chain": [
+        {
+          "method": "grid_y",
+          "arg": "self.grid_y(batch_sz)"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": null,
+      "grid_y": "self.grid_y(batch_sz)",
+      "grid_z": null,
+      "block_x": "self.block_x()",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {
+        "block_x": "const WARPS_PER_BLOCK:usize = 8; (WARPS_PER_BLOCK * 32).max(self.num_experts.next_multiple_of(32))",
+        "grid_y": "const MAX_BLOCKS:usize = 264; let warps = self.block_x() / 32; batch_sz.div_ceil(warps).clamp(1, MAX_BLOCKS)"
+      },
+      "consts": {}
+    },
+    {
+      "id": "router.rs:158",
+      "file": "infire/src/cuda/kernels/router.rs",
+      "line": 158,
+      "enclosing": {
+        "impl_type": "SigmoidTopkRouterCountKernelLauncher<T>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["expert_selection", "expert_scale", "expert_count", "routing_scores", "routing_bias",
+        "&routing_scale", "&score_stride"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "smem",
+          "arg": "self.smem_size()"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "batch_sz",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "self.block_x()",
+      "smem": "self.smem_size()",
+      "cluster_x": null,
+      "helpers": {
+        "block_x": "sigmoid_topk_block_x(self.num_experts)",
+        "smem_size": "sigmoid_topk_smem_size(self.num_experts, self.top_k)"
+      },
+      "consts": {}
+    },
+    {
+      "id": "router.rs:199",
+      "file": "infire/src/cuda/kernels/router.rs",
+      "line": 199,
+      "enclosing": {
+        "impl_type": "ExpertCountClearKernelLauncher",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["expert_count"],
+      "chain": [
+        {
+          "method": "block_x",
+          "arg": "self.num_experts.next_multiple_of(32)"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": null,
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "self.num_experts.next_multiple_of(32)",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "router.rs:258",
+      "file": "infire/src/cuda/kernels/router.rs",
+      "line": 258,
+      "enclosing": {
+        "impl_type": "ExpertCountPrefixMapKernelLauncher",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["expert_offsets", "expert_count", "expert_selection", "row_experts", "row_sources",
+        "&routed"],
+      "chain": [
+        {
+          "method": "block_x",
+          "arg": "512"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": null,
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "512",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "router.rs:310",
+      "file": "infire/src/cuda/kernels/router.rs",
+      "line": 310,
+      "enclosing": {
+        "impl_type": "ExpertSortMap32KernelLauncher",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["expert_count", "expert_offsets", "expert_selection", "row_experts", "row_sources",
+        "&routed"],
+      "chain": [
+        {
+          "method": "block_x",
+          "arg": "self.num_experts.next_multiple_of(32)"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": null,
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "self.num_experts.next_multiple_of(32)",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "router.rs:342",
+      "file": "infire/src/cuda/kernels/router.rs",
+      "line": 342,
+      "enclosing": {
+        "impl_type": "ExpertCountPrefixSumKernelLauncher",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["expert_offsets", "expert_count"],
+      "chain": [
+        {
+          "method": "block_x",
+          "arg": "self.num_experts.next_multiple_of(32)"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": null,
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "self.num_experts.next_multiple_of(32)",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "router.rs:393",
+      "file": "infire/src/cuda/kernels/router.rs",
+      "line": 393,
+      "enclosing": {
+        "impl_type": "SigmoidTopkRouterWarpKernelLauncher<T>",
+        "trait": null,
+        "fn": null,
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["expert_selection", "expert_scale", "routing_scores", "routing_bias", "&routing_scale",
+        "&batch_sz", "expert_count", "&score_stride"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "batch_sz.div_ceil(WARPS_PER_BLOCK)"
+        },
+        {
+          "method": "block_x",
+          "arg": "WARPS_PER_BLOCK * 32"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "batch_sz.div_ceil(WARPS_PER_BLOCK)",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "WARPS_PER_BLOCK * 32",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "router.rs:428",
+      "file": "infire/src/cuda/kernels/router.rs",
+      "line": 428,
+      "enclosing": {
+        "impl_type": "SigmoidTopkRouterWarpKernelLauncher<T>",
+        "trait": null,
+        "fn": null,
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["expert_selection", "expert_scale", "routing_scores", "routing_bias", "&routing_scale",
+        "&batch_sz", "expert_selection", "&score_stride"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "batch_sz.div_ceil(WARPS_PER_BLOCK)"
+        },
+        {
+          "method": "block_x",
+          "arg": "WARPS_PER_BLOCK * 32"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "batch_sz.div_ceil(WARPS_PER_BLOCK)",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "WARPS_PER_BLOCK * 32",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "sample.rs:52",
+      "file": "infire/src/cuda/kernels/sample.rs",
+      "line": 52,
+      "enclosing": {
+        "impl_type": "SampleKernelLauncher<C>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["tokens_out", "logits", "params", "frequencies"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "self.cluster_size"
+        },
+        {
+          "method": "grid_y",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "1024"
+        },
+        {
+          "method": "smem",
+          "arg": "self.smem_size"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "self.cluster_size",
+      "grid_y": "batch_sz",
+      "grid_z": null,
+      "block_x": "1024",
+      "smem": "self.smem_size",
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "sample.rs:164",
+      "file": "infire/src/cuda/kernels/sample.rs",
+      "line": 164,
+      "enclosing": {
+        "impl_type": "SampleTopKKernelLauncher<C>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["cand_logits", "cand_indices", "logits_shard", "params", "frequencies", "&rank_offset",
+        "&valid_cols", "&full_vocab"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "self.cluster_size"
+        },
+        {
+          "method": "grid_y",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "1024"
+        },
+        {
+          "method": "smem",
+          "arg": "self.smem_size"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "self.cluster_size",
+      "grid_y": "batch_sz",
+      "grid_z": null,
+      "block_x": "1024",
+      "smem": "self.smem_size",
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "sample.rs:253",
+      "file": "infire/src/cuda/kernels/sample.rs",
+      "line": 253,
+      "enclosing": {
+        "impl_type": "SampleMergedKernelLauncher<C>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["tokens_out", "cand_logits", "cand_indices", "params"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "self.cluster_size"
+        },
+        {
+          "method": "grid_y",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "1024"
+        },
+        {
+          "method": "smem",
+          "arg": "self.smem_size"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "self.cluster_size",
+      "grid_y": "batch_sz",
+      "grid_z": null,
+      "block_x": "1024",
+      "smem": "self.smem_size",
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "sample.rs:308",
+      "file": "infire/src/cuda/kernels/sample.rs",
+      "line": 308,
+      "enclosing": {
+        "impl_type": "ScatterSampledTokensKernelLauncher",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["params", "tokens", "sampled_tokens", "sample_slots", "&sample_count"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "sample_count.div_ceil(256)"
+        },
+        {
+          "method": "block_x",
+          "arg": "256"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "sample_count.div_ceil(256)",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "256",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "sample.rs:372",
+      "file": "infire/src/cuda/kernels/sample.rs",
+      "line": 372,
+      "enclosing": {
+        "impl_type": null,
+        "trait": null,
+        "fn": "test",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": true,
+      "chain_via": null,
+      "form": "method",
+      "module": "kern",
+      "kernel_name": "test_sort",
+      "args": ["&mut logits_cuda", "&mut sorted_indices"],
+      "chain": [
+        {
+          "method": "smem",
+          "arg": "smem"
+        },
+        {
+          "method": "grid_x",
+          "arg": "cluster_size"
+        },
+        {
+          "method": "block_x_max_1024",
+          "arg": ""
+        },
+        {
+          "method": "call_in",
+          "arg": "&stream"
+        },
+        {
+          "method": "unwrap",
+          "arg": ""
+        }
+      ],
+      "grid_x": "cluster_size",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "1024",
+      "smem": "smem",
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "sample.rs:439",
+      "file": "infire/src/cuda/kernels/sample.rs",
+      "line": 439,
+      "enclosing": {
+        "impl_type": null,
+        "trait": null,
+        "fn": "test",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": true,
+      "chain_via": null,
+      "form": "method",
+      "module": "kern",
+      "kernel_name": "test_prefix_sum",
+      "args": ["&mut logits_cuda"],
+      "chain": [
+        {
+          "method": "smem",
+          "arg": "smem"
+        },
+        {
+          "method": "grid_x",
+          "arg": "cluster_size"
+        },
+        {
+          "method": "block_x_max_1024",
+          "arg": ""
+        },
+        {
+          "method": "call_in",
+          "arg": "&stream"
+        },
+        {
+          "method": "unwrap",
+          "arg": ""
+        }
+      ],
+      "grid_x": "cluster_size",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "1024",
+      "smem": "smem",
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "sample.rs:891",
+      "file": "infire/src/cuda/kernels/sample.rs",
+      "line": 891,
+      "enclosing": {
+        "impl_type": null,
+        "trait": null,
+        "fn": null,
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": true,
+      "chain_via": null,
+      "form": "method",
+      "module": "gate_module",
+      "kernel_name": "wait_for_release",
+      "args": ["&gate_a", "&timed_out_a", "&WAIT_TIMEOUT_CYCLES"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "1"
+        },
+        {
+          "method": "block_x",
+          "arg": "1"
+        },
+        {
+          "method": "call_in",
+          "arg": "&main"
+        },
+        {
+          "method": "unwrap",
+          "arg": ""
+        }
+      ],
+      "grid_x": "1",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "1",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "sample.rs:897",
+      "file": "infire/src/cuda/kernels/sample.rs",
+      "line": 897,
+      "enclosing": {
+        "impl_type": null,
+        "trait": null,
+        "fn": null,
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": true,
+      "chain_via": null,
+      "form": "method",
+      "module": "gate_module",
+      "kernel_name": "wait_for_release",
+      "args": ["&gate_b", "&timed_out_b", "&WAIT_TIMEOUT_CYCLES"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "1"
+        },
+        {
+          "method": "block_x",
+          "arg": "1"
+        },
+        {
+          "method": "call_in",
+          "arg": "&main"
+        },
+        {
+          "method": "unwrap",
+          "arg": ""
+        }
+      ],
+      "grid_x": "1",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "1",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "sample.rs:916",
+      "file": "infire/src/cuda/kernels/sample.rs",
+      "line": 916,
+      "enclosing": {
+        "impl_type": null,
+        "trait": null,
+        "fn": null,
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": true,
+      "chain_via": null,
+      "form": "method",
+      "module": "gate_module",
+      "kernel_name": "delayed_release",
+      "args": ["&gate_a", "&DELAY_CYCLES"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "1"
+        },
+        {
+          "method": "block_x",
+          "arg": "1"
+        },
+        {
+          "method": "call_in",
+          "arg": "&control"
+        },
+        {
+          "method": "unwrap",
+          "arg": ""
+        }
+      ],
+      "grid_x": "1",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "1",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "sample.rs:942",
+      "file": "infire/src/cuda/kernels/sample.rs",
+      "line": 942,
+      "enclosing": {
+        "impl_type": null,
+        "trait": null,
+        "fn": null,
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": true,
+      "chain_via": null,
+      "form": "method",
+      "module": "gate_module",
+      "kernel_name": "release",
+      "args": ["&gate_b"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "1"
+        },
+        {
+          "method": "block_x",
+          "arg": "1"
+        },
+        {
+          "method": "call_in",
+          "arg": "&control"
+        },
+        {
+          "method": "unwrap",
+          "arg": ""
+        }
+      ],
+      "grid_x": "1",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "1",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "scatter_key.rs:97",
+      "file": "infire/src/cuda/kernels/scatter_key.rs",
+      "line": 97,
+      "enclosing": {
+        "impl_type": "ScatterKeyKernelLauncher<T>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["&cached_keys_tiled", "key", "&key_stride", "freq", "params", "alloc_map",
+        "&self.rms_norm_eps", "&cache_layer.cache_layer"],
+      "chain": [
+        {
+          "method": "grid_y",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": null,
+      "grid_y": "batch_sz",
+      "grid_z": null,
+      "block_x": "self.block_x()",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {
+        "block_x": "self.kv_len.div_ceil(2).min(1024)"
+      },
+      "consts": {}
+    },
+    {
+      "id": "scatter_value.rs:81",
+      "file": "infire/src/cuda/kernels/scatter_value.rs",
+      "line": 81,
+      "enclosing": {
+        "impl_type": "ScatterValueKernelLauncher<T>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["&cached_values_tiled", "value", "&value_stride", "params", "alloc_map",
+        "&cache_layer.cache_layer"],
+      "chain": [
+        {
+          "method": "grid_y",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": null,
+      "grid_y": "batch_sz",
+      "grid_z": null,
+      "block_x": "self.block_x()",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {
+        "block_x": "self.kv_len.min(1024)"
+      },
+      "consts": {}
+    },
+    {
+      "id": "shuffle_for_experts.rs:37",
+      "file": "infire/src/cuda/kernels/shuffle_for_experts.rs",
+      "line": 37,
+      "enclosing": {
+        "impl_type": "ShuffleKernelLauncher<T>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["shuffled_hidden_state", "expert_selection", "expert_offsets", "hidden_state",
+        "expert_scale"],
+      "chain": [
+        {
+          "method": "grid_y",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "256"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": null,
+      "grid_y": "batch_sz",
+      "grid_z": null,
+      "block_x": "256",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "shuffle_for_experts.rs:97",
+      "file": "infire/src/cuda/kernels/shuffle_for_experts.rs",
+      "line": 97,
+      "enclosing": {
+        "impl_type": "TopKShuffleKernelLauncher<T>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["shuffled_hidden_state", "expert_selection", "expert_offsets", "hidden_state",
+        "row_experts"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "batch_sz * self.top_k"
+        },
+        {
+          "method": "block_x",
+          "arg": "256"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "batch_sz * self.top_k",
+      "grid_y": null,
+      "grid_z": null,
+      "block_x": "256",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "silu.rs:58",
+      "file": "infire/src/cuda/kernels/silu.rs",
+      "line": 58,
+      "enclosing": {
+        "impl_type": "SiluKernelLauncher<T>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["gate", "&gate_stride", "up", "&up_stride"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "grid_y",
+          "arg": "self.col_tiles()"
+        },
+        {
+          "method": "block_x",
+          "arg": "self.block_x()"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "batch_sz",
+      "grid_y": "self.col_tiles()",
+      "grid_z": null,
+      "block_x": "self.block_x()",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {
+        "block_x": "256",
+        "col_tiles": "let work = if self.intermediate_size.is_multiple_of(8) { self.intermediate_size / 8 } else { self.intermediate_size.div_ceil(2) }; work.div_ceil(self.block_x())"
+      },
+      "consts": {}
+    },
+    {
+      "id": "temperature_tune.rs:41",
+      "file": "infire/src/cuda/kernels/temperature_tune.rs",
+      "line": 41,
+      "enclosing": {
+        "impl_type": "TemperatureTuningKernelLauncher<T>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["r", "params", "&self.attn_scale", "&state_stride"],
+      "chain": [
+        {
+          "method": "grid_y",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "1024"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": null,
+      "grid_y": "batch_sz",
+      "grid_z": null,
+      "block_x": "1024",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "unshuffle_for_experts.rs:34",
+      "file": "infire/src/cuda/kernels/unshuffle_for_experts.rs",
+      "line": 34,
+      "enclosing": {
+        "impl_type": "UnshuffleKernelLauncher<T>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["hidden_state", "shuffled_hidden_state", "expert_selection"],
+      "chain": [
+        {
+          "method": "grid_y",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "256"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": null,
+      "grid_y": "batch_sz",
+      "grid_z": null,
+      "block_x": "256",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    },
+    {
+      "id": "unshuffle_for_experts.rs:93",
+      "file": "infire/src/cuda/kernels/unshuffle_for_experts.rs",
+      "line": 93,
+      "enclosing": {
+        "impl_type": "TopKUnshuffleKernelLauncher<T>",
+        "trait": null,
+        "fn": "launch",
+        "macro": null
+      },
+      "kernel_launcher_impl": false,
+      "test_only": false,
+      "chain_via": null,
+      "form": "named",
+      "module": "kernels",
+      "kernel_name": "&self.kernel_name",
+      "args": ["hidden_state", "shuffled_hidden_state", "expert_selection", "expert_scale"],
+      "chain": [
+        {
+          "method": "grid_x",
+          "arg": "self.hidden_size.div_ceil(1024)"
+        },
+        {
+          "method": "grid_y",
+          "arg": "batch_sz"
+        },
+        {
+          "method": "block_x",
+          "arg": "256"
+        },
+        {
+          "method": "call_in",
+          "arg": "stream"
+        }
+      ],
+      "grid_x": "self.hidden_size.div_ceil(1024)",
+      "grid_y": "batch_sz",
+      "grid_z": null,
+      "block_x": "256",
+      "smem": null,
+      "cluster_x": null,
+      "helpers": {},
+      "consts": {}
+    }
+  ],
+  "launchers": [
+    {
+      "type": "AttentionKernelLauncher<C>",
+      "name": "&self.kernel_name",
+      "smem": "Some(self.smem)",
+      "cluster_size": null,
+      "prefill_batch": "self.prefill.then_some(self.batch_per_iter)",
+      "new_string_literals": ["SharedMemoryTile<{dtype}, {head_dim}, {bn}, Swizzle::None, Majority::MN>",
+        "SharedMemoryTile<{dtype}, 64, 1, Swizzle::Swizzle128B, Majority::K>",
+        "StackedTile<{query_base_tile}, {query_rows}, true>",
+        "SharedMemoryTile<{dtype}, 64, 64, Swizzle::Swizzle128B, Majority::K>",
+        "SharedMemoryTile<{dtype}, 64, 64, Swizzle::Swizzle128B, Majority::MN>",
+        "flash_attention<{attn_tile}, {query_tile}, {key_tile}, {value_tile}, {}, {}, {}, {}, {}, {}, 64, 64, {}, {chunked}>"]
+    },
+    {
+      "type": "ExpertsMatmulKernelLauncher<C>",
+      "name": "&self.kernel_name",
+      "smem": "Some(self.smem)",
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": []
+    },
+    {
+      "type": "ExpertsInt4MatmulWgmmaLauncher<C>",
+      "name": "&self.kernel_name",
+      "smem": "Some(self.smem)",
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": []
+    },
+    {
+      "type": "ExpertsInt4MatmulDecodeDirectSiluLauncher<C>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": []
+    },
+    {
+      "type": "ExpertsInt4MarlinGateSiluLauncher<C>",
+      "name": "&self.kernel_name",
+      "smem": "let gc = self.kc / 32; let ws = 2 * self.cols * (gc * 4 + 4) * 4; let ss = 2 * self.cols * gc.max(8) * 2; let asm = 16 * (self.kc + 8) * 2; Some(self.stages * (ws + ss + asm))",
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": []
+    },
+    {
+      "type": "ExpertsInt4MarlinDownLauncher<C>",
+      "name": "&self.kernel_name",
+      "smem": "Some(self.shared_bytes())",
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": []
+    },
+    {
+      "type": "ExpertsInt4MatmulDecodeDirectAddTopkLauncher<C>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["direct add-topk kernel requires eight warps/tops",
+        "matmul_experts_int4_decode_direct_add_topk<{n_experts},{top_k}>"]
+    },
+    {
+      "type": "ContinuationKernel",
+      "name": "&self.name",
+      "smem": "(self.smem!= 0).then_some(self.smem)",
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": []
+    },
+    {
+      "type": "NativeExactMlaPrefillDirect",
+      "name": "\"fa3_native_exact_direct_192_128\"",
+      "smem": "Some(self.smem)",
+      "cluster_size": null,
+      "prefill_batch": "Some(64)",
+      "new_string_literals": ["fa3_native_exact_direct_192_128 is driven by 64-row \\\n             PrefillInstructions (the PAGE_TOKENS chunk quantum)"]
+    },
+    {
+      "type": "NativeFp8MlaPrefillDirect",
+      "name": "match (self.batch_order, self.blocked_values) { (false, false) => \"fa3_native_fp8_dense_192_128<false>\", (true, false) => \"fa3_native_fp8_dense_192_128<true>\", (false, true) => \"fa3_native_fp8_dense_192_128<false,true>\", (true, true) => \"fa3_native_fp8_dense_192_128<true,true>\", }",
+      "smem": "Some(self.smem)",
+      "cluster_size": null,
+      "prefill_batch": "Some(64)",
+      "new_string_literals": []
+    },
+    {
+      "type": "ImageProbe",
+      "name": "\"fa3_fp8_v_shared_image_probe<true>\"",
+      "smem": "Some(62464)",
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": []
+    },
+    {
+      "type": "GatherEmbeddingsKernelLauncher<T>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": []
+    },
+    {
+      "type": "GemvDecodeKernelLauncher",
+      "name": "\"gemv_decode_bf16\"",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": []
+    },
+    {
+      "type": "GatherMlaLatentKernelLauncher<T>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["gather_mla_latent<{kv_lora},{qk_rope},{max_pos},false>"]
+    },
+    {
+      "type": "OverlayMlaCurrentLatentKernelLauncher<T>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["overlay_mla_current_latent<{q_lora},{kv_lora},{qk_rope}>"]
+    },
+    {
+      "type": "Fp8Fa3PackQKernelLauncher<T>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["fa3_fp8_pack_q<{width}>"]
+    },
+    {
+      "type": "Fp8Fa3PackKvKernelLauncher<T>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["fa3_fp8_pack_kv<{heads},{qk_nope},{qk_rope},{v_head}>"]
+    },
+    {
+      "type": "Fa3MlaUnpackOKernelLauncher<T>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["fa3_mla_unpack_o<{width}>"]
+    },
+    {
+      "type": "MergeParamsKernelLauncher",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": "Some(16)",
+      "prefill_batch": null,
+      "new_string_literals": ["merge_params<{alloc_map_size}>"]
+    },
+    {
+      "type": "MergeParamsPrefillKernelLauncher",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["merge_params_prefill<{alloc_map_size}>"]
+    },
+    {
+      "type": "MlaQkvNormScatterKernelLauncher<C>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["mla_qkv_norm_scatter<{q_lora},{kv_lora},{rope},{max_pos},false>"]
+    },
+    {
+      "type": "MlaFp8PrepareKernelLauncher",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["mla_fp8_prepare<576>"]
+    },
+    {
+      "type": "MlaQueryRopeKernelLauncher<C>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["mla_query_rope<{qk_nope},{kv_lora},{rope}>"]
+    },
+    {
+      "type": "MlaPrefillFp8QueryRopeKernelLauncher<C>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["mla_prefill_fp8_query_rope<{qk_nope},{kv_lora},{rope}>"]
+    },
+    {
+      "type": "FlashAttentionMlaReduceKernelLauncher<C>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": []
+    },
+    {
+      "type": "FlashAttentionMlaWgmma2KernelLauncher<C>",
+      "name": "&self.kernel_name",
+      "smem": "Some(MLA_WGMMA2_SMEM)",
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["flash_attention_mla_wgmma2 requires kv_lora=512, rope=64, num_heads<=64, TOKENS_PER_PAGE=64",
+        "flash_attention_mla_wgmma2<false, false>"]
+    },
+    {
+      "type": "PeerReduceRmsNormKernelLauncher<T>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["peer_reduce_rmsnorm<1, {hidden_size}, {peer_count}>"]
+    },
+    {
+      "type": "RMSNormKernelLauncher<T>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["rmsnorm_reg<1, {hidden_size}>", "rmsnorm<1, {hidden_size}>"]
+    },
+    {
+      "type": "RopeKernelLauncher<T>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["false", "true", "rope<{head_dim},{hidden_size},{kq_norm}>"]
+    },
+    {
+      "type": "RopeInPlaceKernelLauncher<T>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["rope_inplace<{rotary_dim}>"]
+    },
+    {
+      "type": "FusedRopeScatterKernelLauncher<T>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["fused rope scatter requires RoPE", "false", "true",
+        "rope_scatter_fused<{head_dim},{q_len},{kv_len},{max_position_embeddings},{with_norm},{vtype},{chunked}>"]
+    },
+    {
+      "type": "RouterKernelLauncher<T>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["router<{num_experts}>"]
+    },
+    {
+      "type": "ExpertCountClearKernelLauncher",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["clear_expert_count<{num_experts}>"]
+    },
+    {
+      "type": "ExpertCountPrefixMapKernelLauncher",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["expert_count_prefix_map<{num_experts},{top_k}>"]
+    },
+    {
+      "type": "ExpertSortMap32KernelLauncher",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["expert_sort_map_32<{num_experts},{top_k}>"]
+    },
+    {
+      "type": "SigmoidTopkRouterWarpKernelLauncher<T>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["router_sigmoid_topk_warp<{num_experts},{top_k}>"]
+    },
+    {
+      "type": "SigmoidTopkRouterCountKernelLauncher<T>",
+      "name": "&self.kernel_name",
+      "smem": "Some(self.smem_size())",
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["router_sigmoid_topk<{num_experts},{top_k}>"]
+    },
+    {
+      "type": "ExpertCountPrefixSumKernelLauncher",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["expert_count_prefix_sum<{num_experts}>"]
+    },
+    {
+      "type": "SampleKernelLauncher<C>",
+      "name": "&self.kernel_name",
+      "smem": "Some(self.smem_size)",
+      "cluster_size": "Some(self.cluster_size)",
+      "prefill_batch": null,
+      "new_string_literals": ["sample<{},{cluster_size},{vocab_size},{tp_logits_cols}>"]
+    },
+    {
+      "type": "SampleTopKKernelLauncher<C>",
+      "name": "&self.kernel_name",
+      "smem": "Some(self.smem_size)",
+      "cluster_size": "Some(self.cluster_size)",
+      "prefill_batch": null,
+      "new_string_literals": ["distributed sampler shard columns ({shard_cols}) must be divisible by the cluster size ({cluster_size})",
+        "distributed sampler top-K ({top_k}) must fit within the first cluster slice ({})",
+        "sample_topk<{},{cluster_size},{shard_cols},{top_k}>"]
+    },
+    {
+      "type": "SampleMergedKernelLauncher<C>",
+      "name": "&self.kernel_name",
+      "smem": "Some(self.smem_size)",
+      "cluster_size": "Some(self.cluster_size)",
+      "prefill_batch": null,
+      "new_string_literals": ["merged candidate count ({merged_n}) must be divisible by the cluster size ({cluster_size})",
+        "sample_merged<{},{cluster_size},{merged_n},{top_k_per_rank}>"]
+    },
+    {
+      "type": "ScatterSampledTokensKernelLauncher",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["scatter_sampled_tokens"]
+    },
+    {
+      "type": "ScatterKeyKernelLauncher<T>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["false", "true", "false", "true",
+        "scatter_key<{head_dim},{kv_len},{max_position_embeddings},{do_rope},{kq_norm},{chunked}>"]
+    },
+    {
+      "type": "ScatterValueKernelLauncher<T>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["scatter_value<{t},{kv_len},{max_position_embeddings},{chunked}>"]
+    },
+    {
+      "type": "ShuffleKernelLauncher<T>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["shuffle_for_experts<{hidden_size}>"]
+    },
+    {
+      "type": "TopKShuffleKernelLauncher<T>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["shuffle_for_experts_topk<{hidden_size},{top_k}>"]
+    },
+    {
+      "type": "SiluKernelLauncher<T>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["silu<{intermediate_size}>"]
+    },
+    {
+      "type": "TemperatureTuningKernelLauncher<T>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["temperature_tune<{hidden_size},{floor_scale}>"]
+    },
+    {
+      "type": "UnshuffleKernelLauncher<T>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["unshuffle_and_add_for_experts<{hidden_size}>"]
+    },
+    {
+      "type": "TopKUnshuffleKernelLauncher<T>",
+      "name": "&self.kernel_name",
+      "smem": null,
+      "cluster_size": null,
+      "prefill_batch": null,
+      "new_string_literals": ["unshuffle_and_add_for_experts_topk<{hidden_size},{top_k}>"]
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "schema": "infire.golden.schema.response_shapes/1",
+  "source": "infire/infire-server/src/schema.rs (PromptResponse, Usage, ToolCall), infire/infire-server/src/sse.rs",
+  "provenance": "public_api",
+  "semantics": {
+    "frames": "sse::event(&PromptResponse) returns `data: {json}\\n\\n` where json is the response with a `p` member appended: a random prefix of padding_charset, 0 to 49 characters long. `json` is the response alone; `frame_without_padding` is the real frame with the `p` member cut off, so it keeps the member order of the wire format (response, usage, tool_calls). The padding is not reproducible and its length distribution was verified to cover 0..=49.",
+    "non_streaming_body": "On every path a non-streaming request returns `json` followed by a newline with content type application/json.",
+    "tool_calls": "tool_calls is omitted when empty. Each ToolCall serializes as {\"name\": …, \"parameters\": …}.",
+    "content_types": "Documented from service.rs (private, not exercised here): text/plain for raw responses, text/event-stream for the three SSE formats, application/json for non-streaming bodies."
+  },
+  "padding_charset": "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmn",
+  "padding_length_range": [0, 49],
+  "frames": [
+    {
+      "name": "plain",
+      "json": "{\"response\":\"Hello, world!\\n\",\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":7,\"total_tokens\":19}}",
+      "frame_without_padding": "data: {\"response\":\"Hello, world!\\n\",\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":7,\"total_tokens\":19}}\n\n"
+    },
+    {
+      "name": "with_tool_calls",
+      "json": "{\"response\":\"\",\"usage\":{\"prompt_tokens\":0,\"completion_tokens\":0,\"total_tokens\":0},\"tool_calls\":[{\"name\":\"get_weather\",\"parameters\":{\"city\":\"Paris\"}},{\"name\":\"get_time\",\"parameters\":null}]}",
+      "frame_without_padding": "data: {\"response\":\"\",\"usage\":{\"prompt_tokens\":0,\"completion_tokens\":0,\"total_tokens\":0},\"tool_calls\":[{\"name\":\"get_weather\",\"parameters\":{\"city\":\"Paris\"}},{\"name\":\"get_time\",\"parameters\":null}]}\n\n"
+    },
+    {
+      "name": "unicode_and_escapes",
+      "json": "{\"response\":\"café 😀 \\\"quoted\\\" \\\\ back\\ttab\",\"usage\":{\"prompt_tokens\":0,\"completion_tokens\":0,\"total_tokens\":0}}",
+      "frame_without_padding": "data: {\"response\":\"café 😀 \\\"quoted\\\" \\\\ back\\ttab\",\"usage\":{\"prompt_tokens\":0,\"completion_tokens\":0,\"total_tokens\":0}}\n\n"
+    }
+  ],
+  "done_frame": "data: [DONE]\n\n",
+  "raw_frame": "data: {\"a\": 1}\n\n",
+  "usage": "{\"prompt_tokens\":3,\"completion_tokens\":4,\"total_tokens\":7}"
+}

@@ -1,0 +1,2104 @@
+{
+  "schema": "infire.golden.tokenizer.meta/1",
+  "tokenizer": {
+    "name": "kimi_k2",
+    "origin": "external tokenizer.json passed with --tokenizer",
+    "path": "tokenizer.json",
+    "sha256": "36317e7b9a9832ab06e1a7b57bd8ec8dae169bae89ba3fd5ab7c3e3282418f6e",
+    "vocab_size_with_added_tokens": 163840,
+    "vocab_size_model_only": 163584,
+    "identical_content_to": null,
+    "identical_content_note": "When set, this tokenizer.json parses to the same JSON as the named tokenizer's, so its fixtures would be the same: read them from that directory."
+  },
+  "added_tokens": {
+    "163584": {
+      "content": "[BOS]",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163585": {
+      "content": "[EOS]",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163586": {
+      "content": "<|im_end|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163587": {
+      "content": "<|im_user|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163588": {
+      "content": "<|im_assistant|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163589": {
+      "content": "<|reserved_token_163589|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163590": {
+      "content": "<|start_header_id|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163591": {
+      "content": "<|end_header_id|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163592": {
+      "content": "<|reserved_token_163592|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163593": {
+      "content": "[EOT]",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163594": {
+      "content": "<|im_system|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163595": {
+      "content": "<|tool_calls_section_begin|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163596": {
+      "content": "<|tool_calls_section_end|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163597": {
+      "content": "<|tool_call_begin|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163598": {
+      "content": "<|tool_call_argument_begin|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163599": {
+      "content": "<|tool_call_end|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163600": {
+      "content": "<|reserved_token_163600|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163601": {
+      "content": "<|im_middle|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163602": {
+      "content": "<|reserved_token_163602|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163603": {
+      "content": "<|reserved_token_163603|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163604": {
+      "content": "<|reserved_token_163604|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163605": {
+      "content": "<|reserved_token_163605|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163606": {
+      "content": "<|reserved_token_163606|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163607": {
+      "content": "<|reserved_token_163607|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163608": {
+      "content": "<|reserved_token_163608|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163609": {
+      "content": "<|reserved_token_163609|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163610": {
+      "content": "<|reserved_token_163610|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163611": {
+      "content": "<|reserved_token_163611|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163612": {
+      "content": "<|reserved_token_163612|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163613": {
+      "content": "<|reserved_token_163613|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163614": {
+      "content": "<|reserved_token_163614|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163615": {
+      "content": "<|reserved_token_163615|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163616": {
+      "content": "<|reserved_token_163616|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163617": {
+      "content": "<|reserved_token_163617|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163618": {
+      "content": "<|reserved_token_163618|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163619": {
+      "content": "<|reserved_token_163619|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163620": {
+      "content": "<|reserved_token_163620|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163621": {
+      "content": "<|reserved_token_163621|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163622": {
+      "content": "<|reserved_token_163622|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163623": {
+      "content": "<|reserved_token_163623|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163624": {
+      "content": "<|reserved_token_163624|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163625": {
+      "content": "<|reserved_token_163625|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163626": {
+      "content": "<|reserved_token_163626|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163627": {
+      "content": "<|reserved_token_163627|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163628": {
+      "content": "<|reserved_token_163628|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163629": {
+      "content": "<|reserved_token_163629|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163630": {
+      "content": "<|reserved_token_163630|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163631": {
+      "content": "<|reserved_token_163631|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163632": {
+      "content": "<|reserved_token_163632|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163633": {
+      "content": "<|reserved_token_163633|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163634": {
+      "content": "<|reserved_token_163634|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163635": {
+      "content": "<|reserved_token_163635|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163636": {
+      "content": "<|reserved_token_163636|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163637": {
+      "content": "<|reserved_token_163637|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163638": {
+      "content": "<|reserved_token_163638|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163639": {
+      "content": "<|reserved_token_163639|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163640": {
+      "content": "<|reserved_token_163640|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163641": {
+      "content": "<|reserved_token_163641|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163642": {
+      "content": "<|reserved_token_163642|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163643": {
+      "content": "<|reserved_token_163643|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163644": {
+      "content": "<|reserved_token_163644|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163645": {
+      "content": "<|reserved_token_163645|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163646": {
+      "content": "<|reserved_token_163646|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163647": {
+      "content": "<|reserved_token_163647|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163648": {
+      "content": "<|reserved_token_163648|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163649": {
+      "content": "<|reserved_token_163649|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163650": {
+      "content": "<|reserved_token_163650|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163651": {
+      "content": "<|reserved_token_163651|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163652": {
+      "content": "<|reserved_token_163652|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163653": {
+      "content": "<|reserved_token_163653|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163654": {
+      "content": "<|reserved_token_163654|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163655": {
+      "content": "<|reserved_token_163655|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163656": {
+      "content": "<|reserved_token_163656|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163657": {
+      "content": "<|reserved_token_163657|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163658": {
+      "content": "<|reserved_token_163658|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163659": {
+      "content": "<|reserved_token_163659|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163660": {
+      "content": "<|reserved_token_163660|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163661": {
+      "content": "<|reserved_token_163661|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163662": {
+      "content": "<|reserved_token_163662|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163663": {
+      "content": "<|reserved_token_163663|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163664": {
+      "content": "<|reserved_token_163664|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163665": {
+      "content": "<|reserved_token_163665|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163666": {
+      "content": "<|reserved_token_163666|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163667": {
+      "content": "<|reserved_token_163667|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163668": {
+      "content": "<|reserved_token_163668|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163669": {
+      "content": "<|reserved_token_163669|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163670": {
+      "content": "<|reserved_token_163670|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163671": {
+      "content": "<|reserved_token_163671|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163672": {
+      "content": "<|reserved_token_163672|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163673": {
+      "content": "<|reserved_token_163673|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163674": {
+      "content": "<|reserved_token_163674|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163675": {
+      "content": "<|reserved_token_163675|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163676": {
+      "content": "<|reserved_token_163676|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163677": {
+      "content": "<|reserved_token_163677|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163678": {
+      "content": "<|reserved_token_163678|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163679": {
+      "content": "<|reserved_token_163679|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163680": {
+      "content": "<|reserved_token_163680|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163681": {
+      "content": "<|reserved_token_163681|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163682": {
+      "content": "<|reserved_token_163682|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163683": {
+      "content": "<|reserved_token_163683|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163684": {
+      "content": "<|reserved_token_163684|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163685": {
+      "content": "<|reserved_token_163685|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163686": {
+      "content": "<|reserved_token_163686|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163687": {
+      "content": "<|reserved_token_163687|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163688": {
+      "content": "<|reserved_token_163688|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163689": {
+      "content": "<|reserved_token_163689|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163690": {
+      "content": "<|reserved_token_163690|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163691": {
+      "content": "<|reserved_token_163691|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163692": {
+      "content": "<|reserved_token_163692|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163693": {
+      "content": "<|reserved_token_163693|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163694": {
+      "content": "<|reserved_token_163694|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163695": {
+      "content": "<|reserved_token_163695|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163696": {
+      "content": "<|reserved_token_163696|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163697": {
+      "content": "<|reserved_token_163697|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163698": {
+      "content": "<|reserved_token_163698|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163699": {
+      "content": "<|reserved_token_163699|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163700": {
+      "content": "<|reserved_token_163700|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163701": {
+      "content": "<|reserved_token_163701|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163702": {
+      "content": "<|reserved_token_163702|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163703": {
+      "content": "<|reserved_token_163703|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163704": {
+      "content": "<|reserved_token_163704|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163705": {
+      "content": "<|reserved_token_163705|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163706": {
+      "content": "<|reserved_token_163706|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163707": {
+      "content": "<|reserved_token_163707|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163708": {
+      "content": "<|reserved_token_163708|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163709": {
+      "content": "<|reserved_token_163709|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163710": {
+      "content": "<|reserved_token_163710|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163711": {
+      "content": "<|reserved_token_163711|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163712": {
+      "content": "<|reserved_token_163712|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163713": {
+      "content": "<|reserved_token_163713|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163714": {
+      "content": "<|reserved_token_163714|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163715": {
+      "content": "<|reserved_token_163715|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163716": {
+      "content": "<|reserved_token_163716|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163717": {
+      "content": "<|reserved_token_163717|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163718": {
+      "content": "<|reserved_token_163718|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163719": {
+      "content": "<|reserved_token_163719|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163720": {
+      "content": "<|reserved_token_163720|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163721": {
+      "content": "<|reserved_token_163721|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163722": {
+      "content": "<|reserved_token_163722|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163723": {
+      "content": "<|reserved_token_163723|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163724": {
+      "content": "<|reserved_token_163724|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163725": {
+      "content": "<|reserved_token_163725|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163726": {
+      "content": "<|reserved_token_163726|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163727": {
+      "content": "<|reserved_token_163727|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163728": {
+      "content": "<|reserved_token_163728|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163729": {
+      "content": "<|reserved_token_163729|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163730": {
+      "content": "<|reserved_token_163730|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163731": {
+      "content": "<|reserved_token_163731|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163732": {
+      "content": "<|reserved_token_163732|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163733": {
+      "content": "<|reserved_token_163733|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163734": {
+      "content": "<|reserved_token_163734|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163735": {
+      "content": "<|reserved_token_163735|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163736": {
+      "content": "<|reserved_token_163736|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163737": {
+      "content": "<|reserved_token_163737|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163738": {
+      "content": "<|reserved_token_163738|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163739": {
+      "content": "<|reserved_token_163739|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163740": {
+      "content": "<|reserved_token_163740|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163741": {
+      "content": "<|reserved_token_163741|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163742": {
+      "content": "<|reserved_token_163742|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163743": {
+      "content": "<|reserved_token_163743|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163744": {
+      "content": "<|reserved_token_163744|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163745": {
+      "content": "<|reserved_token_163745|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163746": {
+      "content": "<|reserved_token_163746|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163747": {
+      "content": "<|reserved_token_163747|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163748": {
+      "content": "<|reserved_token_163748|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163749": {
+      "content": "<|reserved_token_163749|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163750": {
+      "content": "<|reserved_token_163750|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163751": {
+      "content": "<|reserved_token_163751|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163752": {
+      "content": "<|reserved_token_163752|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163753": {
+      "content": "<|reserved_token_163753|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163754": {
+      "content": "<|reserved_token_163754|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163755": {
+      "content": "<|reserved_token_163755|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163756": {
+      "content": "<|reserved_token_163756|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163757": {
+      "content": "<|reserved_token_163757|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163758": {
+      "content": "<|reserved_token_163758|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163759": {
+      "content": "<|reserved_token_163759|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163760": {
+      "content": "<|reserved_token_163760|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163761": {
+      "content": "<|reserved_token_163761|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163762": {
+      "content": "<|reserved_token_163762|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163763": {
+      "content": "<|reserved_token_163763|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163764": {
+      "content": "<|reserved_token_163764|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163765": {
+      "content": "<|reserved_token_163765|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163766": {
+      "content": "<|reserved_token_163766|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163767": {
+      "content": "<|reserved_token_163767|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163768": {
+      "content": "<|reserved_token_163768|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163769": {
+      "content": "<|reserved_token_163769|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163770": {
+      "content": "<|reserved_token_163770|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163771": {
+      "content": "<|reserved_token_163771|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163772": {
+      "content": "<|reserved_token_163772|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163773": {
+      "content": "<|reserved_token_163773|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163774": {
+      "content": "<|reserved_token_163774|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163775": {
+      "content": "<|reserved_token_163775|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163776": {
+      "content": "<|reserved_token_163776|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163777": {
+      "content": "<|reserved_token_163777|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163778": {
+      "content": "<|reserved_token_163778|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163779": {
+      "content": "<|reserved_token_163779|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163780": {
+      "content": "<|reserved_token_163780|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163781": {
+      "content": "<|reserved_token_163781|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163782": {
+      "content": "<|reserved_token_163782|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163783": {
+      "content": "<|reserved_token_163783|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163784": {
+      "content": "<|reserved_token_163784|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163785": {
+      "content": "<|reserved_token_163785|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163786": {
+      "content": "<|reserved_token_163786|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163787": {
+      "content": "<|reserved_token_163787|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163788": {
+      "content": "<|reserved_token_163788|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163789": {
+      "content": "<|reserved_token_163789|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163790": {
+      "content": "<|reserved_token_163790|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163791": {
+      "content": "<|reserved_token_163791|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163792": {
+      "content": "<|reserved_token_163792|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163793": {
+      "content": "<|reserved_token_163793|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163794": {
+      "content": "<|reserved_token_163794|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163795": {
+      "content": "<|reserved_token_163795|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163796": {
+      "content": "<|reserved_token_163796|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163797": {
+      "content": "<|reserved_token_163797|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163798": {
+      "content": "<|reserved_token_163798|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163799": {
+      "content": "<|reserved_token_163799|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163800": {
+      "content": "<|reserved_token_163800|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163801": {
+      "content": "<|reserved_token_163801|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163802": {
+      "content": "<|reserved_token_163802|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163803": {
+      "content": "<|reserved_token_163803|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163804": {
+      "content": "<|reserved_token_163804|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163805": {
+      "content": "<|reserved_token_163805|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163806": {
+      "content": "<|reserved_token_163806|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163807": {
+      "content": "<|reserved_token_163807|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163808": {
+      "content": "<|reserved_token_163808|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163809": {
+      "content": "<|reserved_token_163809|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163810": {
+      "content": "<|reserved_token_163810|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163811": {
+      "content": "<|reserved_token_163811|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163812": {
+      "content": "<|reserved_token_163812|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163813": {
+      "content": "<|reserved_token_163813|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163814": {
+      "content": "<|reserved_token_163814|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163815": {
+      "content": "<|reserved_token_163815|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163816": {
+      "content": "<|reserved_token_163816|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163817": {
+      "content": "<|reserved_token_163817|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163818": {
+      "content": "<|reserved_token_163818|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163819": {
+      "content": "<|reserved_token_163819|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163820": {
+      "content": "<|reserved_token_163820|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163821": {
+      "content": "<|reserved_token_163821|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163822": {
+      "content": "<|reserved_token_163822|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163823": {
+      "content": "<|reserved_token_163823|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163824": {
+      "content": "<|reserved_token_163824|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163825": {
+      "content": "<|reserved_token_163825|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163826": {
+      "content": "<|reserved_token_163826|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163827": {
+      "content": "<|reserved_token_163827|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163828": {
+      "content": "<|reserved_token_163828|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163829": {
+      "content": "<|reserved_token_163829|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163830": {
+      "content": "<|reserved_token_163830|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163831": {
+      "content": "<|reserved_token_163831|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163832": {
+      "content": "<|reserved_token_163832|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163833": {
+      "content": "<|reserved_token_163833|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163834": {
+      "content": "<|reserved_token_163834|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163835": {
+      "content": "<|reserved_token_163835|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163836": {
+      "content": "<|reserved_token_163836|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163837": {
+      "content": "<|reserved_token_163837|>",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163838": {
+      "content": "[UNK]",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    },
+    "163839": {
+      "content": "[PAD]",
+      "special": true,
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false
+    }
+  },
+  "truncation": null,
+  "padding": null,
+  "normalizer": null,
+  "pre_tokenizer": {
+    "pretokenizers": [
+      {
+        "behavior": "Isolated",
+        "invert": false,
+        "pattern": {
+          "Regex": "[\\p{Han}]+|[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}&&[^\\p{Han}]]*[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}&&[^\\p{Han}]]+(?i:'s|'t|'re|'ve|'m|'ll|'d)?|[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}&&[^\\p{Han}]]+[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}&&[^\\p{Han}]]*(?i:'s|'t|'re|'ve|'m|'ll|'d)?|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"
+        },
+        "type": "Split"
+      },
+      {
+        "add_prefix_space": false,
+        "trim_offsets": false,
+        "type": "ByteLevel",
+        "use_regex": false
+      }
+    ],
+    "type": "Sequence"
+  },
+  "post_processor": null,
+  "decoder": {
+    "add_prefix_space": false,
+    "trim_offsets": false,
+    "type": "ByteLevel",
+    "use_regex": false
+  },
+  "model": {
+    "byte_fallback": false,
+    "continuing_subunit_prefix": null,
+    "dropout": null,
+    "end_of_word_suffix": null,
+    "fuse_unk": false,
+    "ignore_merges": false,
+    "merges": 296461,
+    "type": "BPE",
+    "unk_token": null,
+    "vocab": 163584
+  }
+}

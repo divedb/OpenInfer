@@ -1,0 +1,46 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "host-gcc-debug",
+      "displayName": "Host only / GCC / Debug",
+      "description": "Roadmap 14.2: works on the local machine today, no CUDA. Build trees live outside the repository.",
+      "generator": "Ninja",
+      "binaryDir": "$env{HOME}/.cache/openinfer/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "INFIRE_ENABLE_CUDA": "OFF"
+      }
+    },
+    {
+      "name": "host-gcc-release",
+      "displayName": "Host only / GCC / Release",
+      "description": "Host-only release build.",
+      "generator": "Ninja",
+      "binaryDir": "$env{HOME}/.cache/openinfer/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "INFIRE_ENABLE_CUDA": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "host-gcc-debug", "configurePreset": "host-gcc-debug" },
+    { "name": "host-gcc-release", "configurePreset": "host-gcc-release" }
+  ],
+  "testPresets": [
+    {
+      "name": "host-gcc-debug",
+      "configurePreset": "host-gcc-debug",
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
+    {
+      "name": "host-gcc-release",
+      "configurePreset": "host-gcc-release",
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "schema": "infire.golden.tokenizer.vocab/1",
+  "vocab_size": 12,
+  "tokens_by_id": ["h", "e", "l", "o", "w", "r", "d", "he", "ll", "lo", "wor", "ld"]
+}

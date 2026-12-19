@@ -1,0 +1,125 @@
+{
+  "schema": "infire.golden.batch_traces.scenario/1",
+  "name": "pp1_disconnect_before_prefill",
+  "note": "The client disconnects before the forward: the request is dropped at admission and never enters a batch.",
+  "executor": {
+    "pipeline_depth": 1,
+    "pre_retirement_supported": true,
+    "explicit_continuation_state": false,
+    "max_slots": 16,
+    "page_cnt": 1024,
+    "page_alignment": 1,
+    "max_batch_sz": 64,
+    "max_task_tokens": 65536,
+    "max_task_pages": 1024,
+    "eos_token": 42,
+    "eos_rules": [],
+    "fixed_sample_token": null
+  },
+  "batcher": {
+    "separate_prefill_jobs": false,
+    "kv_admission": false,
+    "channel_capacity": 256,
+    "tokens_per_page": 64
+  },
+  "tasks": [
+    {
+      "name": "a",
+      "prompt_len": 5,
+      "prompt_first": 1000,
+      "max_tokens": 3,
+      "temperature": {"bits": "0x00000000", "value": 0.0},
+      "top_k": 4294967295,
+      "top_p": {"bits": "0x3f800000", "value": 1.0},
+      "presence_penalty": null,
+      "repetition_penalty": null,
+      "frequency_penalty": null,
+      "seed": 0,
+      "ignore_eos": false
+    }
+  ],
+  "steps": [
+    {
+      "step": 0,
+      "action": "construct",
+      "calls": [
+        ["max_batch_sz", 64],
+        ["pipeline_depth", 1],
+        ["supports_explicit_continuation_state", false]
+      ]
+    },
+    {
+      "step": 1,
+      "action": "send",
+      "task": "a",
+      "outcome": "queued"
+    },
+    {
+      "step": 2,
+      "action": "disconnect",
+      "task": "a"
+    },
+    {
+      "step": 3,
+      "action": "forward",
+      "queued_before": 1,
+      "calls": [
+        ["pipeline_depth", 1],
+        [
+          "retire_pending_result",
+          0,
+          []
+        ],
+        ["reserve_slot", 0],
+        ["max_task_tokens", 65536],
+        ["reserve_slot", 0]
+      ],
+      "batch_rows": 0,
+      "all_continue": null,
+      "pages_available_low": 1024,
+      "pages_available_after": 1024,
+      "error": "Sender disconnected",
+      "admission_released": true,
+      "tokens": {},
+      "released": []
+    }
+  ],
+  "stats": {
+    "forwards": 0,
+    "rows": 0,
+    "max_pages_used": 0,
+    "replays": 0,
+    "tokens": {},
+    "unreleased": []
+  },
+  "asserted": [
+    {
+      "check": "forwards",
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "check": "rows",
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "check": "max_pages_used",
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "check": "replays",
+      "expected": 0,
+      "actual": 0
+    }
+  ],
+  "final": [
+    {
+      "name": "a",
+      "tokens": [],
+      "token_count": 0,
+      "channel_closed": true
+    }
+  ]
+}

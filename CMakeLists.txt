@@ -16,6 +16,7 @@ include(OpeninferModules)
 include(Sanitizers)
 include(CheckLayering)
 include(ThirdParty)
+include(Cuda)
 
 add_subdirectory(src/openinfer)
 add_subdirectory(apps)

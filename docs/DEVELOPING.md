@@ -91,6 +91,22 @@ Enabled automatically when `ccache` is on `PATH` (see
 `cmake/OpeninferOptions.cmake`); opt out with `-DOPENINFER_USE_CCACHE=OFF`.
 Statistics: `ccache --show-stats`.
 
+## CI
+
+The pipeline (`.github/workflows/ci.yml`, Q-15: GitHub Actions) is a thin
+wrapper over CI-agnostic scripts — run the exact same stages locally:
+
+```sh
+bash tools/ci/lint.sh              # format, tidy, frozen reference, submodules
+bash tools/ci/host-build-test.sh   # gcc/clang × debug/release + ctest
+bash tools/ci/host-sanitizers.sh   # ASAN + UBSAN + TSAN
+bash tools/ci/cuda-configure.sh    # configure-only; needs a CUDA 13 toolkit
+```
+
+Each build/sanitizer script takes optional preset arguments
+(`bash tools/ci/host-build-test.sh host-clang-debug`). GPU stages from
+§14.4 activate when self-hosted runners exist.
+
 ## Golden fixtures
 
 The C++ tree is validated against `tests/golden` generated from the frozen

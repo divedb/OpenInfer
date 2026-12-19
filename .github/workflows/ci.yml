@@ -1,0 +1,79 @@
+# CI (roadmap §14.4, M01-T04; Q-15: GitHub Actions). The stages are thin
+# wrappers around tools/ci/*.sh so the pipeline stays CI-agnostic.
+#
+# Host stages run per change; the cuda stage configures inside a CUDA 13
+# container (compilation needs no GPU — kernels go through NVRTC at runtime).
+# GPU stages (gpu-unit, gpu-sm80, multi-gpu, perf) are defined in §14.4 and
+# activate when self-hosted runners exist.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Install toolchain
+        run: >
+          sudo apt-get update -qq &&
+          sudo apt-get install -y --no-install-recommends
+          clang-18 clang-format-18 clang-tidy-18 ninja-build
+      - name: Lint
+        run: bash tools/ci/lint.sh
+
+  host-build-test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [host-gcc-debug, host-gcc-release, host-clang-debug]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Install toolchain
+        run: >
+          sudo apt-get update -qq &&
+          sudo apt-get install -y --no-install-recommends
+          clang-18 ninja-build
+      - name: Build and test
+        run: bash tools/ci/host-build-test.sh "${{ matrix.preset }}"
+
+  host-sanitizers:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [host-asan, host-ubsan, host-tsan]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Install toolchain
+        run: >
+          sudo apt-get update -qq &&
+          sudo apt-get install -y --no-install-recommends
+          clang-18 libclang-rt-18-dev ninja-build
+      - name: Sanitizers
+        run: bash tools/ci/host-sanitizers.sh "${{ matrix.preset }}"
+
+  cuda-configure:
+    runs-on: ubuntu-24.04
+    container:
+      image: nvidia/cuda:13.0.0-devel-ubuntu24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Install build tools
+        run: >
+          apt-get update -qq &&
+          apt-get install -y --no-install-recommends cmake ninja-build
+      - name: Configure with CUDA
+        run: bash tools/ci/cuda-configure.sh

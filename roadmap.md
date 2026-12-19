@@ -102,7 +102,7 @@ CUDA sources [V]: `infire/src/cuda/kernels/inference.cu` (5,352 lines, 53 `__glo
 
 | Entry point | File | Notes |
 |---|---|---|
-| `infire-server` binary | `infire-server/src/main.rs` | `#[tokio::main(worker_threads = 8)]` → `infire_server::bootstrap::<InfireHttpServer>()`. |
+| `infire-server` binary | `infire-server/src/main.rs` | `#[tokio::main(worker_threads = 8)]` → `openinfer_server::bootstrap::<InfireHttpServer>()`. |
 | `infire-server-router` | `infire-server/src/bin/infire-server-router.rs` | `disagg-pd` only. Pairs requests to prefill and decode. |
 | Python `infire` module | `infire-py/src/lib.rs` | `LLM`, `GenerationStream`, `SamplingParams`, `ChatResponse`, `Usage`. |
 | `tensor-layout` | `tools/tensor-layout/src/main.rs` | Inspects a model bundle. |
@@ -463,7 +463,7 @@ FR-D1: Wire protocol (JSON schemas in `disaggregated/lib.rs`), endpoints (`PUT /
 ### 8.1 Design principles [P]
 
 1. **Organise CUDA code by operator.** Share implementations across GPUs where possible. Keep specialised code beside the operator and hardware primitives in `arch/`. Preserve SM90a launch parameters and verify parity against the frozen reference (Sections 18 and 20).
-2. **Host-only core.** Everything that does not touch the GPU builds and tests with `-DINFIRE_ENABLE_CUDA=OFF`: configuration, model bundle, tokenizer, chat, engine API, KV page manager, memory planner, scheduler, serving. This lets the local machine (no Hopper GPU) do most of the early work, and lets CI run without GPUs.
+2. **Host-only core.** Everything that does not touch the GPU builds and tests with `-DOPENINFER_ENABLE_CUDA=OFF`: configuration, model bundle, tokenizer, chat, engine API, KV page manager, memory planner, scheduler, serving. This lets the local machine (no Hopper GPU) do most of the early work, and lets CI run without GPUs.
 3. **A thin engine boundary.** `engine::ModelExecutor` is a CUDA-free abstract interface. The scheduler, serving layer and Python bindings depend only on it. `runtime::CudaExecutor` implements it.
 4. **Explicit ownership and lifetimes.** One owner per resource. Views (`TensorView`, `std::span`) never own. Member declaration order encodes the reference's drop-order constraints, which are documented next to the members.
 5. **No hidden globals.** `RuntimeOptions` is parsed once from CLI and env and passed down. Process-wide singletons are limited to logging and the CUDA driver initialisation.
@@ -476,8 +476,8 @@ FR-D1: Wire protocol (JSON schemas in `disaggregated/lib.rs`), endpoints (`PUT /
 ```mermaid
 flowchart TB
   subgraph Apps
-    SRV[apps/infire_server]
-    RTR[apps/infire_server_router<br/>optional]
+    SRV[apps/openinfer_server]
+    RTR[apps/openinfer_server_router<br/>optional]
     TL[apps/tensor_layout]
     PYM[python/_infire<br/>optional]
   end
@@ -553,11 +553,11 @@ OpenInfer/                          # repository root (C++ project root) [P]
 │   └── harness/                    #   golden-fixture generators, fake-executor HTTP server
 ├── CMakeLists.txt
 ├── CMakePresets.json
-├── cmake/                          # InfireOptions.cmake, InfireWarnings.cmake, Sanitizers.cmake,
+├── cmake/                          # OpeninferOptions.cmake, OpeninferWarnings.cmake, Sanitizers.cmake,
 │                                   # EmbedFiles.cmake (CUDA source embedding), ThirdParty.cmake
 ├── .clang-format  .clang-tidy  .gitmodules  .github/workflows/ (or CI equivalent)
 ├── third_party/                    # git submodules only (Section 13) + VERSIONS.md + LICENSES/
-├── src/infire/
+├── src/openinfer/
 │   ├── base/        status_macros.h, logging.{h,cc}, dynamic_bitset.{h,cc}, bfloat16.h,
 │   │                chacha_rng.{h,cc}, rust_rand.{h,cc}, bounded_queue.h, token_stream.h,
 │   │                mmap_file.{h,cc}, env.{h,cc}, scope_exit.h
@@ -608,10 +608,10 @@ OpenInfer/                          # repository root (C++ project root) [P]
 │   ├── scheduler/   batcher.{h,cc}, task.{h,cc}, page_budget.{h,cc}, diagnostics.{h,cc}
 │   ├── serving/     schema.{h,cc}, sse.{h,cc}, response_format.{h,cc}, inference_handler.{h,cc},
 │   │                http_server.{h,cc}, model_thread.{h,cc}, server_main.{h,cc}, cli.{h,cc}
-│   ├── disagg/      (INFIRE_ENABLE_DISAGG) protocol.{h,cc}, layout.{h,cc}, test_profile.{h,cc} (ADR-015), mooncake_manager.{h,cc},
+│   ├── disagg/      (OPENINFER_ENABLE_DISAGG) protocol.{h,cc}, layout.{h,cc}, test_profile.{h,cc} (ADR-015), mooncake_manager.{h,cc},
 │   │                kv_transfer.{h,cc}, decode_orchestrator.{h,cc}, router.{h,cc}
-│   └── python/      (INFIRE_ENABLE_PYTHON) module.cc, llm.{h,cc}, generation_stream.{h,cc}
-├── apps/            infire_server.cc, infire_server_router.cc, tensor_layout.cc
+│   └── python/      (OPENINFER_ENABLE_PYTHON) module.cc, llm.{h,cc}, generation_stream.{h,cc}
+├── apps/            openinfer_server.cc, openinfer_server_router.cc, tensor_layout.cc
 ├── tests/
 │   ├── unit/<module>/...           # GoogleTest, host-only unless *_gpu_test.cc
 │   ├── gpu/                        # shared operator fixtures and CPU oracles, labels gpu / gpu_sm80
@@ -625,7 +625,7 @@ OpenInfer/                          # repository root (C++ project root) [P]
 └── docs/                           # architecture notes, ADRs (docs/adr/NNN-*.md), runbooks
 ```
 
-Namespace: `infire::<module>` (for example `infire::engine::ModelExecutor`). File names are `snake_case.{h,cc}` and include guards follow `INFIRE_<PATH>_H_`, both per the Google style guide [P]. Naming settled by M01-T01 (Q-10 answered 2026-12-19): repository OpenInfer, `project(infire)`, namespace `infire::*`.
+Namespace: `openinfer::<module>` (for example `openinfer::engine::ModelExecutor`). File names are `snake_case.{h,cc}` and include guards follow `OPENINFER_<PATH>_H_`, both per the Google style guide [P]. Naming settled by M01-T01 (Q-10 answered 2026-12-19, revised from `infire` to `openinfer` on review the same day): repository OpenInfer, `project(openinfer)`, namespace `openinfer::*`.
 
 ---
 
@@ -636,11 +636,11 @@ Each module entry lists: purpose · scope/non-goals · public interface sketch �
 ### 10.1 `base` — foundational utilities
 
 - **Purpose:** Small, dependency-light utilities used everywhere.
-- **Scope:** Status helper macros (`INFIRE_RETURN_IF_ERROR`, `INFIRE_ASSIGN_OR_RETURN`), a logging facade (absl log), `DynamicBitset` (replaces `fixedbitset`: `FindFirstZero`, `SetRange`, `AnyInRange`, `CountZeroes`), `BFloat16` (bit-exact round-to-nearest-even as in the `half` crate), `ChaCha20Rng` + `RustRand` (bit-compatible with `rand_chacha 0.9` `seed_from_u64`, `from_os_rng`, and `rand 0.9` `random_range(0.0..=1.0)` for f32), `BoundedQueue<T>` (MPSC, capacity, close, `TryPush`/`Push`/`TryPop`/`Pop`, reservation for backpressure), `TokenStream` (SPSC unbounded, both sides observe closure), `MmapFile` (RAII, huge-page hint, optional async unmap), and strict env parsing helpers.
+- **Scope:** Status helper macros (`OPENINFER_RETURN_IF_ERROR`, `OPENINFER_ASSIGN_OR_RETURN`), a logging facade (absl log), `DynamicBitset` (replaces `fixedbitset`: `FindFirstZero`, `SetRange`, `AnyInRange`, `CountZeroes`), `BFloat16` (bit-exact round-to-nearest-even as in the `half` crate), `ChaCha20Rng` + `RustRand` (bit-compatible with `rand_chacha 0.9` `seed_from_u64`, `from_os_rng`, and `rand 0.9` `random_range(0.0..=1.0)` for f32), `BoundedQueue<T>` (MPSC, capacity, close, `TryPush`/`Push`/`TryPop`/`Pop`, reservation for backpressure), `TokenStream` (SPSC unbounded, both sides observe closure), `MmapFile` (RAII, huge-page hint, optional async unmap), and strict env parsing helpers.
 - **Non-goals:** No CUDA, no JSON, no networking.
 - **Interface sketch:**
   ```cpp
-  namespace infire::base {
+  namespace openinfer::base {
   class DynamicBitset { public: explicit DynamicBitset(size_t n);
     std::optional<size_t> FindFirstZero(size_t from = 0) const;
     void Set(size_t i, bool v); void SetRange(size_t b, size_t e, bool v);
@@ -718,7 +718,7 @@ Each module entry lists: purpose · scope/non-goals · public interface sketch �
   - `testing::MockExecutor` (port of the batcher test double) and a deterministic `FakeExecutor` for HTTP tests.
 - **Interface sketch:**
   ```cpp
-  namespace infire::engine {
+  namespace openinfer::engine {
   struct TokenRow { uint32_t token, position; bool prefill; float temperature; uint32_t top_k;
     float top_p, rand; uint16_t cache_slot; std::optional<size_t> cache_page;
     std::optional<float> presence_penalty, repetition_penalty, frequency_penalty;
@@ -743,7 +743,7 @@ Each module entry lists: purpose · scope/non-goals · public interface sketch �
     virtual std::optional<KvCachePage> ReservePage(size_t position) = 0;
     virtual size_t PagesRequired(size_t position, size_t remaining_prompt_len) const = 0;
     virtual size_t AvailablePages() const = 0;  virtual size_t TotalPages() const = 0;
-    // Disagg hooks (only compiled with INFIRE_ENABLE_DISAGG): CacheArenas, SynchronizeCacheWrites,
+    // Disagg hooks (only compiled with OPENINFER_ENABLE_DISAGG): CacheArenas, SynchronizeCacheWrites,
     // ValidateCacheImportVisibility, InstallCachePages.
   };
   }
@@ -820,12 +820,12 @@ Each module entry lists: purpose · scope/non-goals · public interface sketch �
 
 ### 10.12 `disagg` — disaggregated prefill/decode (optional)
 
-- **Purpose:** Port the PD protocol and Mooncake integration behind `INFIRE_ENABLE_DISAGG`.
+- **Purpose:** Port the PD protocol and Mooncake integration behind `OPENINFER_ENABLE_DISAGG`.
 - **Scope:** Protocol types and validation, cache layouts, prompt digest (SHA-256), `MooncakeTransferManager` (worker thread, ≤ 4 in-flight batches, terminal polling, 300 s deadlines, abort on unresolved), batcher hooks (`AdmitPrefill`, `PrepareDecode`, `StartDecode`, `CancelDecode`, `AttachPrefillDestination`, `KvTransferFinished`), decode orchestration, router app.
 - **Transports and test profile (ADR-015):**
   - `--mooncake-transport {rdma,tcp}`, default `rdma`; the reference hard-codes `"rdma"` in `disaggregated/mooncake.rs:170`.
   - `tcp` is test-only: it needs Mooncake built with `USE_CUDA=ON` (its TCP transport stages GPU memory through host buffers with a synchronous `cudaMemcpy` on the legacy default stream, upstream issues #917 and #4323). The decode-side GPUDirect RDMA write-ordering check (`cuda.rs:2732`) applies only to `rdma`.
-  - **Test profile** (`--disagg-test-profile`, rejected unless the build has `INFIRE_ENABLE_DISAGG_TEST_PROFILE=ON`): a generalised cache layout for Llama-family key/value caches (two arenas, head-sharded) and small topologies (prefill and decode each TP1/PP1, optionally TP2), on SM80 or SM90a.
+  - **Test profile** (`--disagg-test-profile`, rejected unless the build has `OPENINFER_ENABLE_DISAGG_TEST_PROFILE=ON`): a generalised cache layout for Llama-family key/value caches (two arenas, head-sharded) and small topologies (prefill and decode each TP1/PP1, optionally TP2), on SM80 or SM90a.
   - **Production profile:** unchanged, wire-compatible with the reference (Kimi K2, FP8 latent, TP4/PP2 → TP8/PP1, H200, RDMA). Test-profile messages carry an explicit profile field, and a production node rejects them.
 - **Third-party:** Mooncake Transfer Engine C++ API (system install, built with CUDA support), OpenSSL libcrypto (SHA-256).
 - **Original:** `infire-server/src/disaggregated/*`, `bin/infire-server-router.rs`, `docs/disagg-pd.md`.
@@ -888,13 +888,13 @@ flowchart BT
   disagg --> runtime
   python --> runtime
   python --> tokenizer
-  app_server[apps/infire_server] --> serving
+  app_server[apps/openinfer_server] --> serving
   app_server --> runtime
-  app_router[apps/infire_server_router] --> disagg
+  app_router[apps/openinfer_server_router] --> disagg
   app_tl[apps/tensor_layout] --> model
 ```
 
-**Dependency injection point:** `apps/infire_server` is the only place that combines `serving` (host) with `runtime` (GPU). It passes a factory `std::function<absl::StatusOr<std::unique_ptr<engine::ModelExecutor>>(model::ModelBundle, const config::RuntimeOptions&)>` to `serving::RunServer`. The HTTP integration tests pass a FakeExecutor factory instead [P].
+**Dependency injection point:** `apps/openinfer_server` is the only place that combines `serving` (host) with `runtime` (GPU). It passes a factory `std::function<absl::StatusOr<std::unique_ptr<engine::ModelExecutor>>(model::ModelBundle, const config::RuntimeOptions&)>` to `serving::RunServer`. The HTTP integration tests pass a FakeExecutor factory instead [P].
 
 ---
 
@@ -929,7 +929,7 @@ Selection criteria: need (traced to a reference feature), the standard-library a
 
 | Component | Why not a submodule | How located | Version policy |
 |---|---|---|---|
-| CUDA Toolkit ≥ 13.0 (driver API headers/libs, NVRTC, cuBLASLt, NVTX3, CCCL headers for NVRTC) | Vendor SDK, redistribution terms, driver coupling | `find_package(CUDAToolkit 13.0 REQUIRED)` when `INFIRE_ENABLE_CUDA=ON` | Same as the reference Docker image (CUDA 13.0) |
+| CUDA Toolkit ≥ 13.0 (driver API headers/libs, NVRTC, cuBLASLt, NVTX3, CCCL headers for NVRTC) | Vendor SDK, redistribution terms, driver coupling | `find_package(CUDAToolkit 13.0 REQUIRED)` when `OPENINFER_ENABLE_CUDA=ON` | Same as the reference Docker image (CUDA 13.0) |
 | NVIDIA driver (`libcuda`) | Kernel-module coupled | Runtime | ≥ the version required by CUDA 13 |
 | NCCL | Prebuilt vendor binary (`libnccl2`); building from source is slow and arch-specific | `find_path`/`find_library` (custom `FindNCCL.cmake`) | Same as the reference Docker (2.28.x) |
 | Mooncake Transfer Engine | Heavy native deps (ibverbs, glog, gflags, jsoncpp, yaml-cpp, asio, …) built with its own system | `find_library(transfer_engine)` + headers; optional | Pinned commit documented (the reference pins `mooncake-rs` `0ed79f1…`/`083ef9d…`). Must be built with `USE_CUDA=ON` so the TCP test transport can move GPU memory (ADR-015) |
@@ -960,7 +960,7 @@ Selection criteria: need (traced to a reference feature), the standard-library a
    - yalantinglibs: build only the header targets needed (`BUILD_EXAMPLES/BENCHMARK/UNIT_TESTS=OFF`), C++20/23 standard.
    - tokenizers-cpp: no `add_subdirectory`; a custom command builds `libtokenizers_c.a` with `cargo build --release --locked` (offline against a vendored registry) and the wrapper links it plus `include/tokenizers_c.h`.
    - minja: header-only interface target defined in our CMake, linked to `nlohmann_json::nlohmann_json`.
-   - nanobind: `nanobind_add_module` only when `INFIRE_ENABLE_PYTHON=ON`.
+   - nanobind: `nanobind_add_module` only when `OPENINFER_ENABLE_PYTHON=ON`.
    Consumers link namespaced targets (`absl::status`, `GTest::gmock_main`, `benchmark::benchmark`, `CLI11::CLI11`, `nlohmann_json::nlohmann_json`, `yalantinglibs::yalantinglibs` (or its exported names), `onig`), never include paths directly.
 5. **Transitive / duplicate dependencies:** One copy of each library across the tree. Benchmark and Abseil are pointed at our GoogleTest. minja is pointed at our nlohmann/json. yalantinglibs' bundled asio/async_simple/iguana are the **only** asio in the tree. A CI script lists `third_party/*/**/CMakeLists.txt` dependency declarations and fails on new nested vendored copies. Recursive nested submodules are disallowed unless reviewed. Reviewed exception: `third_party/tokenizers-cpp` declares nested `sentencepiece` and `msgpack` submodules that we deliberately do **not** initialise — only its Rust static library (`libtokenizers_c.a`, built by cargo) and `include/tokenizers_c.h` are consumed, never its C++ layer (ADR-006, `third_party/VERSIONS.md`).
 6. **Upgrade procedure:** (a) open an "upgrade <lib>" change, (b) bump the submodule to the new tag, (c) update VERSIONS.md (SHA, date, changelog link), (d) full CI including sanitizers, (e) for libraries on the hot path (yalantinglibs, nlohmann, tokenizers-cpp) run the differential and performance suites, (f) review the license diff. Quarterly review cadence, plus immediate updates for security advisories.
@@ -973,12 +973,12 @@ Selection criteria: need (traced to a reference feature), the standard-library a
 ### 14.1 CMake structure [P]
 
 - `cmake_minimum_required(VERSION 3.28)`. CMake 3.28.3 is installed locally. Generator: Ninja (1.12.1 local).
-- `project(infire LANGUAGES CXX)`. CUDA is **not** enabled as a CMake language because nvcc is not needed; only `find_package(CUDAToolkit)` is used.
+- `project(openinfer LANGUAGES CXX)`. CUDA is **not** enabled as a CMake language because nvcc is not needed; only `find_package(CUDAToolkit)` is used.
 - `set(CMAKE_CXX_STANDARD 23)`, `CMAKE_CXX_STANDARD_REQUIRED ON`, `CMAKE_CXX_EXTENSIONS OFF`, `CMAKE_EXPORT_COMPILE_COMMANDS ON`.
-- One static library target per module (`infire_base`, `infire_config`, …) with `PUBLIC`/`PRIVATE` dependencies mirroring Section 11. Host-only targets must not link CUDA targets (checked by `cmake/CheckLayering.cmake`).
-- Options: `INFIRE_ENABLE_CUDA` (default ON if `CUDAToolkit` is found), `INFIRE_ENABLE_DISAGG` (OFF), `INFIRE_ENABLE_PYTHON` (OFF), `INFIRE_BUILD_TESTS` (ON), `INFIRE_BUILD_BENCHMARKS` (ON), `INFIRE_WERROR` (ON in CI), `INFIRE_SANITIZER` (`none|address|undefined|thread`), `INFIRE_NVRTC_INCLUDE_DIRS` (defaults to the reference paths), `INFIRE_ENABLE_SM80_KERNELS` (ON in dev/CI presets, **OFF in release presets**; ADR-014), `INFIRE_ENABLE_DISAGG_TEST_PROFILE` (ON in dev/CI presets, **OFF in release presets**; ADR-015).
+- One static library target per module (`openinfer_base`, `openinfer_config`, …) with `PUBLIC`/`PRIVATE` dependencies mirroring Section 11. Host-only targets must not link CUDA targets (checked by `cmake/CheckLayering.cmake`).
+- Options: `OPENINFER_ENABLE_CUDA` (default ON if `CUDAToolkit` is found), `OPENINFER_ENABLE_DISAGG` (OFF), `OPENINFER_ENABLE_PYTHON` (OFF), `OPENINFER_BUILD_TESTS` (ON), `OPENINFER_BUILD_BENCHMARKS` (ON), `OPENINFER_WERROR` (ON in CI), `OPENINFER_SANITIZER` (`none|address|undefined|thread`), `OPENINFER_NVRTC_INCLUDE_DIRS` (defaults to the reference paths), `OPENINFER_ENABLE_SM80_KERNELS` (ON in dev/CI presets, **OFF in release presets**; ADR-014), `OPENINFER_ENABLE_DISAGG_TEST_PROFILE` (ON in dev/CI presets, **OFF in release presets**; ADR-015).
 - Warnings: `-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wnon-virtual-dtor -Wold-style-cast -Woverloaded-virtual -Wnull-dereference`, applied to project targets only.
-- Release flags: `-O3`, plus `-g` kept for `RelWithDebInfo` (the reference keeps debug info in release). LTO is optional (`INFIRE_LTO`) after measurement.
+- Release flags: `-O3`, plus `-g` kept for `RelWithDebInfo` (the reference keeps debug info in release). LTO is optional (`OPENINFER_LTO`) after measurement.
 - Rust toolchain (cargo) is a build prerequisite: `cmake/TokenizersCpp.cmake` builds `libtokenizers_c.a` from `third_party/tokenizers-cpp/rust` with `--locked`; offline builds vendor the crate registry (`cargo vendor`, M01-T03). Release images build it in a separate Rust stage.
 - Kernel source embedding: `cmake/EmbedFiles.cmake` generates `embedded_kernels.cc` with each enabled source and header keyed by its path relative to `kernels/`. Track all inputs as build dependencies. NVRTC receives the matching virtual include names, so two operators may each have a `decode.cuh`.
 
@@ -986,7 +986,7 @@ Selection criteria: need (traced to a reference feature), the standard-library a
 
 | Preset | Compiler | Build type | Notes |
 |---|---|---|---|
-| `host-gcc-debug` | GCC | Debug | `INFIRE_ENABLE_CUDA=OFF`; works on the local machine today |
+| `host-gcc-debug` | GCC | Debug | `OPENINFER_ENABLE_CUDA=OFF`; works on the local machine today |
 | `host-gcc-release` | GCC | Release | host-only |
 | `host-clang-debug` | Clang | Debug | host-only, libstdc++ |
 | `host-asan`, `host-ubsan`, `host-tsan` | Clang (GCC fallback) | Debug | host-only sanitizers |
@@ -1012,7 +1012,7 @@ Test presets mirror the build presets, with ctest labels `unit`, `gpu`, `multi_g
 | Stage | Runner | Content | Gate |
 |---|---|---|---|
 | lint | CPU | clang-format, clang-tidy (diff), include-layering check, submodule status, frozen reference, operator mapping and module dependency checks | per change |
-| host-build-test | CPU | GCC + Clang, Debug + Release, `INFIRE_ENABLE_CUDA=OFF`, ctest `unit`, `differential` (fixtures) | per change |
+| host-build-test | CPU | GCC + Clang, Debug + Release, `OPENINFER_ENABLE_CUDA=OFF`, ctest `unit`, `differential` (fixtures) | per change |
 | host-sanitizers | CPU | ASAN+UBSAN, TSAN | per change |
 | cuda-build | CPU with CUDA toolkit (container) | full build with CUDA (no GPU needed to compile, since NVRTC runs at runtime) | per change |
 | gpu-unit | self-hosted H100/H200 | `ctest -j1 -L '^gpu$'` (single test at a time, equivalent to `--test-threads 1`) | per merge / nightly |
@@ -1049,7 +1049,7 @@ Not adopted (ADR-009). Reasons: GCC 13 module support is incomplete; CMake modul
 | 9.0 (H100/H200) | Shared or `sm90a` | `sm_90a` | Production, reference options |
 | 8.0, 8.6, 8.9 | Shared or `sm80` | `sm_80`, `sm_86`, `sm_89` respectively | Experimental, functional tests only |
 
-The directory name identifies the implementation family. Compile for the actual device. Require both `INFIRE_ENABLE_SM80_KERNELS=ON` and `--dev-sm80-kernels` on SM 8.x and log a startup warning. Reject unsupported capabilities and disabled paths before loading weights. The flag cannot force SM80 on Hopper or bypass the Kimi H200 production profile. SM80 exercises Kimi only through small synthetic configurations.
+The directory name identifies the implementation family. Compile for the actual device. Require both `OPENINFER_ENABLE_SM80_KERNELS=ON` and `--dev-sm80-kernels` on SM 8.x and log a startup warning. Reject unsupported capabilities and disabled paths before loading weights. The flag cannot force SM80 on Hopper or bypass the Kimi H200 production profile. SM80 exercises Kimi only through small synthetic configurations.
 
 ---
 
@@ -1157,7 +1157,7 @@ Shared mutable state uses `absl::Mutex` with `ABSL_GUARDED_BY`. Everything owned
 
 | Aspect | Policy |
 |---|---|
-| Recoverable errors | `absl::Status` / `absl::StatusOr<T>`. Propagate with `INFIRE_RETURN_IF_ERROR` / `INFIRE_ASSIGN_OR_RETURN`. Codes: `InvalidArgument` (bad config/request), `NotFound` (tensor/file), `FailedPrecondition` (unsupported topology/profile/GPU), `ResourceExhausted` (memory, pages), `Internal` (CUDA/NVRTC/cuBLASLt/NCCL failures, with the library error name), `Unavailable` (shutdown), `DeadlineExceeded` (disagg timeouts), `Cancelled` |
+| Recoverable errors | `absl::Status` / `absl::StatusOr<T>`. Propagate with `OPENINFER_RETURN_IF_ERROR` / `OPENINFER_ASSIGN_OR_RETURN`. Codes: `InvalidArgument` (bad config/request), `NotFound` (tensor/file), `FailedPrecondition` (unsupported topology/profile/GPU), `ResourceExhausted` (memory, pages), `Internal` (CUDA/NVRTC/cuBLASLt/NCCL failures, with the library error name), `Unavailable` (shutdown), `DeadlineExceeded` (disagg timeouts), `Cancelled` |
 | Programming errors / invariants | `CHECK`/`DCHECK` (Abseil), mapping the reference `assert!`s that guard internal consistency (e.g. queue-state invariants, arena descriptor conflicts) |
 | Exceptions | Project code does not throw (Google style). Third-party code that may throw (nlohmann/json parse, minja render, asio) is wrapped at adapter boundaries with `try/catch` → `Status`. Build with exceptions enabled; `-fno-exceptions` is not used because of the dependencies (documented deviation) |
 | Why not `std::expected` | Available in GCC 13, but Abseil is already required. `absl::Status` adds canonical codes, payloads, GoogleTest matchers and matches Google style. Using one vocabulary avoids conversion layers. `std::expected` may be used locally in tight header-only utilities when no status code is meaningful |
@@ -1302,8 +1302,8 @@ GPU tests run one at a time (e.g. `ctest -j1 -L '^gpu$'` on Hopper or `ctest -j1
 
 **Reference harness** (`reference/harness/`, a new Rust workspace outside `infire/` that depends on the reference crates by path; the reference source is not modified):
 
-1. **Fixture generators (CPU):** `tokenizer` (encode/decode/stream-decode on corpora), `chat` (minijinja renders with a fixed date), `rng` (ChaCha20 + `random_range` vectors), `config` (`ModelConfig` debug dumps), `rope` (`compute_rope_factors` requires crate-private access → reimplement as a doc-referenced copy **or** compare through the f32 values logged by the reference; [Q] Q-14), `schema` (parse/serialize round-trips), `batch_traces` (drive `infire_server::batcher::Batcher` with a scripted executor implementing the public `ModelExecutor` trait; record every submitted batch and every emitted token).
-2. **Fake-executor HTTP server (CPU):** wire `infire_server::service::InfireService` + `Batcher` + a deterministic fake executor (the token is a hash of (prompt, step)), as `main.rs` does. The C++ server runs with the same fake algorithm, and both receive the same request corpus.
+1. **Fixture generators (CPU):** `tokenizer` (encode/decode/stream-decode on corpora), `chat` (minijinja renders with a fixed date), `rng` (ChaCha20 + `random_range` vectors), `config` (`ModelConfig` debug dumps), `rope` (`compute_rope_factors` requires crate-private access → reimplement as a doc-referenced copy **or** compare through the f32 values logged by the reference; [Q] Q-14), `schema` (parse/serialize round-trips), `batch_traces` (drive `openinfer_server::batcher::Batcher` with a scripted executor implementing the public `ModelExecutor` trait; record every submitted batch and every emitted token).
+2. **Fake-executor HTTP server (CPU):** wire `openinfer_server::service::InfireService` + `Batcher` + a deterministic fake executor (the token is a hash of (prompt, step)), as `main.rs` does. The C++ server runs with the same fake algorithm, and both receive the same request corpus.
 3. **Hopper live comparisons:** greedy decoding through `new_cuda_executor` + `Batcher` in the harness vs the C++ executor + batcher. Token streams are compared for exact equality.
 
 ### 20.3 Numerical correctness and tolerances [P]
@@ -1440,8 +1440,8 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** Root `CMakeLists.txt`, `cmake/` modules (options, warnings, layering check), the directory tree from Section 9 with empty module libraries, one trivial smoke test.
 - **Prerequisites:** Roadmap approval. Q-10 (location/naming) resolved.
 - **Original refs:** n/a.
-- **New files:** `CMakeLists.txt`, `cmake/InfireOptions.cmake`, `cmake/InfireWarnings.cmake`, `cmake/CheckLayering.cmake`, `src/infire/*/CMakeLists.txt`, `tests/CMakeLists.txt`.
-- **Approach:** Target-per-module, `INFIRE_ENABLE_CUDA` auto-detection, standard C++23 without extensions.
+- **New files:** `CMakeLists.txt`, `cmake/OpeninferOptions.cmake`, `cmake/OpeninferWarnings.cmake`, `cmake/CheckLayering.cmake`, `src/openinfer/*/CMakeLists.txt`, `tests/CMakeLists.txt`.
+- **Approach:** Target-per-module, `OPENINFER_ENABLE_CUDA` auto-detection, standard C++23 without extensions.
 - **3rd-party:** None yet (the smoke test uses plain `main`, or waits for M01-T03).
 - **Deliverables:** `cmake --preset host-gcc-debug && cmake --build && ctest` succeeds locally.
 - **Tests:** Smoke test.
@@ -1487,7 +1487,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 
 #### M01-T05 — CUDA toolkit discovery and the host-only build mode
 - **Objective:** Clean separation of GPU and host builds.
-- **Scope:** `find_package(CUDAToolkit 13.0)`, `FindNCCL.cmake`, an `INFIRE_ENABLE_CUDA` gate, and the layering check that host targets never link CUDA.
+- **Scope:** `find_package(CUDAToolkit 13.0)`, `FindNCCL.cmake`, an `OPENINFER_ENABLE_CUDA` gate, and the layering check that host targets never link CUDA.
 - **Prerequisites:** M01-T01.
 - **New files:** `cmake/FindNCCL.cmake`, `cmake/Cuda.cmake`.
 - **Deliverables:** `host-*` presets build without CUDA. `cuda-*` presets configure in a CUDA 13 container.
@@ -1502,10 +1502,10 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 
 #### M02-T01 — Status macros, logging and CHECK policy
 - **Objective:** The error and logging foundation (ADR-002, CC-4).
-- **Scope:** `INFIRE_RETURN_IF_ERROR`, `INFIRE_ASSIGN_OR_RETURN`, a status-with-context helper, logging initialisation (absl log, stderr sink, level flag), and the `CHECK`/`DCHECK` guidelines in `docs/CODING.md`.
+- **Scope:** `OPENINFER_RETURN_IF_ERROR`, `OPENINFER_ASSIGN_OR_RETURN`, a status-with-context helper, logging initialisation (absl log, stderr sink, level flag), and the `CHECK`/`DCHECK` guidelines in `docs/CODING.md`.
 - **Prerequisites:** M01-T03.
 - **Original refs:** `InfireError`, `CudaJitError`, `println!` usage.
-- **New files:** `src/infire/base/status_macros.h`, `logging.{h,cc}`, `docs/CODING.md`.
+- **New files:** `src/openinfer/base/status_macros.h`, `logging.{h,cc}`, `docs/CODING.md`.
 - **Tests:** Macro behaviour (propagation, move-only values) and log-level filtering.
 - **Acceptance:** Used by all subsequent modules. No exceptions thrown.
 - **Risks/Mitigation:** None.
@@ -1516,7 +1516,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** `FindFirstZero`, `Set`, `SetRange`, `AnyInRange`, `CountZeroes`, `IsFull`, `IsClear`.
 - **Prerequisites:** M02-T01.
 - **Original refs:** `cache.rs` usage (`zeroes().next()`, `contains_any_in_range`, `set_range`, `count_zeroes`).
-- **New files:** `src/infire/base/dynamic_bitset.{h,cc}`, tests.
+- **New files:** `src/openinfer/base/dynamic_bitset.{h,cc}`, tests.
 - **Tests:** Property tests against a `std::vector<bool>` model. Edge sizes (0, 1, 63, 64, 65, 65535).
 - **Performance:** `FindFirstZero` uses word-level scanning (`std::countr_one`). Microbenchmark.
 - **Acceptance:** Property tests over 10^5 random operations.
@@ -1527,7 +1527,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** Bit-exact conversions (round-to-nearest-even, NaN handling as in the `half` crate), comparison, `ToFloat`.
 - **Prerequisites:** M02-T01.
 - **Original refs:** `half::bf16` usage (`cpu_output.rs`, `test_utils`).
-- **New files:** `src/infire/base/bfloat16.h`, tests.
+- **New files:** `src/openinfer/base/bfloat16.h`, tests.
 - **Tests:** Exhaustive over all 2^16 bf16 → f32 → bf16 round-trips. Golden f32 → bf16 vectors from the harness.
 - **Acceptance:** Exhaustive equality.
 - **DoD:** Global DoD.
@@ -1537,7 +1537,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** ChaCha20 block function (20 rounds), the `rand_chacha` buffer/word semantics, `seed_from_u64` (the `rand_core` PCG32-based seed expansion), `from_os_rng` (getrandom), the `random_range(0.0..=1.0)` f32 algorithm from `rand 0.9`, and word skipping (`rng_after_prefill`).
 - **Prerequisites:** M02-T01, M00-T02 (RNG fixtures).
 - **Original refs:** `batcher.rs` (`ChaCha20Rng::seed_from_u64`, `random_range`), `disaggregated/kv_transfer.rs::rng_after_prefill`.
-- **New files:** `src/infire/base/chacha_rng.{h,cc}`, `rust_rand.{h,cc}`, tests.
+- **New files:** `src/openinfer/base/chacha_rng.{h,cc}`, `rust_rand.{h,cc}`, tests.
 - **Tests:** 100 % equality with the fixtures (≥ 10 seeds × 10k draws). Skip-ahead equality.
 - **Performance:** ≥ 100M words/s on the host (benchmark; informational).
 - **Acceptance:** All fixture vectors match.
@@ -1549,7 +1549,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** `BoundedQueue<T>` (capacity, reservation-based async send for coroutines plus a blocking variant, `TryPop`, blocking `Pop`, close/disconnect detection, `max_capacity`). `TokenStream` (unbounded SPSC, `Push`, awaitable `Next`, producer/consumer closure flags, executor-posted wake-ups).
 - **Prerequisites:** M02-T01, M01-T03 (async_simple available for the awaitable interface).
 - **Original refs:** tokio `mpsc::channel(256)`, `unbounded_channel`, `PollSender`.
-- **New files:** `src/infire/base/bounded_queue.h`, `token_stream.{h,cc}`, tests.
+- **New files:** `src/openinfer/base/bounded_queue.h`, `token_stream.{h,cc}`, tests.
 - **Tests:** TSAN stress tests (multiple producers, close races, consumer drop while producing). A coroutine await test with a single-threaded executor.
 - **Performance:** Push/pop latency microbenchmark.
 - **Acceptance:** TSAN-clean. Semantics table (closed/empty/full cases) verified by tests.
@@ -1561,7 +1561,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** `mmap` with a huge-page attempt and fallback, optional background unmap, `madvise`. `ParseEnvBool01`, `ParseEnvUsize`, `ParseEnvFlag(off|0|false|no)` with the exact reference semantics per variable.
 - **Prerequisites:** M02-T01.
 - **Original refs:** `safetensors.rs::TensorDataMmap`, the env reads listed in Section 3.4.
-- **New files:** `src/infire/base/mmap_file.{h,cc}`, `env.{h,cc}`, tests.
+- **New files:** `src/openinfer/base/mmap_file.{h,cc}`, `env.{h,cc}`, tests.
 - **Tests:** Map/unmap, missing file errors, each env variable's accepted/rejected values.
 - **Acceptance:** Env semantics table = reference.
 - **DoD:** Global DoD.
@@ -1575,7 +1575,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** Struct fields, nested `text_config` first then flat fallback, Kimi nested/flat specific fields, `VecOrSingle` eos, `dtype` alias, untagged `RopeScalingConfig`, defaults, derived accessors (`head_dim`, `rotary_dim`, `nope_layer_interval`, `use_qk_norm`, `num_local_experts`, `num_experts_per_tok`, `intermediate_size_mlp`, `tie_word_embeddings`, `is_eos`).
 - **Prerequisites:** M02-T01, M00-T02 (config fixtures).
 - **Original refs:** `infire-model-bundle/src/model_config.rs`.
-- **New files:** `src/infire/config/model_config.{h,cc}`, tests.
+- **New files:** `src/openinfer/config/model_config.{h,cc}`, tests.
 - **Approach:** nlohmann/json with explicit field extraction. Untagged enums are emulated by trying alternatives in the reference order, and unknown fields are ignored as serde does.
 - **Tests:** The mock bundle configs, synthetic configs, and error cases (missing required fields).
 - **Acceptance:** Field-by-field equality with the reference dumps.
@@ -1587,7 +1587,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** `RuntimeOptions` containing every env var from Section 3.4 + server args (filled by the CLI later), `ExecutionMode`, Kimi execution policy, `valid_kimi_profile`, an injectable `EnvSource`.
 - **Prerequisites:** M02-T06, M03-T01.
 - **Original refs:** `infire-server/src/lib.rs` (policy, profiles), env reads in `infire/`.
-- **New files:** `src/infire/config/runtime_options.{h,cc}`, tests.
+- **New files:** `src/openinfer/config/runtime_options.{h,cc}`, tests.
 - **Tests:** Port `kimi_profiles_are_locked`, `kimi_decode_merges_short_prefill_jobs_even_with_fp8_cache`, and the env strictness tests.
 - **Acceptance:** The ported tests pass.
 - **DoD:** Global DoD.
@@ -1597,7 +1597,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** Header parse and validation (offsets in bounds and non-overlapping, dtype mapping to the reference `DType` set, `__metadata__` ignored), `Tensor` (name, dtype, shape, span, typed `Data<T>()` with dtype check, `byte_size`), optional page-lock callback.
 - **Prerequisites:** M02-T06.
 - **Original refs:** `infire-model-bundle/src/{safetensors,dtype,error}.rs`.
-- **New files:** `src/infire/model/{dtype,safetensors,tensor}.{h,cc}`, tests.
+- **New files:** `src/openinfer/model/{dtype,safetensors,tensor}.{h,cc}`, tests.
 - **Tests:** The mock bundle shards, malformed/truncated files, the unsupported-dtype error.
 - **Performance:** Header parse time for a synthetic 200k-tensor header (benchmark). This decides the simdjson question.
 - **Acceptance:** The ported `open_model_bundle.rs` byte assertions pass.
@@ -1608,7 +1608,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** Directory scan, parallel shard opening, chat-template precedence and warnings, tokenizer file location (actual tokenizer construction comes in M04), `GetCheckedTensor`, `size()`, `config_mut()` (for the `max_position_embeddings` override).
 - **Prerequisites:** M03-T01, M03-T03.
 - **Original refs:** `infire-model-bundle/src/lib.rs`.
-- **New files:** `src/infire/model/model_bundle.{h,cc}`, tests, `tests/data/*-mock-bundle/` (copied).
+- **New files:** `src/openinfer/model/model_bundle.{h,cc}`, tests, `tests/data/*-mock-bundle/` (copied).
 - **Tests:** Ported `open_llama3_bundle`/`open_llama4_bundle`; missing-file errors.
 - **Performance:** Open time vs the reference on real checkpoints (M00 environment, later).
 - **Acceptance:** Tensor inventory equality with the reference dumps.
@@ -1633,7 +1633,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** `HfTokenizer` wrapper over `tokenizers_c.h`: `FromBytes(tokenizer.json)` (NULL handle + `tokenizers_last_error_message` → `absl::Status`), `Encode(text)` with add_special_tokens=false (the binding calls `encode_fast`), `Decode(ids, skip_special_tokens)`, `IdToToken`, `TokenToId`, `VocabSize`, `SetEncodeSpecialTokens`. `cmake/TokenizersCpp.cmake` builds `libtokenizers_c.a` via cargo (`--locked`, offline via vendored registry) and links it.
 - **Prerequisites:** M02-T01, M01-T03 (submodules incl. tokenizers-cpp, already added 2026-12-19), M00-T02 (tokenizer fixtures).
 - **Original refs:** `infire-model-bundle/src/lib.rs` (tokenizer flags), `schema.rs` (`encode_fast`), `third_party/tokenizers-cpp/{rust/src/lib.rs, include/tokenizers_c.h}` (the fork).
-- **New files:** `src/infire/tokenizer/hf_tokenizer.{h,cc}`, `cmake/TokenizersCpp.cmake`, tests.
+- **New files:** `src/openinfer/tokenizer/hf_tokenizer.{h,cc}`, `cmake/TokenizersCpp.cmake`, tests.
 - **Approach:** The wrapper serialises the (call, read-string) pairs per the upstream contract and maps status codes to `absl::Status` carrying the last-error text; the reference's two instances (decode-side with `encode_special_tokens` on, prompt-side with it off) map to `SetEncodeSpecialTokens`.
 - **Tests:** Differential vs the fixtures (100 % ID equality, both `encode_special_tokens` settings; `decode` with both `skip_special_tokens` values). Unit tests of the status mapping (malformed JSON, non-UTF-8 input, unknown ids).
 - **Performance:** Encode throughput benchmark vs the reference numbers (harness timing); the handle mutex is per call and off the token hot path.
@@ -1647,7 +1647,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** `Decode(ids, skip_special)` and `IdToToken` (backend calls), and `StreamDecoder` — the C++ port of the crate's `step_decode_stream` — with `ids`/`prefix`/`prefix_index` semantics (emit text only when it extends the prefix validly; handle incomplete UTF-8).
 - **Prerequisites:** M04-T01.
 - **Original refs:** `service.rs::StepDecoder`, `tokenizers::step_decode_stream`.
-- **New files:** `src/infire/tokenizer/stream_decoder.{h,cc}`, tests.
+- **New files:** `src/openinfer/tokenizer/stream_decoder.{h,cc}`, tests.
 - **Tests:** Stream-decode fixtures (chunk-by-chunk equality, including emoji and CJK split across tokens).
 - **Acceptance:** 100 % chunk-sequence equality.
 - **DoD:** Global DoD.
@@ -1657,7 +1657,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** minja integration, the context object (FR-S4), `.get` method semantics on maps, the date string, Llama tool wrapping, error mapping.
 - **Prerequisites:** M01-T03 (minja, json), M03-T01 (`ModelType`), M00-T02 (chat fixtures).
 - **Original refs:** `schema.rs::ChatTemplate::{new, apply}`.
-- **New files:** `src/infire/chat/chat_template.{h,cc}`, tests.
+- **New files:** `src/openinfer/chat/chat_template.{h,cc}`, tests.
 - **Tests:** Fixture renders (llama3 testdata template, the real bundle templates, tools / no tools, system/user/assistant/ipython/tool roles).
 - **Acceptance:** Byte-identical renders.
 - **Risks/Mitigation:** minja vs minijinja semantic gaps (whitespace control, filters, `loop` variables) → differential tests. Upstream fixes or local patches tracked in VERSIONS.md. Fallback: a constrained in-house renderer for the needed subset ([Q] Q-07).
@@ -1668,7 +1668,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** Rules FR-S3, the error enum, `ExtractToolCalls` per model type.
 - **Prerequisites:** M04-T01, M04-T03.
 - **Original refs:** `schema.rs`.
-- **New files:** `src/infire/chat/{prompt,tool_calls}.{h,cc}`, tests.
+- **New files:** `src/openinfer/chat/{prompt,tool_calls}.{h,cc}`, tests.
 - **Tests:** The ported `schema.rs` tokenise tests. Differential tokenise results on the request corpus.
 - **Acceptance:** All ported tests pass and the differential results are equal.
 - **DoD:** Global DoD.
@@ -1682,7 +1682,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** Types and interface from Section 10.6. `MockExecutor` (port of the batcher test double incl. delayed results, pre-retirement and the explicit-state validation). `FakeExecutor` (deterministic tokens for HTTP tests). A contract test suite.
 - **Prerequisites:** M02-T01.
 - **Original refs:** `infire/src/lib.rs`, `batcher.rs` `mod test::{MockExecutor, DelayedResult}`.
-- **New files:** `src/infire/engine/{batch_instruction.h,model_executor.h}`, `engine/testing/{mock_executor,fake_executor}.{h,cc}`, `tests/unit/engine/executor_contract_test.cc`.
+- **New files:** `src/openinfer/engine/{batch_instruction.h,model_executor.h}`, `engine/testing/{mock_executor,fake_executor}.{h,cc}`, `tests/unit/engine/executor_contract_test.cc`.
 - **Tests:** The contract suite passes for MockExecutor and FakeExecutor (delayed retirement by `PipelineDepth()`, extent semantics, PP1 pre-retirement, side-channel validation fail-closed).
 - **Acceptance:** Contract suite green. The interface is reviewed against the reference doc comments.
 - **Risks/Mitigation:** Misreading the delayed-retirement semantics → the contract tests are derived from the reference doc comments and the `pp1_*`/`pp2_*` batcher tests.
@@ -1693,7 +1693,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** Slot/page reservation (first-fit, aligned pages), handles releasing on destruction, `PagesAvailable`, `TotalPages`, `IsEmpty`/`IsFull`, disagg capacity reservation (under the option).
 - **Prerequisites:** M02-T02.
 - **Original refs:** `infire/src/cache.rs`.
-- **New files:** `src/infire/engine/kv_page_manager.{h,cc}`, tests.
+- **New files:** `src/openinfer/engine/kv_page_manager.{h,cc}`, tests.
 - **Tests:** Alignment cases (Llama 4 alignment 4), exhaustion, release order, move semantics, property tests vs a model.
 - **Acceptance:** Same allocation sequence as the reference on scripted scenarios (fixture from the harness via `ModelExecutor` traces or a direct crate use).
 - **DoD:** Global DoD.
@@ -1703,7 +1703,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** `cache_page_layers`, key/value widths, key bytes per token (FP8 for Kimi), raw flag, page alignment, scratch width per token, pages required, replication, for Llama 3, Llama 4 and Kimi K2. Options are injected (no env reads).
 - **Prerequisites:** M03-T01, M03-T02.
 - **Original refs:** `infire/src/arch.rs`.
-- **New files:** `src/infire/engine/kv_geometry.{h,cc}`, tests.
+- **New files:** `src/openinfer/engine/kv_geometry.{h,cc}`, tests.
 - **Tests:** Port the 3 `arch.rs` tests plus table tests for Llama 4 `cache_pages_required`.
 - **Acceptance:** Ported tests pass.
 - **DoD:** Global DoD.
@@ -1713,7 +1713,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** Base frequencies, Llama 3 scaling (low/medium/high speed with smoothing), YaRN (correction range, linear ramp), concentration factor.
 - **Prerequisites:** M03-T01.
 - **Original refs:** `infire/src/rope.rs`.
-- **New files:** `src/infire/engine/rope.{h,cc}`, tests.
+- **New files:** `src/openinfer/engine/rope.{h,cc}`, tests.
 - **Approach:** Same f32 operation order. Compile with `-ffp-contract=off` for this TU to avoid FMA differences ([I] the Rust code does not fuse unless explicitly asked).
 - **Tests:** Equality vs fixtures for the Llama 3.1, Llama 4 and Kimi configs ([Q] Q-14 about fixture access).
 - **Acceptance:** Bit-exact.
@@ -1725,7 +1725,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** Inputs: per-GPU free memory, an optional memory limit, model sizes per stage (computed from tensor names/sizes, including embed/lm_head/norm placement and the CPU-output adjustments), the arena estimate, the output tensor estimate, the cache geometry, TP/PP. Outputs: `cache_page_cnt`, a per-stage breakdown and diagnostic strings identical to the reference log line.
 - **Prerequisites:** M05-T03, M03-T04.
 - **Original refs:** `cuda.rs::CudaExecutor::{new, estimate_stage_model_size, estimate_gpu_output_tensor_size, estimate_forward_arena_scratch}`.
-- **New files:** `src/infire/engine/memory_planner.{h,cc}`, tests.
+- **New files:** `src/openinfer/engine/memory_planner.{h,cc}`, tests.
 - **Approach:** Arena estimates come from `LayerPlan` descriptor sums in the runtime (M09), injected as numbers, so the planner stays host-only.
 - **Tests:** Hand-computed table tests. Comparison with the "cache pages N" lines captured in M00-T03.
 - **Acceptance:** Page counts equal the reference for every M00 configuration (once the runtime arena estimates exist; until then, the formula tests).
@@ -1740,7 +1740,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** Task structures, admission (blocking when idle, `TryPop` otherwise, deferred task), validation drops, `tokens_left`, KV admission budget, decode loop, page reservation and `swap_one_task`, prefill fill and `append_prefill_tokens`, `separate_prefill_jobs`, generation queue, `retire_submission` validation, PP1 pre-retirement, explicit continuation states, diagnostics.
 - **Prerequisites:** M05-T01, M05-T02, M02-T04, M02-T05.
 - **Original refs:** `infire-server/src/batcher.rs` L1–1306.
-- **New files:** `src/infire/scheduler/{batcher,task,page_budget,diagnostics}.{h,cc}`.
+- **New files:** `src/openinfer/scheduler/{batcher,task,page_budget,diagnostics}.{h,cc}`.
 - **Approach:** Keep the control flow structurally parallel to the reference for reviewability. Annotate each block with the reference function name in a comment. Avoid per-step allocations where this does not change behaviour (penalty history passed by span, TD-07).
 - **Tests:** See M06-T02.
 - **Performance:** See M06-T03.
@@ -1775,7 +1775,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** `Prompt` parsing (untagged `PromptKind`, defaults, ignored unknown fields, disagg fields under the option), `Usage`, `PromptResponse`, `ToolCall`/`Tool`/`Message`/`Role` (lowercase), SSE event and `[DONE]` with padding.
 - **Prerequisites:** M04-T04.
 - **Original refs:** `infire-server/src/{schema,sse}.rs`.
-- **New files:** `src/infire/serving/{schema,sse}.{h,cc}`, tests.
+- **New files:** `src/openinfer/serving/{schema,sse}.{h,cc}`, tests.
 - **Tests:** Ported schema tests. Parse fixtures vs the harness (serde results). SSE padding length distribution 0..49.
 - **Acceptance:** Equality on all fixtures (JSON key order as serde emits it: struct field order).
 - **DoD:** Global DoD.
@@ -1785,7 +1785,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** Route-all handler, response-format detection, `cf-ai-req-id`, body accumulation, tokenisation, admission with backpressure, streaming body state machine (OpenAI chat/text chunks, legacy chunks, empty-choice rule, usage, `[DONE]`), non-streaming accumulation and JSON, error responses, cancellation on disconnect.
 - **Prerequisites:** M07-T01, M06-T01, M02-T05.
 - **Original refs:** `infire-server/src/service.rs`.
-- **New files:** `src/infire/serving/{http_server,inference_handler,response_format}.{h,cc}`.
+- **New files:** `src/openinfer/serving/{http_server,inference_handler,response_format}.{h,cc}`.
 - **Approach:** One coroutine per request. Chunked transfer encoding for SSE (verify that yalantinglibs supports streaming chunked writes with flush per event; otherwise fall back per ADR-005 / [Q] Q-08).
 - **Tests:** Handler unit tests with an in-process client. The disconnect test (the server observes the closed stream and the batcher removes the task).
 - **Acceptance:** M07-T04 differential tests pass.
@@ -1797,9 +1797,9 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** CLI11 args with env fallbacks (Section 3.4), bundle open, tokenizer pair, chat template selection (`--chat-template` file, else bundle), `max_context_window` computation, `INFIRE_MAX_BATCH_TOKENS`/`INFIRE_TASK_LIMIT`, Kimi validation hooks, the executor-factory injection, the model thread with readiness signalling and error propagation, signal handling and shutdown ordering, startup log lines.
 - **Prerequisites:** M07-T02, M03-T02, M03-T04.
 - **Original refs:** `infire-server/src/{lib,main}.rs`.
-- **New files:** `src/infire/serving/{cli,model_thread,server_main}.{h,cc}`, `apps/infire_server.cc`.
+- **New files:** `src/openinfer/serving/{cli,model_thread,server_main}.{h,cc}`, `apps/openinfer_server.cc`.
 - **Tests:** CLI parsing tests. The "model thread error → bootstrap error" test (port of `panicking_model_thread_returns_bootstrap_error`). Shutdown tests with FakeExecutor (in-flight requests complete; new connections refused).
-- **Acceptance:** Tests pass. Running `infire_server --model-path tests/data/llama3-mock-bundle --fake-executor` (test-only flag) serves requests.
+- **Acceptance:** Tests pass. Running `openinfer_server --model-path tests/data/llama3-mock-bundle --fake-executor` (test-only flag) serves requests.
 - **DoD:** Global DoD.
 
 #### M07-T04 — HTTP differential tests (CPU)
@@ -1820,7 +1820,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** `cuInit`, device enumeration/attributes (name, CC, SM count, smem limits, GPUDirect RDMA ordering), primary context retain/release, `ScopedContext`, streams (create/sync/capture state), events (record/wait/external variants/sync/elapsed), the error-to-Status mapping.
 - **Prerequisites:** M01-T05, M02-T01. A GPU machine with the CUDA 13 toolkit.
 - **Original refs:** `cuda-jit/src/{device,stream,event}.rs`.
-- **New files:** `src/infire/cuda/{driver,device,stream,event}.{h,cc}`, `tests/gpu/cuda/*`.
+- **New files:** `src/openinfer/cuda/{driver,device,stream,event}.{h,cc}`, `tests/gpu/cuda/*`.
 - **Tests:** Create/destroy loops (no leaks), event timing, error mapping for invalid handles. Basic tests can run on SM89 locally once a CUDA toolkit is installed.
 - **Acceptance:** Tests pass on Hopper and on SM89.
 - **DoD:** Global DoD.
@@ -1830,7 +1830,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** `DeviceBuffer` (async alloc/free on a stream), `DeviceAllocation` (`cuMemAlloc`), `MappedBuffer` (VMM + access per device), `MulticastArena`, `PinnedBuffer<T>`, `HostPageLock`, memcpy/memset/memzero helpers (`memset_d16`).
 - **Prerequisites:** M08-T01.
 - **Original refs:** `cuda-jit/src/mem/*`, `stream.rs` memory helpers.
-- **New files:** `src/infire/cuda/{memory,vmm,multicast,pinned}.{h,cc}`, tests.
+- **New files:** `src/openinfer/cuda/{memory,vmm,multicast,pinned}.{h,cc}`, tests.
 - **Tests:** Alloc/copy/verify, peer access on multi-GPU (skip if unavailable), multicast (skip if unsupported).
 - **Acceptance:** Tests pass. ASAN-clean host side.
 - **DoD:** Global DoD.
@@ -1840,7 +1840,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** `NvrtcProgram` builder (headers, include dirs, defines, name expressions, Section 3.2 options with the target from Section 14.7, log capture, cubin), module load from cubin, function enumeration, attributes, `SetMaxDynamicSmem`, `SetNonPortableClusterSize`, occupancy query, `LaunchConfig` + `cuLaunchKernelEx` with an optional cluster dimension attribute, a kernel argument packer.
 - **Prerequisites:** M08-T01.
 - **Original refs:** `cuda-jit/src/{program,module,function,kernel_module}.rs`.
-- **New files:** `src/infire/cuda/{nvrtc,module,launch}.{h,cc}`, tests.
+- **New files:** `src/openinfer/cuda/{nvrtc,module,launch}.{h,cc}`, tests.
 - **Tests:** Compile and run a vector-add (SM89 OK). An option-list golden test. Name-expression lowering of a templated kernel.
 - **Acceptance:** SM90a option list matches the reference. SM80 builds target each supported device without cluster attributes. Launches verified on the applicable devices.
 - **DoD:** Global DoD.
@@ -1850,7 +1850,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** `TensorMap` (tiled, strided, swizzle modes, dtype mapping), `Graph` capture (begin/end on a stream, relaxed/global modes as in the reference), instantiate, launch, `ParallelChildren`, `Update`.
 - **Prerequisites:** M08-T03.
 - **Original refs:** `cuda-jit/src/{tensor_map,graph}.rs`.
-- **New files:** `src/infire/cuda/{tensor_map,graph}.{h,cc}`, tests.
+- **New files:** `src/openinfer/cuda/{tensor_map,graph}.{h,cc}`, tests.
 - **Tests:** Capture a small multi-kernel sequence, replay and verify. Multi-device capture with event fork/join (multi-GPU).
 - **Acceptance:** Graph tests pass on SM80 and SM90a. Tensor map tests require Hopper and do not block SM80 graph validation.
 - **DoD:** Global DoD.
@@ -1860,7 +1860,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** `CublasLt` (matmul with row-major conventions as in the reference, optional add/accumulate, batched strided, transform, heuristic query returning an optional algo, `ReductionSchemeNone` discipline), `NcclComm` (InitAll over ordinals, group start/end, broadcast, gather (via send/recv as in the reference), all-gather, all-reduce in place, reduce, reduce+broadcast), NVTX scoped ranges.
 - **Prerequisites:** M08-T02.
 - **Original refs:** `cuda-jit/src/{cublaslt,nccl}.rs`, `lib.rs::nvtx_range`.
-- **New files:** `src/infire/cuda/{cublaslt,nccl,nvtx}.{h,cc}`, tests.
+- **New files:** `src/openinfer/cuda/{cublaslt,nccl,nvtx}.{h,cc}`, tests.
 - **Tests:** GEMM vs a CPU reference (bf16 tolerance). NCCL collectives on 2/4/8 GPUs (port `cuda-jit/tests/*` and the `nccl.rs` tests).
 - **Acceptance:** Tests pass. On the same Hopper hardware and library versions, heuristic algos equal to the reference for the same shapes (compare algo IDs where exposed).
 - **DoD:** Global DoD.
@@ -1874,7 +1874,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** `Shape` (rank ≤ 5), `TensorView` (pointer, dtype, shape, stride), `Get`, `Slice`, `View` (port `try_view_stride` exactly), `SplitAtCol`, `IsContiguous`, `Tile`/tensor-map helpers, async read/write/copy/clear.
 - **Prerequisites:** M08-T02 (host-only parts can start after M02).
 - **Original refs:** `infire/src/cuda/tensor.rs`.
-- **New files:** `src/infire/runtime/{shape,tensor_view}.{h,cc}`, tests.
+- **New files:** `src/openinfer/runtime/{shape,tensor_view}.{h,cc}`, tests.
 - **Tests:** Host property tests for `try_view_stride` (compare against a brute-force reshape model). GPU copy tests.
 - **Acceptance:** Property tests pass. API covers every reference use.
 - **DoD:** Global DoD.
@@ -1884,7 +1884,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** `PromptParams`, `PrefillInstruction` (with the `encode_len`/`decode_len` semantics, `MAX_LEN = 65536`), `static_assert` on size, alignment and offsets, and a GPU test that writes from the host and reads in a kernel.
 - **Prerequisites:** M08-T03.
 - **Original refs:** `kernels/mod.rs` (`#[repr(C)]` structs), `inference.cu` struct definitions.
-- **New files:** `src/infire/kernels/device_abi.h`, tests.
+- **New files:** `src/openinfer/kernels/device_abi.h`, tests.
 - **Tests:** The layout round-trip kernel test.
 - **Acceptance:** Offsets equal those computed from the `.cu` (via an NVRTC-compiled `offsetof` probe kernel).
 - **DoD:** Global DoD.
@@ -1894,7 +1894,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** `TensorDescriptor` (name-keyed equality with dtype/shape conflict CHECK), packing order (shared → forward → output), 128-byte alignment, allocation-kind selection (mapped when CPU output, device when peer + PP1, pool otherwise), fixed tensors (params ×PP, prefill params, sample slots, params_in, frequencies, hidden states ×4 with device/mapped choice, compact buffers, `alloc_map`, tokens, rope frequencies, cache tensors), `estimate_size`/`estimate_per_gpu_size`.
 - **Prerequisites:** M09-T01, M09-T02, M05-T04.
 - **Original refs:** `infire/src/cuda/compute_tensors.rs`.
-- **New files:** `src/infire/runtime/compute_arena.{h,cc}`, tests.
+- **New files:** `src/openinfer/runtime/compute_arena.{h,cc}`, tests.
 - **Tests:** Host packing tests (offsets for descriptor sets). GPU allocation tests.
 - **Acceptance:** Offsets and sizes equal the reference algorithm on fixtures.
 - **DoD:** Global DoD.
@@ -1904,7 +1904,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** Streams and events as in Section 3.10, `ContextSet` (single/parallel, peer enable before allocation, NCCL comms, lazily or eagerly built peer state cells, parallel map for loading), `WorkStreamSet` with split (separate sync events per child; document the deviation from the shared event, TD-09, and verify no kernel path relies on the sharing [Q] Q-16).
 - **Prerequisites:** M08-T05, M09-T03.
 - **Original refs:** `cuda/context.rs`, `work_stream_set.rs`.
-- **New files:** `src/infire/runtime/{cuda_context,work_stream_set}.{h,cc}`, tests.
+- **New files:** `src/openinfer/runtime/{cuda_context,work_stream_set}.{h,cc}`, tests.
 - **Tests:** Multi-GPU set creation, the parallel map with error aggregation.
 - **Acceptance:** Tests pass on 1 and ≥ 2 GPUs.
 - **DoD:** Global DoD.
@@ -1918,7 +1918,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** Implement Section 18.2. Embed headers by path, select a thin entry point and collect sorted unique name expressions, conditional peer symbols, `PAGE_TOKENS` and `prefill_batch`. Register functions per device with the required shared memory and optional cluster settings.
 - **Prerequisites:** M08-T03.
 - **Original refs:** `kernels/mod.rs::{KernelCompiler, CudaKernels}`.
-- **New files:** `src/infire/kernels/{common,arch,ops,modules}/`, `kernels/ops/manifest.json`, `kernels/jit/{kernel_compiler,kernel_registry}.{h,cc}`, `cmake/EmbedFiles.cmake`, `tools/ci/check_kernel_sources.sh`.
+- **New files:** `src/openinfer/kernels/{common,arch,ops,modules}/`, `kernels/ops/manifest.json`, `kernels/jit/{kernel_compiler,kernel_registry}.{h,cc}`, `cmake/EmbedFiles.cmake`, `tools/ci/check_kernel_sources.sh`.
 - **Tests:** Validate nested virtual includes and target selection. Reject missing implementations, duplicate names and Hopper-only dependencies in SM80. Compile and launch one shared operator on the available target.
 - **Acceptance:** CI checks the reference and manifest. The registry resolves all requested names in the smoke test. Full dense compilation is verified in T04/T05.
 - **DoD:** Global DoD.
@@ -1928,7 +1928,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **Scope:** Define dense operator contracts (Section 18.3) and launchers. Extract shared operators from the reference with their attribution. Implement GEMV dispatch and cuBLASLt with the heuristic cache. Reserve distributed sampling for M12 and the separate scatter and temperature paths for M13 on SM80.
 - **Prerequisites:** M10-T01, M09-T01, M09-T02, M08-T05.
 - **Original refs:** `kernels/{merge_params,gather_embeddings,rmsnorm,rope,rope_scatter,scatter_key,scatter_value,attention,silu,gemv,sample}.rs`, `kernels/mod.rs::do_matmul`.
-- **New files:** `src/infire/kernels/{contracts,ops,launchers}/` and `kernels/matmul/matmul.{h,cc}`.
+- **New files:** `src/openinfer/kernels/{contracts,ops,launchers}/` and `kernels/matmul/matmul.{h,cc}`.
 - **Tests:** Check strides, aliasing, plan-time dispatch, GEMV boundaries and GEMM accumulation. Compare shared operators with CPU fixtures.
 - **Acceptance:** Shared operator tests pass. Runtime layers use the same launcher interfaces for both targets.
 - **DoD:** Global DoD.
@@ -1968,7 +1968,7 @@ Run M11-T01 through T04 first as functional tests with M10-T04. Repeat with M10-
 - **Scope:** `Transform` (Forward, PrepareSampledOutput, FinishOutput, SetPenaltyHistories), `LayerPlan` (required kernels and tensors), weight loading with `TENSOR_PREFIX` and TP sharding helpers, layers: `MergeParams`, `Embeddings`, `RMSNorm`, `SelfAttention` (with `attention_output_project_reduce`), `FusedPostAttentionPeerReduceRms`, `Mlp`, `Output`, `Sample`. `Llama3Architecture` (layer factory, lm_head selection incl. tied embeddings).
 - **Prerequisites:** M09-T04, M03-T04 and the applicable operator set (M10-T04 for SM80, M10-T05 for SM90a).
 - **Original refs:** `cuda/transforms.rs`, `transforms/{merge_params,embeddings,rmsnorm,self_attention,peer_reduce_rms,mlp,output,sample,llama3_layer}.rs`, `loader.rs`, `loader/llama3.rs`.
-- **New files:** `src/infire/runtime/{transform.h,layer_plan.h,weight_loader.{h,cc}}`, `runtime/layers/*.{h,cc}`, `runtime/architectures/llama3.{h,cc}`.
+- **New files:** `src/openinfer/runtime/{transform.h,layer_plan.h,weight_loader.{h,cc}}`, `runtime/layers/*.{h,cc}`, `runtime/architectures/llama3.{h,cc}`.
 - **Tests:** Single-layer GPU test on a small synthetic config (random weights) vs a CPU reference forward (tolerance). On Hopper, layer-level comparison with the reference using the same random weights saved as safetensors (harness runs the reference executor on the same synthetic bundle → greedy tokens equal).
 - **Acceptance:** Synthetic layers match the CPU oracle within tolerance. On SM90a, synthetic greedy tokens match the reference.
 - **Risks/Mitigation:** Stream/event choreography mismatches cause races or numeric drift → port the code paths 1:1 and run compute-sanitizer racecheck.
@@ -1979,7 +1979,7 @@ Run M11-T01 through T04 first as functional tests with M10-T04. Repeat with M10-
 - **Scope:** `CreateCudaExecutor` (model-type dispatch, peer-disable rule, max-position override), contexts, memory planner integration (arena estimate via LayerPlan), pipeline load (parallel compile + load), `BatchInfo` derivation (port + host tests), `SampleSlotMap`, `submit_batch` (prefill grouping rules, sorting, staging, uploads, events), `wait_results`, `Forward`, retirement and publication, PP1 pre-retirement, `Drop`/destructor sync.
 - **Prerequisites:** M11-T01, M05-T05.
 - **Original refs:** `infire/src/cuda.rs` (L1–2827 minus graph/PP specifics).
-- **New files:** `src/infire/runtime/{pipeline,batch_info,sample_slot_map,cuda_executor,executor_factory}.{h,cc}`.
+- **New files:** `src/openinfer/runtime/{pipeline,batch_info,sample_slot_map,cuda_executor,executor_factory}.{h,cc}`.
 - **Tests:** Executor contract suite on GPU. Ported host tests (`batch_profile_test`, `fp8_fa3_prompt_layout_test`, `mla_split_mode_test`). Synthetic-model parity.
 - **Acceptance:** The contract suite passes on each target. Verify synthetic greedy parity against Rust on SM90a.
 - **DoD:** Global DoD.
@@ -1989,7 +1989,7 @@ Run M11-T01 through T04 first as functional tests with M10-T04. Repeat with M10-
 - **Scope:** Eligibility, `GraphCache` (LRU, captured → executable lifecycle, eviction after sync), capture modes (single graph; multi-device fork/join prepared for M12), replay-after-capture, the disable switches.
 - **Prerequisites:** M11-T02, M08-T04.
 - **Original refs:** `cuda.rs::CudaPipeStage::forward`, `graph_handler.rs`.
-- **New files:** `src/infire/runtime/graph_cache.{h,cc}`.
+- **New files:** `src/openinfer/runtime/graph_cache.{h,cc}`.
 - **Tests:** Ported LRU tests (host). Graph on/off parity (identical tokens). Eviction under a small cache (`INFIRE_GRAPH_CACHE_MAX_ENTRIES=2`).
 - **Performance:** On SM90a, decode step latency with graphs vs the reference.
 - **Acceptance:** Tokens are identical with graphs on and off, and the cache semantics tests pass.
@@ -1997,7 +1997,7 @@ Run M11-T01 through T04 first as functional tests with M10-T04. Repeat with M10-
 
 #### M11-T04 — Llama-3.1-8B end-to-end integration
 - **Objective:** The first real-model parity and serving milestone.
-- **Scope:** `infire_server` with the real executor. Ported e2e tests (golden texts, penalties, needle). Greedy token parity vs the M00-T03 fixtures. Performance comparison W1/W2 on E1.
+- **Scope:** `openinfer_server` with the real executor. Ported e2e tests (golden texts, penalties, needle). Greedy token parity vs the M00-T03 fixtures. Performance comparison W1/W2 on E1.
 - **Prerequisites:** M11-T03 and M07-T03. The Hopper comparison additionally requires M00-T03 and M00-T04.
 - **New files:** `tests/e2e/llama3_test.cc`, `tests/differential/gpu_greedy_test.cc`.
 - **Tests:** SM80 runs Llama-3.2-1B/3B locally or Llama-3.1-8B on A100 80 GB against Hugging Face Transformers (Section 20.3). SM90a runs the reference comparisons above.
@@ -2017,7 +2017,7 @@ For M12–M14, the SM80 cases in Section 18.3 are functional tests. They can sta
 - **Scope:** Head/column/row sharding in loaders. o_proj partial + residual on rank 0 + reduce (NCCL all-reduce in place / fixed-root reduce+broadcast). MLP reduce. Multi-device graph capture with event fork/join. Distributed sampler (per-rank top-k, gather, merge; `INFIRE_SAMPLE_TOPK`). Task limit scaling (`task_limit * tp`, cap 1024).
 - **Prerequisites:** M11-T04, M08-T05.
 - **Original refs:** `transforms.rs::attention_output_project_reduce`, `transforms/{mlp,output,sample}.rs`, `kernels/sample.rs`, `cuda.rs` capture code.
-- **New files:** Extensions to `runtime/layers/*`, `runtime/pipeline.cc` and `src/infire/kernels/ops/{sampling,normalization}/`.
+- **New files:** Extensions to `runtime/layers/*`, `runtime/pipeline.cc` and `src/openinfer/kernels/ops/{sampling,normalization}/`.
 - **Tests:** Llama-3.1-8B TP2/TP4 greedy parity vs reference fixtures. Graph on/off equality.
 - **Acceptance:** Parity on all available TP configurations.
 - **DoD:** Global DoD.
@@ -2027,7 +2027,7 @@ For M12–M14, the SM80 cases in Section 18.3 are functional tests. They can sta
 - **Scope:** Peer enablement probing, `PeerAllreduce`, `PeerBroadcast`, `PeerGather`, `PeerArRms`, `PeerArRmsPush`, `PeerArRms2sp` (state build, pointer tables, barrier flags), eager build outside capture, per-rank graph capture and per-rank launch workers, the bs1 parallel-children graph.
 - **Prerequisites:** M12-T01.
 - **Original refs:** `kernels/peer_allreduce.rs` (2.5k lines), `peer_allreduce.cuh`, `context.rs` peer cells, `transforms/peer_ar_rms.rs`.
-- **New files:** `src/infire/kernels/launchers/peer_allreduce.{h,cc}`, `runtime/layers/peer_ar_rms.{h,cc}`, `runtime/rank_launch_workers.{h,cc}` and `src/infire/kernels/ops/collective/`.
+- **New files:** `src/openinfer/kernels/launchers/peer_allreduce.{h,cc}`, `runtime/layers/peer_ar_rms.{h,cc}`, `runtime/rank_launch_workers.{h,cc}` and `src/openinfer/kernels/ops/collective/`.
 - **Tests:** Ported `peer_allreduce.rs` tests (14) on 8 GPUs. The stress tests (`PEER_*STRESS_ROWS`).
 - **Performance:** Per-rank launch-worker design vs scoped-thread spawning (benchmark; the default is chosen by measurement).
 - **Acceptance:** Ported tests pass. Collective results are bit-equal to the reference kernels on the same inputs.
@@ -2047,7 +2047,7 @@ For M12–M14, the SM80 cases in Section 18.3 are functional tests. They can sta
 - **Scope:** Host RMSNorm + LM head projection + sampling with worker threads, mapped arena reading, the penalty-history plumbing, `finish_output` semantics.
 - **Prerequisites:** M12-T03.
 - **Original refs:** `transforms/cpu_output.rs`.
-- **New files:** `src/infire/runtime/layers/cpu_output.{h,cc}`.
+- **New files:** `src/openinfer/runtime/layers/cpu_output.{h,cc}`.
 - **Tests:** Token parity vs the reference in CPU-output mode.
 - **Acceptance:** Exact token parity.
 - **DoD:** Global DoD.
@@ -2061,7 +2061,7 @@ For M12–M14, the SM80 cases in Section 18.3 are functional tests. They can sta
 - **Scope:** `AttentionKind::Chunked` launchers, the NoPE layer cache-layer mapping (the "ugly hack" formula reproduced exactly), page alignment below `attention_chunk_size`, QK norm (`KqNormStyle::WithRmsNormEps`), temperature tuning.
 - **Prerequisites:** M12-T01 (TP), M10-T02.
 - **Original refs:** `transforms/llama4_layer.rs`, `kernels/{attention,temperature_tune,rope}.rs`, `arch.rs::LLama4`.
-- **New files:** `src/infire/runtime/architectures/llama4.{h,cc}`, layer extensions and `src/infire/kernels/ops/{attention,kv_cache,positional}/`.
+- **New files:** `src/openinfer/runtime/architectures/llama4.{h,cc}`, layer extensions and `src/openinfer/kernels/ops/{attention,kv_cache,positional}/`.
 - **Tests:** Synthetic Llama 4 parity. The cache mapping table test.
 - **Acceptance:** Parity on the synthetic model.
 - **DoD:** Global DoD.
@@ -2071,7 +2071,7 @@ For M12–M14, the SM80 cases in Section 18.3 are functional tests. They can sta
 - **Scope:** Router, expert count/prefix/sort kernels, shuffle/unshuffle, grouped expert GEMMs, shared expert, interleaving per `interleave_moe_layer_step`, TP expert sharding along the intermediate dimension, `expert_route_ready` event choreography.
 - **Prerequisites:** M13-T01.
 - **Original refs:** `transforms/{moe,experts}.rs`, `kernels/{experts,router,shuffle_for_experts,unshuffle_for_experts}.rs`.
-- **New files:** `src/infire/runtime/layers/{moe,experts}.{h,cc}`, launchers and `src/infire/kernels/ops/moe/`.
+- **New files:** `src/openinfer/runtime/layers/{moe,experts}.{h,cc}`, launchers and `src/openinfer/kernels/ops/moe/`.
 - **Tests:** Ported `experts.rs`/`router.rs`/`unshuffle` tests. Synthetic parity.
 - **Acceptance:** Tests pass. Parity.
 - **DoD:** Global DoD.
@@ -2092,7 +2092,7 @@ For M12–M14, the SM80 cases in Section 18.3 are functional tests. They can sta
 - **Scope:** QKV down-projection + norms + scatter (`mla_qkv_norm_scatter`), query RoPE, absorbed weights precomputation (`w_uk_t`, `kv_up_proj`, `w_uv`), WGMMA2 decode with split profiles (`mla_split_profile`, dominant prefix, adaptive, single row), `flash_attention_mla_reduce`, latent gather/overlay, dense materialisation for prefill, FA3 exact BF16 and FP8 prefill paths and their env switches, FP8 KV cache (`INFIRE_KIMI_FP8_KV_CACHE`), cache-proportional scratch.
 - **Prerequisites:** M12-T02, M10-T01.
 - **Original refs:** `transforms/kimi_mla_attention.rs` (2.6k), `kernels/{mla,materialize_mla_kv,fa3_exact,fa3_fp8}.rs`, `mla_decode.cuh`, `fa3_*.cuh`.
-- **New files:** `src/infire/runtime/layers/kimi_mla_attention*.{h,cc}` (split into decode/prefill/weights files), launchers and `src/infire/kernels/ops/mla/`.
+- **New files:** `src/openinfer/runtime/layers/kimi_mla_attention*.{h,cc}` (split into decode/prefill/weights files), launchers and `src/openinfer/kernels/ops/mla/`.
 - **Tests:** Ported `mla.rs` (26), `fa3_*` (22), `materialize_mla_kv.rs` (6), `kimi_mla_attention.rs` (8) tests.
 - **Acceptance:** All ported tests pass on H200.
 - **Risks/Mitigation:** The highest complexity in the codebase → split into sub-tasks per path (decode, BF16 prefill, FP8 prefill) during execution. Each must pass its tests before the next.
@@ -2103,7 +2103,7 @@ For M12–M14, the SM80 cases in Section 18.3 are functional tests. They can sta
 - **Scope:** INT4 pack-quantized loading (`weight_packed` i32 → u32, scales), Marlin repack, sigmoid top-k router (warp, count variants, bias, `routed_scaling_factor`, `norm_topk_prob`), the grouped WGMMA int4 GEMMs, decode-direct variants, Marlin chunk scheduling (`INFIRE_MOE_MARLIN_CHUNK`), compact routing (`INFIRE_MOE_COMPACT_ROUTE`), expert continuation kernels, the fused shared-expert + router GEMM, and the dense MLP for the first-k layers.
 - **Prerequisites:** M14-T01 (shared infrastructure), M13-T02.
 - **Original refs:** `transforms/kimi_moe.rs` (3.2k), `kernels/{experts,experts_continuation,router}.rs`, `experts_continuation.cuh`.
-- **New files:** `src/infire/runtime/layers/kimi_moe*.{h,cc}`, launchers and `src/infire/kernels/ops/moe/`.
+- **New files:** `src/openinfer/runtime/layers/kimi_moe*.{h,cc}`, launchers and `src/openinfer/kernels/ops/moe/`.
 - **Tests:** Ported `kimi_moe.rs` (13), `experts.rs` (11), `router.rs` (4) tests.
 - **Acceptance:** Tests pass.
 - **DoD:** Global DoD.
@@ -2133,7 +2133,7 @@ For M12–M14, the SM80 cases in Section 18.3 are functional tests. They can sta
 - **Scope:** `LLM.load/generate/chat`, `GenerationStream` (poll, prefill handling incl. the empty-forward drains for explicit-continuation executors, EOS, usage, close, context manager, stream id), `SamplingParams` defaults, `ChatResponse`, `Usage`, single-active-stream guard, GIL release, error mapping to `RuntimeError`/`ValueError`. Build with scikit-build-core + nanobind (submodule added here).
 - **Prerequisites:** M11-T04.
 - **Original refs:** `infire-py/src/*`, `docs/PYTHON_API.md`.
-- **New files:** `src/infire/python/*`, `python/pyproject.toml`, `third_party/nanobind`.
+- **New files:** `src/openinfer/python/*`, `python/pyproject.toml`, `third_party/nanobind`.
 - **Tests:** Port `infire-py/tests/*.py` unchanged (GPU + model).
 - **Acceptance:** The pytest suites pass unchanged.
 - **DoD:** Global DoD.
@@ -2147,7 +2147,7 @@ For M12–M14, the SM80 cases in Section 18.3 are functional tests. They can sta
 - **Scope:** `CacheLayout`, `Destination`, `AttachDestinationRequest`, `TransferReceipt`, address parsing, `prompt_token_digest`, layout validation (TP4/PP2 → TP8/PP1), `KimiCacheLayout::from_model_config`.
 - **Prerequisites:** M07-T01, M05-T03.
 - **Original refs:** `disaggregated/lib.rs`.
-- **New files:** `src/infire/disagg/{protocol,layout}.{h,cc}`.
+- **New files:** `src/openinfer/disagg/{protocol,layout}.{h,cc}`.
 - **Tests:** Ported `disaggregated/lib.rs` tests. JSON fixtures vs the reference.
 - **Acceptance:** Tests pass and JSON matches byte for byte.
 - **DoD:** Global DoD.
@@ -2157,7 +2157,7 @@ For M12–M14, the SM80 cases in Section 18.3 are functional tests. They can sta
 - **Scope:** `MooncakeTransferManager` (engine init, HCA parsing, arena registration, ≤ 4 in-flight batches, polling, deadlines, abort), the batcher PD commands, `DisaggState`, decode orchestration (bootstrap PUT client, cancellation rules), the RNG skip, cache import/install, and the executor disagg hooks.
 - **Prerequisites:** M16-T01, M14-T04, M06-T01.
 - **Original refs:** `disaggregated/{mooncake,kv_transfer,decode,prefill}.rs`, the batcher PD paths.
-- **New files:** `src/infire/disagg/{mooncake_manager,kv_transfer,decode_orchestrator}.{h,cc}`.
+- **New files:** `src/openinfer/disagg/{mooncake_manager,kv_transfer,decode_orchestrator}.{h,cc}`.
 - **Tests:** Ported mooncake state-machine tests (fake engine), the 21 `disagg-pd`-only batcher tests and decode orchestration tests.
 - **Acceptance:** Ported tests pass.
 - **DoD:** Global DoD.
@@ -2166,7 +2166,7 @@ For M12–M14, the SM80 cases in Section 18.3 are functional tests. They can sta
 - **Objective:** Router parity and Rust↔C++ interop.
 - **Scope:** The router app (request pairing, default seed insertion, control-field overwrite, failure semantics), plus interop runs: C++ prefill ↔ Rust decode and Rust prefill ↔ C++ decode on 2×8 H200 with RDMA.
 - **Prerequisites:** M16-T02. RDMA hardware ([Q] Q-06).
-- **New files:** `src/infire/disagg/router.{h,cc}`, `apps/infire_server_router.cc`.
+- **New files:** `src/openinfer/disagg/router.{h,cc}`, `apps/openinfer_server_router.cc`.
 - **Tests:** Ported router tests. Interop e2e.
 - **Acceptance:** Interop in both directions produces identical tokens to standalone decoding.
 - **DoD:** Global DoD.
@@ -2389,7 +2389,7 @@ flowchart LR
 | Q-07 | Is a small in-house Jinja subset acceptable as a fallback if minja diverges? | Chat parity risk | M04 |
 | Q-08 | Confirm yalantinglibs for serving (vs Boost.Beast/drogon) after the M07-T02 spike | Serving stack | M07 |
 | Q-09 | Should reference quirks be preserved exactly (any method/path accepted; non-streaming OpenAI paths return the raw `PromptResponse`; catch-all 400)? Approve CC-1…CC-5 and the shutdown timeout default | API compatibility | M07 |
-| Q-10 | Project location and naming: C++ at the repository root with `infire/` as the reference (proposed), or a subdirectory? Project/namespace name `infire` vs `openinfer`? **Answered 2026-12-19 (by the M01-T01 implementation):** C++ at the repository root, `infire/` as the untouched reference; `project(infire)`, namespace `infire::*`, repository/org name OpenInfer. | Layout | M01-T01 |
+| Q-10 | Project location and naming: C++ at the repository root with `infire/` as the reference (proposed), or a subdirectory? Project/namespace name `infire` vs `openinfer`? **Answered 2026-12-19 (M01-T01, revised on review the same day):** C++ at the repository root, `infire/` as the untouched reference; `project(openinfer)`, namespace `openinfer::*`, repository/org name OpenInfer. The skeleton first landed with the `infire` namespace; renamed to `openinfer` on review so the port's identifiers never collide with the reference's. | Layout | M01-T01 |
 | Q-11 | Are the `TODO.md` model additions (Qwen3, GLM, DeepSeek-V3.1, GLM-5.3) part of this rewrite's scope? | Scope | M01 |
 | Q-12 | Link CUDA libraries directly (proposed) or `dlopen` them at runtime like cudarc's `dynamic-loading`? | Deployment flexibility | M08 |
 | Q-13 | Confirm the performance parity thresholds (Section 19.4) | Acceptance | M00-T04 |
@@ -2413,7 +2413,7 @@ flowchart LR
 | ADR-009 | No C++20 modules | Proposed | Headers | Modules | Re-evaluate later |
 | ADR-010 | bf16-only runtime | Proposed | Runtime `DType`, bf16 kernels only | Template the engine over dtype (as Rust `C: GpuDTypeSupport`) | Simpler code. Other dtypes are rejected as in the reference |
 | ADR-011 | Dependency management | Proposed | Git submodules; system exceptions for CUDA/NCCL/Mooncake/OpenSSL | Conan/vcpkg/FetchContent (disallowed) | Reproducible, offline builds |
-| ADR-012 | Repository layout | Approved (2026-12-19) | C++ at the root, `infire/` as the reference; `project(infire)`, namespace `infire::*`, repo OpenInfer | Subdirectory `cpp/` | Q-10 answered 2026-12-19 by the M01-T01 skeleton |
+| ADR-012 | Repository layout | Approved (2026-12-19, revised the same day) | C++ at the root, `infire/` as the reference; `project(openinfer)`, namespace `openinfer::*`, repo OpenInfer | Subdirectory `cpp/`; `infire` as the port's namespace | Q-10 answered 2026-12-19; naming revised `infire` → `openinfer` on review |
 | ADR-013 | Threading | Proposed | One synchronous model thread; coroutine HTTP I/O; persistent per-rank launch workers (benchmarked) | Fully async engine; per-step thread spawns | Matches the reference behaviour; lower host overhead [I] |
 | ADR-014 | SM80 functional validation | Approved | Compile shared and SM80 operators for the actual SM 8.0/8.6/8.9 target under the development switches in Section 14.7. | Hopper-only testing | Exercise the shared host stack earlier. Production and final parity remain on Hopper. |
 
@@ -2425,12 +2425,12 @@ Only check a box after its acceptance criteria and the Global DoD are independen
 
 ### M00 — Baseline and Reference Harness
 - [x] M00-T01: Freeze the reference and run its CPU-only test suites — 2026-12-19, see `docs/reference/BASELINE.md`
-- [x] M00-T02: Reference harness for CPU golden fixtures — 2026-12-19, real-tokenizer fixtures added same day. `reference/harness` (9 generators, public API only), 79 fixtures in `tests/golden` from reference `eab0079` (35 MB, byte-identical on regeneration), `tools/regen_golden.sh`; `--check` and `--test` (9 self-tests) pass. Fixtures are generated but not yet committed (the repository has no commits). Q-04/Q-05 answered for the tokenizer side (ModelScope files, Kimi tiktoken conversion); Q-14 resolved by verbatim copies for this task.
+- [x] M00-T02: Reference harness for CPU golden fixtures — 2026-12-19, real-tokenizer fixtures added same day. `reference/harness` (9 generators, public API only), 79 fixtures in `tests/golden` from reference `eab0079` (35 MB, byte-identical on regeneration), `tools/regen_golden.sh`; `--check` and `--test` (9 self-tests) pass. Fixtures committed in the repository's first commit (`a894c21`). Q-04/Q-05 answered for the tokenizer side (ModelScope files, Kimi tiktoken conversion); Q-14 resolved by verbatim copies for this task.
 - [ ] M00-T03: GPU golden outputs from the reference
 - [ ] M00-T04: Performance baseline of the reference
 
 ### M01 — Build Foundation
-- [x] M01-T01: Repository layout and top-level CMake — 2026-12-19. Root `CMakeLists.txt` (CMake 3.28, C++23, Ninja, `compile_commands.json`), `cmake/{InfireOptions,InfireWarnings,InfireModules,CheckLayering}.cmake`, all 13 module directories from §9 as empty `infire_<mod>` STATIC libraries with the §11 dependency edges (CMake 3.28 refuses sourceless STATIC libraries, so an empty placeholder TU is generated in the build tree), `apps/infire_server.cc` stub, `tests/unit/smoke_test.cc` (plain main — GoogleTest comes with M01-T03 — linking every host module and asserting C++23 mode plus `<format>`/`<expected>`), and a minimal `CMakePresets.json` (`host-gcc-debug`/`host-gcc-release`; the full matrix arrives with M01-T02) whose build trees live under `~/.cache/openinfer/build/`. Both presets configure, build and pass ctest on GCC 13.3 without CUDA; the layering audit was negative-tested (a host module linking `infire_kernels` fails the configure). Q-10/ADR-012 answered by implementation.
+- [x] M01-T01: Repository layout and top-level CMake — 2026-12-19. Root `CMakeLists.txt` (CMake 3.28, C++23, Ninja, `compile_commands.json`), `cmake/{OpeninferOptions,OpeninferWarnings,OpeninferModules,CheckLayering}.cmake`, all 13 module directories from §9 as empty `openinfer_<mod>` STATIC libraries with the §11 dependency edges (CMake 3.28 refuses sourceless STATIC libraries, so an empty placeholder TU is generated in the build tree), `apps/openinfer_server.cc` stub, `tests/unit/smoke_test.cc` (plain main — GoogleTest comes with M01-T03 — linking every host module and asserting C++23 mode plus `<format>`/`<expected>`), and a minimal `CMakePresets.json` (`host-gcc-debug`/`host-gcc-release`; the full matrix arrives with M01-T02) whose build trees live under `~/.cache/openinfer/build/`. Both presets configure, build and pass ctest on GCC 13.3 without CUDA; the layering audit was negative-tested (a host module linking `openinfer_kernels` fails the configure). Q-10/ADR-012 answered by implementation; on review the C++ identifiers were renamed `infire` → `openinfer` the same day (targets, options, `src/openinfer/`, include-guard prefix; the reference env vars and crates keep `infire`).
 - [ ] M01-T02: Toolchain, presets, formatting, static analysis, sanitizers
 - [ ] M01-T03: Third-party submodules (approved set)
 - [ ] M01-T04: Continuous integration pipeline
@@ -2573,4 +2573,5 @@ Only check a box after its acceptance criteria and the Global DoD are independen
 | 2026-12-19 | Real-tokenizer fixtures landed: Llama 3.1 8B and Llama 4 Scout `tokenizer.json` downloaded from ModelScope; Kimi K2 has none (tiktoken-style, Q-04 answered) and was converted by the new `tools/convert_kimi_tiktoken.py` — validated id-for-id against tiktoken (378 texts × 2 settings, 0 mismatches). `tests/golden` regenerated (79 files, 35 MB, `pending` now empty) and re-verified: byte-identical regeneration, `--check`, 9 self-tests. The patched tokenizers-cpp C ABI replayed all 2 268 fixture cases (ids + both decode settings, three tokenizers) with 0 mismatches. Model tokenizer files live under `~/.cache/openinfer/models/` and are pinned by digest in the fixtures. |
 | 2026-12-19 | ADR-006 revised and approved: the tokenizer wraps mlc-ai/tokenizers-cpp (submodule `third_party/tokenizers-cpp`, upstream `c586c52` + fork branch `openinfer`: FFI status codes instead of panics, `encode_fast`, `set_encode_special_tokens`, mutex-guarded handle, committed `Cargo.lock`) instead of a native C++ BPE; parity by construction via the reference's own `tokenizers` 0.21.2 + `onig` pin. Oniguruma dropped from the dependency plan; `step_decode_stream` still ported in C++; §10.4 and M04-T01/M01-T03 updated. |
 | 2026-12-19 | M00-T02 implemented: `reference/harness` generates 64 CPU golden fixtures (`tests/golden`, 10 MB, byte-identical on regeneration) from reference `eab0079` through the public API only; `tools/regen_golden.sh` regenerates and checks; 9 harness self-tests. Q-14: verbatim copies of private reference code, compared with the reference on every run (proposal, awaiting approval). Fixtures record reference quirks the port must decide on (scheduler shutdown and headroom stalls, lenient chat templates, unknown-token dropping); see `tests/golden/README.md`. Pending: real tokenizer fixtures (Q-04, Q-05). |
-| 2026-12-19 | M01-T01 implemented: C++23/CMake 3.28 skeleton — root `CMakeLists.txt`, `cmake/{InfireOptions,InfireWarnings,InfireModules,CheckLayering}.cmake`, 13 empty module libraries with the §11 edges, `apps/infire_server.cc` stub, smoke test, minimal presets (`host-gcc-debug`/`host-gcc-release`, build trees outside the repository). Q-10 answered / ADR-012 approved (C++ at the root, `project(infire)`, namespace `infire::*`, repo OpenInfer). GCC 13 C++23 facts recorded in §14.5 (`__cplusplus == 202100L`, `__cpp_lib_format == 202110L`). Build lessons: CMake 3.28 rejects sourceless STATIC libraries (placeholder TU generated in the build tree); `add_test` needs top-level `enable_testing()`; the configure-time layering audit must read `LINK_LIBRARIES` (`LINK_LIBS` is generate-time only) — negative-tested. |
+| 2026-12-19 | M01-T01 implemented: C++23/CMake 3.28 skeleton — root `CMakeLists.txt`, `cmake/{OpeninferOptions,OpeninferWarnings,OpeninferModules,CheckLayering}.cmake`, 13 empty module libraries with the §11 edges, `apps/openinfer_server.cc` stub, smoke test, minimal presets (`host-gcc-debug`/`host-gcc-release`, build trees outside the repository). Q-10 answered / ADR-012 approved (C++ at the root, `project(openinfer)`, namespace `openinfer::*`, repo OpenInfer). GCC 13 C++23 facts recorded in §14.5 (`__cplusplus == 202100L`, `__cpp_lib_format == 202110L`). Build lessons: CMake 3.28 rejects sourceless STATIC libraries (placeholder TU generated in the build tree); `add_test` needs top-level `enable_testing()`; the configure-time layering audit must read `LINK_LIBRARIES` (`LINK_LIBS` is generate-time only) — negative-tested. |
+| 2026-12-19 | Repository initialised: first commit `a894c21` (roadmap, harness, 79 fixtures, tools, tokenizers-cpp submodule, M01-T01 skeleton); `infire/` registered as a submodule (github.com/divedb/infire @ `eab0079`). Q-10 revised on review: the port's C++ identifiers take `openinfer` — namespace `openinfer::*`, targets `openinfer_<module>`, options `OPENINFER_*`, `project(openinfer)`, `src/openinfer/`, include guards `OPENINFER_<PATH>_H_`, `apps/openinfer_server.cc`. The reference's own names keep `infire` (submodule path, Rust crates, `INFIRE_*` env vars). Both presets re-verified green after the rename; layering audit re-negative-tested. |

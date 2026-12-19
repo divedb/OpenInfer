@@ -10,7 +10,7 @@
       "binaryDir": "$env{HOME}/.cache/openinfer/build/${presetName}",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "INFIRE_ENABLE_CUDA": "OFF"
+        "OPENINFER_ENABLE_CUDA": "OFF"
       }
     },
     {
@@ -21,7 +21,7 @@
       "binaryDir": "$env{HOME}/.cache/openinfer/build/${presetName}",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "INFIRE_ENABLE_CUDA": "OFF"
+        "OPENINFER_ENABLE_CUDA": "OFF"
       }
     }
   ],

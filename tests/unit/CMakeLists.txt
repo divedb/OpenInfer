@@ -3,9 +3,9 @@
 # exercised end to end.
 add_executable(smoke_test smoke_test.cc)
 target_link_libraries(smoke_test
-                      PRIVATE infire_base infire_config infire_model
-                              infire_tokenizer infire_chat infire_engine
-                              infire_scheduler infire_serving)
-infire_target_warnings(smoke_test)
+                      PRIVATE openinfer_base openinfer_config openinfer_model
+                              openinfer_tokenizer openinfer_chat openinfer_engine
+                              openinfer_scheduler openinfer_serving)
+openinfer_target_warnings(smoke_test)
 add_test(NAME smoke_test COMMAND smoke_test)
 set_tests_properties(smoke_test PROPERTIES LABELS "unit")

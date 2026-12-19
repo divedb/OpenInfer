@@ -6,23 +6,23 @@
 #
 # Note: the LINK_LIBS property is only populated at generate time, so it is
 # useless for a configure-time check (learned in M01-T01).
-function(infire_check_layering)
+function(openinfer_check_layering)
   set(_forbidden "")
   foreach(_module IN ITEMS cuda kernels runtime disagg python)
-    if(TARGET infire_${_module})
-      list(APPEND _forbidden "infire_${_module}")
+    if(TARGET openinfer_${_module})
+      list(APPEND _forbidden "openinfer_${_module}")
     endif()
   endforeach()
 
   set(_host_targets "")
-  foreach(_module IN LISTS INFIRE_HOST_MODULES)
-    if(NOT TARGET infire_${_module})
-      message(FATAL_ERROR "layering: host module target infire_${_module} is missing")
+  foreach(_module IN LISTS OPENINFER_HOST_MODULES)
+    if(NOT TARGET openinfer_${_module})
+      message(FATAL_ERROR "layering: host module target openinfer_${_module} is missing")
     endif()
-    list(APPEND _host_targets "infire_${_module}")
+    list(APPEND _host_targets "openinfer_${_module}")
   endforeach()
-  if(TARGET infire_server)
-    list(APPEND _host_targets infire_server)
+  if(TARGET openinfer_server)
+    list(APPEND _host_targets openinfer_server)
   endif()
 
   foreach(_target IN LISTS _host_targets)

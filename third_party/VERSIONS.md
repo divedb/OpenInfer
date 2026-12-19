@@ -5,7 +5,7 @@ Upgrades follow Section 13.6. Licenses are copied under `third_party/LICENSES/`.
 
 | Name | Upstream | Upstream commit | Our branch | License (SPDX) | Purpose | Consumed by | Date | Owner |
 |---|---|---|---|---|---|---|---|---|
-| tokenizers-cpp | https://github.com/mlc-ai/tokenizers-cpp | `c586c52` (v0.1.1-11-gc586c52) | `openinfer` at `4b1f956` | Apache-2.0 | C ABI over the HF Rust `tokenizers` crate; `rust/Cargo.toml` pins `tokenizers = 0.21.2, default-features = false, features = ["onig"]` — the same pin as the reference `infire/` workspace, so encode/decode parity holds by construction (ADR-006) | `tokenizer` module (M04-T01); only `libtokenizers_c.a` and `include/tokenizers_c.h` are used | 2026-12-19 | openinfer |
+| tokenizers-cpp | https://github.com/mlc-ai/tokenizers-cpp | `c586c52` (v0.1.1-11-gc586c52) | `openinfer` at `4b1f956`, pushed to the fork https://github.com/divedb/tokenizers-cpp | Apache-2.0 | C ABI over the HF Rust `tokenizers` crate; `rust/Cargo.toml` pins `tokenizers = 0.21.2, default-features = false, features = ["onig"]` — the same pin as the reference `infire/` workspace, so encode/decode parity holds by construction (ADR-006) | `tokenizer` module (M04-T01); only `libtokenizers_c.a` and `include/tokenizers_c.h` are used | 2026-12-19 | openinfer |
 
 ## tokenizers-cpp notes
 
@@ -20,9 +20,12 @@ Upgrades follow Section 13.6. Licenses are copied under `third_party/LICENSES/`.
   2. `4b1f956` — committed `rust/Cargo.lock` (the upstream `.gitignore`
      excluded it) so the dependency tree is pinned and `cargo vendor` can
      make builds offline.
-- The branch currently exists only in this checkout. Push it to a fork under
-  the project's GitHub org before the first superproject commit that other
-  machines will clone, and record the fork URL here.
+- Fork: https://github.com/divedb/tokenizers-cpp (forked from
+  mlc-ai/tokenizers-cpp). Branch `openinfer` (`4b1f956`) pushed 2026-12-19 and
+  verified fetchable over HTTPS; the superproject's `.gitmodules` points at the
+  fork, so `git submodule update --init` resolves our pinned commits. Pushing
+  from this checkout goes through the `fork` SSH remote
+  (`git@github.com:divedb/tokenizers-cpp.git`); `origin` still tracks upstream.
 - **Nested submodules are not initialised** (`sentencepiece`, `msgpack`):
   they are needed only by the upstream C++ layer, which we do not build. We
   compile the Rust static library with cargo and include `tokenizers_c.h`

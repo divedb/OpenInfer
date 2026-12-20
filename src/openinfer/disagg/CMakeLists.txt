@@ -1,4 +1,4 @@
-# disagg — disaggregated prefill/decode (roadmap §10.12), OPENINFER_ENABLE_DISAGG.
+# disagg — disaggregated prefill/decode, OPENINFER_ENABLE_DISAGG.
 if(NOT OPENINFER_ENABLE_DISAGG)
   return()
 endif()

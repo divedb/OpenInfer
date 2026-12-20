@@ -1,4 +1,4 @@
-# runtime — GPU runtime, layers, pipeline, executor (roadmap §10.9); gated.
+# runtime — GPU runtime, layers, pipeline, executor; gated.
 if(NOT OPENINFER_ENABLE_CUDA)
   return()
 endif()

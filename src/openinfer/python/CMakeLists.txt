@@ -1,4 +1,4 @@
-# python — bindings (roadmap §10.13), OPENINFER_ENABLE_PYTHON.
+# python — bindings, OPENINFER_ENABLE_PYTHON.
 if(NOT OPENINFER_ENABLE_PYTHON)
   return()
 endif()

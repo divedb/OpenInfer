@@ -11,9 +11,9 @@
 #include "absl/strings/str_cat.h"
 #include "minja/minja.hpp"
 
-// M01-T03 third-party smoke test: each approved dependency used once, so a
+// Third-party smoke test: each approved dependency used once, so a
 // configure/link regression in any of them fails here instead of in the
-// milestone that needs it (roadmap M01-T03 deliverable).
+// milestone that needs it.
 
 namespace {
 
@@ -59,7 +59,7 @@ TEST(Minja, RendersTemplate) {
 TEST(CoroHttp, LocalhostRoundTrip) {
 #ifdef OPENINFER_TSAN
   GTEST_SKIP() << "coro_http's coroutine runtime trips TSAN in its own "
-                  "internals; revisit with the M07-T02 serving spike";
+                  "internals; revisit with the serving spike";
 #endif
   using coro_http::coro_http_client;
   using coro_http::coro_http_request;

@@ -6,8 +6,8 @@
 #include "absl/strings/str_cat.h"
 #include "nlohmann/json.hpp"
 
-// M01-T03 benchmark skeleton: proves Google Benchmark links and runs with the
-// other approved libraries. Real suites arrive with their modules (§9).
+// Benchmark skeleton: proves Google Benchmark links and runs with the
+// other approved libraries. Real suites arrive with their modules.
 
 namespace {
 

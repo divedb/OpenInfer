@@ -1,4 +1,4 @@
-# kernels — CUDA sources, compilation, launchers (roadmap §10.8); gated.
+# kernels — CUDA sources, compilation, launchers; gated.
 if(NOT OPENINFER_ENABLE_CUDA)
   return()
 endif()

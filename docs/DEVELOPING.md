@@ -1,7 +1,8 @@
 # Developing OpenInfer
 
 Daily workflow for the C++ tree. The plan of record is `roadmap.md`
-(sections 9, 14); this file is the practical companion.
+(sections 9, 14); this file is the practical companion. The coding rules —
+errors, `CHECK`/`DCHECK`, logging — are in `CODING.md`.
 
 ## Prerequisites
 

@@ -1,4 +1,4 @@
-# The warning profile (roadmap §14.1), applied to project targets only —
+# The warning profile, applied to project targets only —
 # never to third-party subdirectories.
 function(openinfer_target_warnings target)
   if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")

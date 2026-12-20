@@ -1,4 +1,4 @@
-# Sanitizer support (roadmap §14.1/§14.3), driven by OPENINFER_SANITIZER:
+# Sanitizer support, driven by OPENINFER_SANITIZER:
 # none | address | undefined | thread. Host-only presets use these; CUDA
 # builds use ASAN only (the driver produces TSAN false positives).
 #

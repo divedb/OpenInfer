@@ -1,9 +1,9 @@
-# CI (roadmap §14.4, M01-T04; Q-15: GitHub Actions). The stages are thin
+# CI (GitHub Actions). The stages are thin
 # wrappers around tools/ci/*.sh so the pipeline stays CI-agnostic.
 #
 # Host stages run per change; the cuda stage configures inside a CUDA 13
 # container (compilation needs no GPU — kernels go through NVRTC at runtime).
-# GPU stages (gpu-unit, gpu-sm80, multi-gpu, perf) are defined in §14.4 and
+# GPU stages (gpu-unit, gpu-sm80, multi-gpu, perf) stay disabled and
 # activate when self-hosted runners exist.
 name: ci
 

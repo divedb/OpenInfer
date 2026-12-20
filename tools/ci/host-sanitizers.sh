@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CI stage "host-sanitizers" (roadmap §14.4, M01-T04): ASAN+UBSAN+TSAN on the
+# CI stage "host-sanitizers": ASAN+UBSAN+TSAN on the
 # host tests. CI-agnostic — the workflow calls this. Optional arguments
 # select presets (the CI matrix passes one per job); without arguments all
 # three run.

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Ubuntu 24.04 (noble) developer setup for OpenInfer (roadmap M01-T02).
+# Ubuntu 24.04 (noble) developer setup for OpenInfer.
 #
-# Installs the toolchain the roadmap baselines (§14.3/§14.5): GCC 13 (default
+# Installs the baseline toolchain: GCC 13 (default
 # on noble) and Clang 18 with libstdc++, clang-format/clang-tidy 18, ccache,
 # CMake, Ninja and the sanitizer runtime libraries. The Rust toolchain (cargo,
 # for third_party/tokenizers-cpp) and the CUDA toolkit are NOT installed here:
 # cargo comes from https://rustup.rs into ~/.cargo, and CUDA 13 from NVIDIA's
-# repository or a container (M01-T05).
+# repository or a container.
 #
 # Usage: sudo bash tools/dev/setup_ubuntu.sh
 set -euo pipefail

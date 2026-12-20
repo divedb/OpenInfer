@@ -1,6 +1,6 @@
-# M01-T01 smoke test: a plain main (GoogleTest arrives with the third-party
-# milestone M01-T03). It links every host module so the skeleton graph is
-# exercised end to end.
+# Smoke test: a plain main until GoogleTest arrives with the third-party
+# milestone. It links every host module so the skeleton graph is exercised
+# end to end.
 add_executable(smoke_test smoke_test.cc)
 target_link_libraries(smoke_test
                       PRIVATE openinfer_base openinfer_config openinfer_model
@@ -11,7 +11,7 @@ openinfer_target_sanitizers(smoke_test)
 add_test(NAME smoke_test COMMAND smoke_test)
 set_tests_properties(smoke_test PROPERTIES LABELS "unit")
 
-# M01-T03 third-party smoke: one use of each approved dependency (§12).
+# Third-party smoke: one use of each approved dependency.
 add_executable(third_party_smoke_test third_party_smoke_test.cc)
 target_link_libraries(third_party_smoke_test
                       PRIVATE GTest::gtest_main
@@ -23,10 +23,14 @@ target_link_libraries(third_party_smoke_test
 openinfer_target_warnings(third_party_smoke_test)
 openinfer_target_sanitizers(third_party_smoke_test)
 if(OPENINFER_SANITIZER STREQUAL "thread")
-  # The TSAN scope is our own concurrency code (roadmap §14.3);
-  # yalantinglibs' coroutine runtime reports races in its own shutdown path
-  # (seen in M01-T03). The M07-T02 serving spike re-evaluates.
+  # The TSAN scope is our own concurrency code; yalantinglibs' coroutine
+  # runtime reports races in its own shutdown path. The serving spike
+  # re-evaluates.
   target_compile_definitions(third_party_smoke_test PRIVATE OPENINFER_TSAN=1)
 endif()
 add_test(NAME third_party_smoke_test COMMAND third_party_smoke_test)
 set_tests_properties(third_party_smoke_test PROPERTIES LABELS "unit")
+
+# Module test directories (tests/unit/<module>/...), registered through
+# openinfer_add_unit_test().
+add_subdirectory(base)

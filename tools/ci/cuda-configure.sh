@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CI stage "cuda-build" (roadmap §14.4, M01-T04), configure-only for now: the
+# CI stage "cuda-build", configure-only for now: the
 # CUDA-facing modules are still sourceless, so a full compile would prove
 # nothing beyond configuration. Runs inside a CUDA 13 container (no GPU
 # needed). CI-agnostic — the workflow calls this.

@@ -45,7 +45,7 @@
     {
       "name": "host-clang-debug",
       "displayName": "Host only / Clang 18 / Debug",
-      "description": "libstdc++ (no libc++ requirement, roadmap 14.5).",
+      "description": "libstdc++ (no libc++ requirement).",
       "inherits": "base-host-clang",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
     },
@@ -80,7 +80,7 @@
     {
       "name": "cuda-gcc-relwithdebinfo",
       "displayName": "CUDA / GCC / RelWithDebInfo",
-      "description": "Requires a CUDA 13 toolkit (M01-T05); the modules stay sourceless until then.",
+      "description": "Requires a CUDA 13 toolkit; the modules stay sourceless until then.",
       "inherits": "base-gcc",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
@@ -102,7 +102,7 @@
     {
       "name": "cuda-dev-sm80",
       "displayName": "CUDA / GCC / RelWithDebInfo / SM80 dev",
-      "description": "Development switches for SM 8.0/8.6/8.9: experimental SM80 kernels plus the disaggregation test profile (ADRs 014/015).",
+      "description": "Development switches for SM 8.0/8.6/8.9: experimental SM80 kernels plus the disaggregation test profile.",
       "inherits": "base-gcc",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",

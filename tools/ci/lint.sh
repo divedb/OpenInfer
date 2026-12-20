@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# CI stage "lint" (roadmap §14.4, M01-T04): format, static analysis, frozen
-# reference and submodule status. CI-agnostic — the workflow calls this.
+# CI stage "lint": format, static analysis, frozen reference and submodule
+# status. CI-agnostic — the workflow calls this.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"

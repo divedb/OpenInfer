@@ -1,4 +1,4 @@
-# cuda — CUDA platform RAII layer (roadmap §10.7); gated on the toolkit.
+# cuda — CUDA platform RAII layer; gated on the toolkit.
 if(NOT OPENINFER_ENABLE_CUDA)
   return()
 endif()

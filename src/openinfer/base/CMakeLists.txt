@@ -1,2 +1,10 @@
-# base — foundational utilities (roadmap §10.1). Sources land in M02.
-openinfer_add_module_library(base)
+# base — foundational utilities: status propagation macros and process
+# logging.
+openinfer_add_module_library(base logging.cc)
+# The public headers include Abseil's status, log and check headers, so every
+# consumer of openinfer_base inherits them.
+target_link_libraries(openinfer_base
+                      PUBLIC absl::base absl::check absl::log absl::log_globals
+                             absl::log_initialize absl::status
+                             absl::status_builder absl::status_macros
+                             absl::statusor absl::strings)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerates or checks tests/golden with reference/harness (roadmap M00-T02).
+# Regenerates or checks tests/golden with reference/harness.
 #
 #   tools/regen_golden.sh                      regenerate tests/golden
 #   tools/regen_golden.sh --check              fail unless tests/golden equals a regeneration

@@ -1,5 +1,4 @@
-# FindNCCL — locate the NCCL library (roadmap §12.2: system/vendor, never a
-# submodule). Hints: the NCCL_HOME / NCCL_ROOT variables or environment, then
+# FindNCCL — locate the NCCL library (system/vendor, never a submodule). Hints: the NCCL_HOME / NCCL_ROOT variables or environment, then
 # the default system locations (the CUDA toolkit's directory is covered by
 # the standard prefixes).
 #

@@ -13,3 +13,9 @@ target_link_libraries(base_dynamic_bitset_bench
                       PRIVATE benchmark::benchmark openinfer_base)
 openinfer_target_warnings(base_dynamic_bitset_bench)
 openinfer_target_sanitizers(base_dynamic_bitset_bench)
+
+add_executable(base_chacha_rng_bench base_chacha_rng_bench.cc)
+target_link_libraries(base_chacha_rng_bench
+                      PRIVATE benchmark::benchmark openinfer_base)
+openinfer_target_warnings(base_chacha_rng_bench)
+openinfer_target_sanitizers(base_chacha_rng_bench)

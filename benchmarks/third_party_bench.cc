@@ -6,9 +6,6 @@
 #include "absl/strings/str_cat.h"
 #include "nlohmann/json.hpp"
 
-// Benchmark skeleton: proves Google Benchmark links and runs with the
-// other approved libraries. Real suites arrive with their modules.
-
 namespace {
 
 void StatusOrLoop(benchmark::State& state) {

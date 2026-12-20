@@ -12,7 +12,7 @@ pinned commits and upgrade policy live in `third_party/VERSIONS.md`
 | CLI11 | BSD-3-Clause | command-line parsing |
 | nlohmann/json | MIT | JSON handling |
 | minja | MIT | chat-template Jinja engine |
-| yalantinglibs | Apache-2.0 (NOTICE included) | coro_http server/client; its bundled async_simple coroutines in `base` |
+| yalantinglibs | Apache-2.0 (NOTICE included) | coro_http server/client; bundled async_simple coroutines and Asio channels in `base` |
 | mlc-ai/tokenizers-cpp (our fork) | Apache-2.0 | tokenizer C ABI |
 | Rust crates via tokenizers-cpp | per crate | see `third_party/tokenizers-cpp/rust/vendor/<crate>/` (vendored sources carry their license texts; collected by `cargo vendor`) |
 

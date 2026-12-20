@@ -56,9 +56,8 @@ target_compile_features(openinfer_coro_http INTERFACE cxx_std_20)
 target_link_libraries(openinfer_coro_http INTERFACE Threads::Threads)
 
 # --- async_simple (Apache-2.0, bundled in yalantinglibs) — coroutines -------
-# Header-only use of the executor and Lazy coroutine headers, without the rest
-# of yalantinglibs: base's channels suspend async_simple coroutines and resume
-# them on their executor.
+# The bundled include directory also supplies Asio's concurrent_channel.
+# Base can use both sets of headers without pulling in the HTTP server.
 add_library(openinfer_async_simple INTERFACE)
 add_library(openinfer::async_simple ALIAS openinfer_async_simple)
 target_include_directories(openinfer_async_simple SYSTEM INTERFACE

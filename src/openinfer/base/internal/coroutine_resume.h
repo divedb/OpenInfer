@@ -1,11 +1,3 @@
-// Resuming a suspended coroutine on the executor it was awaited from, shared
-// by the channels in base.
-//
-// The coroutine types come from async_simple's compatibility header, never
-// from <coroutine>: with Clang and libstdc++ that header defines its own
-// std::coroutine_handle, which collides with libstdc++'s in the same
-// translation unit. With GCC it includes <coroutine> itself.
-
 #ifndef OPENINFER_BASE_INTERNAL_COROUTINE_RESUME_H_
 #define OPENINFER_BASE_INTERNAL_COROUTINE_RESUME_H_
 

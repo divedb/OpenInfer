@@ -1,6 +1,3 @@
-// DynamicBitset hot paths: the first-free search and the aligned range
-// probe the KV page manager runs on every reservation.
-
 #include <benchmark/benchmark.h>
 
 #include <cstddef>

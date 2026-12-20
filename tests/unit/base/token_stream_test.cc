@@ -1,6 +1,4 @@
-// TokenStream: ordering, both closure directions, executor-posted and inline
-// wake-ups of the awaiting consumer, the single-consumer contract, and a
-// producer/consumer stress run for TSAN.
+#include "openinfer/base/token_stream.h"
 
 #include <gtest/gtest.h>
 
@@ -15,7 +13,6 @@
 #include "absl/synchronization/notification.h"
 #include "async_simple/Try.h"
 #include "async_simple/coro/Lazy.h"
-#include "openinfer/base/token_stream.h"
 #include "test_executors.h"
 
 namespace openinfer::base {

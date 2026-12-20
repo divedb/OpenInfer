@@ -1,7 +1,3 @@
-// BFloat16 against the reference's `half::bf16`: f32 -> bf16 vectors, the
-// widening and round trip of all 2^16 patterns, and the comparison matrix,
-// from tests/golden/bf16/half_bf16.json.
-
 #include <gtest/gtest.h>
 
 #include <bit>

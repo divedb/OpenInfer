@@ -1,6 +1,3 @@
-// async_simple executors for channel tests: a manual one whose scheduled
-// work runs only when the test asks, and a single worker thread.
-
 #ifndef OPENINFER_TESTS_UNIT_BASE_TEST_EXECUTORS_H_
 #define OPENINFER_TESTS_UNIT_BASE_TEST_EXECUTORS_H_
 

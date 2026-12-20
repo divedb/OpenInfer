@@ -19,6 +19,19 @@ which also owns formatting (`.clang-format`).
 
 ## Documentation comments
 
+### File openings
+
+Omit introductory comments that summarise a file, module, test suite or
+benchmark. This applies both before and after the includes. Start headers
+with their include guard and source files with their includes. Keep required
+licence, copyright and attribution notices.
+
+Put API contracts on the declarations they describe. Keep implementation
+notes next to the code they explain. For example, document bfloat16 rounding
+and conversion guarantees on `BFloat16` itself.
+
+### Public declarations
+
 Public declarations carry `///` Doxygen blocks — the counterpart of the
 reference's Rust `///` doc comments, where a summary line is followed by
 `# Arguments`, `# Returns` and `# Panics` sections. The Doxygen commands play
@@ -47,9 +60,6 @@ Rules:
   for parameterless functions. Name constraints and units, not types.
 - **`\return ...` on every non-void function**, including error behaviour of
   `absl::StatusOr` returns. Void functions omit it.
-- **No file-doc blocks**: the comment at the top of a header, like the one at
-  the top of a `.cc` or a test, is a plain `//` note about the module. `///`
-  is reserved for declarations.
 - **Per-enumerator `///` notes** when a variant is more than its name.
 - **Describe the contract, not the implementation**: preconditions, ownership,
   thread safety, error conditions. How it works belongs in the `.cc`, in `//`
@@ -57,8 +67,8 @@ Rules:
 - **A definition does not repeat the doc comment** of its declaration.
 - **Macros use the same `///` blocks**; `\param` does not apply to them, so
   name the arguments in the prose.
-- **Everything else stays `//`**: implementation notes, inline comments,
-  file headers. Never mix `///` and `//` in one block.
+- Use `//` for implementation notes and inline comments. Never mix `///`
+  and `//` in one block.
 - **No roadmap references**: comments in code, tests and build files never
   cite the roadmap — no task IDs, section numbers, ADR/CC/Q/FR identifiers.
   The roadmap is planning metadata; it lives in `roadmap.md` and `docs/`,
@@ -221,9 +231,10 @@ Coroutine code uses async_simple (bundled with yalantinglibs, linked through
 ### Layout and names
 
 - Use GoogleTest. Put unit tests in
-  `tests/unit/<module>/<module>_<subject>_test.cc`. Register one executable
-  per subject with `openinfer_add_unit_test(<module>_<subject>_test ...)`
-  under the `unit` CTest label.
+  `tests/unit/<module>/<subject>_test.cc`. Register one executable
+  per subject with `openinfer_add_unit_test(<subject>_test ...)`
+  under the `unit` CTest label. CMake prefixes target and test names with
+  `<module>_` to keep them unique.
 - Put tests that replay the reference's golden fixtures in
   `tests/differential/<module>_<subject>_golden_test.cc` and register them
   with `openinfer_add_differential_test(...)` under the `differential`
@@ -288,4 +299,4 @@ TEST(AssignOrReturnTest, MovesNoncopyableValue) {
 - Register an `absl::LogSink` to inspect dispatched messages and remove it
   before destruction. The build excludes `absl::ScopedMockLog`. Keep checks
   of actual stderr and process exit codes in a separate executable, as in
-  `tests/unit/base/base_logging_stderr_test.cc`.
+  `tests/unit/base/logging_stderr_test.cc`.

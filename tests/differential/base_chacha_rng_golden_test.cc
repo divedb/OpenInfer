@@ -1,8 +1,3 @@
-// ChaCha20Rng and RandomRangeInclusiveF32 against the reference's
-// rand_chacha 0.9 / rand 0.9 streams in tests/golden/rng/chacha20.json:
-// seed expansion, 10 000 sampler draws per seed, raw words and u64 values,
-// word skipping, byte fills and explicit keys.
-
 #include <gtest/gtest.h>
 
 #include <algorithm>

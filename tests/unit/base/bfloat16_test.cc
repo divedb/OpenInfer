@@ -1,5 +1,4 @@
-// BFloat16: exhaustive widening and round trips over all 2^16 patterns,
-// rounding at the tie and overflow edges, NaN handling and comparisons.
+#include "openinfer/base/bfloat16.h"
 
 #include <gtest/gtest.h>
 
@@ -7,8 +6,6 @@
 #include <compare>
 #include <cstdint>
 #include <limits>
-
-#include "openinfer/base/bfloat16.h"
 
 namespace openinfer::base {
 namespace {

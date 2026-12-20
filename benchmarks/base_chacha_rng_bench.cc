@@ -1,6 +1,3 @@
-// ChaCha20Rng throughput (the sampler draws one word per token row) and the
-// cost of resuming a stream at a word position.
-
 #include <benchmark/benchmark.h>
 
 #include <cstdint>

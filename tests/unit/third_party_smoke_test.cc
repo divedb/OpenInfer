@@ -11,10 +11,6 @@
 #include "absl/strings/str_cat.h"
 #include "minja/minja.hpp"
 
-// Third-party smoke test: each approved dependency used once, so a
-// configure/link regression in any of them fails here instead of in the
-// milestone that needs it.
-
 namespace {
 
 TEST(Abl, StatusOrRoundTrip) {  // NOLINT

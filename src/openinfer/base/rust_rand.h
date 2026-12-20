@@ -1,6 +1,3 @@
-// Sampling on top of ChaCha20Rng with the algorithms of the Rust `rand` 0.9
-// crate, so seeded requests draw the reference's values.
-
 #ifndef OPENINFER_BASE_RUST_RAND_H_
 #define OPENINFER_BASE_RUST_RAND_H_
 

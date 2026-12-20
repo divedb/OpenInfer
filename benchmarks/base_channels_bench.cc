@@ -1,7 +1,3 @@
-// Channel latency: an uncontended send/receive pair on one thread, and a
-// round trip between two threads through blocking sends and receives (the
-// admission path), plus TokenStream push/take.
-
 #include <benchmark/benchmark.h>
 
 #include <cstdint>
@@ -14,12 +10,12 @@ namespace openinfer::base {
 namespace {
 
 void BM_BoundedQueueTrySendTryRecv(benchmark::State& state) {
-  auto [sender, receiver] = BoundedQueue<std::uint64_t>::Create(256);
+  BoundedQueue<std::uint64_t> queue(256);
   std::uint64_t value = 0;
 
   for ([[maybe_unused]] auto _ : state) {
-    benchmark::DoNotOptimize(sender.TrySend(value++));
-    benchmark::DoNotOptimize(receiver.TryRecv());
+    benchmark::DoNotOptimize(queue.TrySend(value++));
+    benchmark::DoNotOptimize(queue.TryRecv());
   }
 }
 BENCHMARK(BM_BoundedQueueTrySendTryRecv);
@@ -27,26 +23,27 @@ BENCHMARK(BM_BoundedQueueTrySendTryRecv);
 // One iteration: main sends a value, the echo thread receives it and sends
 // it back on a second queue.
 void BM_BoundedQueueRoundTripBetweenThreads(benchmark::State& state) {
-  auto [to_echo, echo_in] = BoundedQueue<std::uint64_t>::Create(256);
-  auto [echo_out, from_echo] = BoundedQueue<std::uint64_t>::Create(256);
-  std::thread echo(
-      [in = std::move(echo_in), out = std::move(echo_out)]() mutable {
-        while (auto value = in.Recv()) {
-          if (!out.BlockingSend(*value).ok()) {
-            return;
-          }
-        }
-      });
+  BoundedQueue<std::uint64_t> to_echo(256);
+  BoundedQueue<std::uint64_t> from_echo(256);
+  std::thread echo([&] {
+    while (auto value = to_echo.Recv()) {
+      if (!from_echo.TrySend(*value).ok()) {
+        break;
+      }
+    }
+    from_echo.Close();
+  });
   std::uint64_t value = 0;
 
   for ([[maybe_unused]] auto _ : state) {
-    if (!to_echo.BlockingSend(value++).ok()) {
-      state.SkipWithError("echo queue closed");
+    // Only one round trip is in flight, so both sends have space.
+    if (!to_echo.TrySend(value).ok() || from_echo.Recv() != value) {
+      state.SkipWithError("echo round trip failed");
       break;
     }
-    benchmark::DoNotOptimize(from_echo.Recv());
+    ++value;
   }
-  { [[maybe_unused]] const auto gone = std::move(to_echo); }
+  to_echo.Close();
   echo.join();
 }
 BENCHMARK(BM_BoundedQueueRoundTripBetweenThreads)->UseRealTime();

@@ -1,9 +1,11 @@
-# Registers a GoogleTest executable `name`, built from `<name>.cc` in the
+# Registers `<module>_<subject>` from `<subject>.cc` in the
 # current directory, under the `unit` ctest label. Further arguments
 # are linked PRIVATE. The warning profile and the sanitizer flags apply as for
 # module targets. Defined before the subdirectories so that they inherit it.
-function(openinfer_add_unit_test name)
-  add_executable(${name} ${name}.cc)
+function(openinfer_add_unit_test subject)
+  get_filename_component(module "${CMAKE_CURRENT_SOURCE_DIR}" NAME)
+  set(name "${module}_${subject}")
+  add_executable(${name} ${subject}.cc)
   target_link_libraries(${name} PRIVATE GTest::gtest_main ${ARGN})
   openinfer_target_warnings(${name})
   openinfer_target_sanitizers(${name})

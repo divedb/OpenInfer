@@ -1,3 +1,5 @@
+#include "openinfer/base/logging.h"
+
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -12,7 +14,6 @@
 #include "absl/log/log_sink.h"
 #include "absl/log/log_sink_registry.h"
 #include "absl/status/status.h"
-#include "openinfer/base/logging.h"
 
 namespace openinfer::base {
 namespace {

@@ -2,10 +2,6 @@
 #include <format>
 #include <string>
 
-// Smoke test: verifies the toolchain really delivers C++23 (language mode
-// plus <format> per the compiler baseline) and, through
-// tests/unit/CMakeLists.txt, that every host module library links.
-//
 // GCC 13 reports __cplusplus == 202100L in C++23 mode (202302L only from GCC
 // 14); Clang reports 202302L. Both compilers report below 202100L in C++20
 // mode, so that is the portable mode check.

@@ -1,6 +1,3 @@
-// The per-request token channel from the model thread to the request's
-// handler: tokio's `unbounded_channel` as the reference uses it.
-
 #ifndef OPENINFER_BASE_TOKEN_STREAM_H_
 #define OPENINFER_BASE_TOKEN_STREAM_H_
 

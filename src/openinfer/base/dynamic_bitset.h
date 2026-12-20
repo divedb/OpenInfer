@@ -1,5 +1,3 @@
-// A runtime-sized bitset for slot and page occupancy maps.
-
 #ifndef OPENINFER_BASE_DYNAMIC_BITSET_H_
 #define OPENINFER_BASE_DYNAMIC_BITSET_H_
 

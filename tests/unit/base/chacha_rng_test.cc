@@ -1,6 +1,4 @@
-// ChaCha20Rng and RandomRangeInclusiveF32 without the golden fixtures: the
-// published ChaCha20 keystream, word positions, buffer-boundary behaviour of
-// NextU64 and FillBytes, OS seeding and the float range contract.
+#include "openinfer/base/chacha_rng.h"
 
 #include <gtest/gtest.h>
 
@@ -12,7 +10,6 @@
 #include <vector>
 
 #include "absl/numeric/int128.h"
-#include "openinfer/base/chacha_rng.h"
 #include "openinfer/base/rust_rand.h"
 
 namespace openinfer::base {

@@ -1,5 +1,4 @@
-// DynamicBitset: edge sizes, the operations the KV page manager uses, and a
-// randomized comparison against a std::vector<bool> model.
+#include "openinfer/base/dynamic_bitset.h"
 
 #include <gtest/gtest.h>
 
@@ -10,8 +9,6 @@
 #include <optional>
 #include <random>
 #include <vector>
-
-#include "openinfer/base/dynamic_bitset.h"
 
 namespace openinfer::base {
 namespace {

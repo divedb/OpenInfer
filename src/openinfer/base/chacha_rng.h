@@ -1,6 +1,3 @@
-// ChaCha20 random number generator, word-for-word compatible with the Rust
-// `rand_chacha` 0.9 `ChaCha20Rng` that seeds the reference's samplers.
-
 #ifndef OPENINFER_BASE_CHACHA_RNG_H_
 #define OPENINFER_BASE_CHACHA_RNG_H_
 

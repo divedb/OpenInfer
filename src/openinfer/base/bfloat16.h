@@ -1,6 +1,3 @@
-// Host bfloat16: the storage type of bf16 model tensors and logits, with
-// conversions bit-identical to the Rust `half` crate the reference uses.
-
 #ifndef OPENINFER_BASE_BFLOAT16_H_
 #define OPENINFER_BASE_BFLOAT16_H_
 

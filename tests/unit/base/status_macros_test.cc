@@ -1,3 +1,5 @@
+#include "openinfer/base/status_macros.h"
+
 #include <gtest/gtest.h>
 
 #include <cstddef>
@@ -9,7 +11,6 @@
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/cord.h"
-#include "openinfer/base/status_macros.h"
 
 namespace openinfer::base {
 namespace {

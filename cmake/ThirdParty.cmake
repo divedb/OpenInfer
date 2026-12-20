@@ -18,13 +18,13 @@ add_subdirectory("${THIRD_PARTY_DIR}/nlohmann_json" EXCLUDE_FROM_ALL SYSTEM)
 # --- Abseil (Apache-2.0) — status, sync, containers, logging ---------------
 set(ABSL_ENABLE_TESTING OFF CACHE INTERNAL "")
 set(ABSL_INSTALL OFF CACHE INTERNAL "")
-# Under TSAN Abseil must be instrumented too: absl::Mutex synchronizes in
-# mutex.cc, and without the flag the sanitizer cannot see its lock and unlock
-# and reports every access it protects as a race. The flag is scoped to the
-# Abseil subdirectory; project targets get theirs from Sanitizers.cmake.
+# ASan changes the layout of Swiss tables and their iterators. Abseil and
+# its callers must agree on that layout. TSan needs to see the lock and
+# unlock operations in Abseil's mutex.cc.
 block()
-  if(OPENINFER_SANITIZER STREQUAL "thread")
-    string(APPEND CMAKE_CXX_FLAGS " -fsanitize=thread")
+  if(OPENINFER_SANITIZER STREQUAL "address" OR
+     OPENINFER_SANITIZER STREQUAL "thread")
+    string(APPEND CMAKE_CXX_FLAGS " -fsanitize=${OPENINFER_SANITIZER}")
   endif()
   add_subdirectory("${THIRD_PARTY_DIR}/abseil-cpp" EXCLUDE_FROM_ALL SYSTEM)
 endblock()

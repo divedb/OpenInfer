@@ -1,0 +1,42 @@
+{
+  "lm_head": {
+    "weight": "U8 [3]"
+  },
+  "model": {
+    "embed_tokens": {
+      "weight": "BF16 [64, 96]"
+    },
+    "layers": {
+      "0": {
+        "self_attn": {
+          "q_proj": {
+            "weight": "BF16 [4, 4]"
+          }
+        }
+      },
+      "10": {
+        "self_attn": {
+          "q_proj": {
+            "weight": "BF16 [4, 4]"
+          }
+        }
+      },
+      "2": {
+        "mlp": {
+          "experts": {
+            "gate_up_proj": "BF16 [2, 8, 4]"
+          }
+        },
+        "self_attn": {
+          "q_norm": {
+            "weight": "F32 [4]"
+          }
+        }
+      }
+    },
+    "norm": {
+      "weight": "BF16 [4]"
+    }
+  },
+  "scalar": "U64 []"
+}

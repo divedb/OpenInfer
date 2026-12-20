@@ -7,6 +7,8 @@ function(openinfer_add_unit_test subject)
   set(name "${module}_${subject}")
   add_executable(${name} ${subject}.cc)
   target_link_libraries(${name} PRIVATE GTest::gtest_main ${ARGN})
+  # Shared test helpers: "support/<file>.h".
+  target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/tests")
   openinfer_target_warnings(${name})
   openinfer_target_sanitizers(${name})
   add_test(NAME ${name} COMMAND ${name})
@@ -16,13 +18,16 @@ endfunction()
 
 # Registers a GoogleTest executable `name`, built from `<name>.cc` in the
 # current directory, under the `differential` ctest label. The test reads the
-# golden fixtures from the directory in OPENINFER_GOLDEN_DIR. Further arguments
-# are linked PRIVATE.
+# reference's golden fixtures from OPENINFER_GOLDEN_DIR and the pinned Qwen
+# fixtures from OPENINFER_QWEN_DIR. Further arguments are linked PRIVATE.
 function(openinfer_add_differential_test name)
   add_executable(${name} ${name}.cc)
   target_link_libraries(${name} PRIVATE GTest::gtest_main ${ARGN})
+  target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/tests")
   target_compile_definitions(${name} PRIVATE
-                             OPENINFER_GOLDEN_DIR="${PROJECT_SOURCE_DIR}/tests/golden")
+                             OPENINFER_GOLDEN_DIR="${PROJECT_SOURCE_DIR}/tests/golden"
+                             OPENINFER_QWEN_DIR="${PROJECT_SOURCE_DIR}/tests/qwen"
+                             OPENINFER_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests/data")
   openinfer_target_warnings(${name})
   openinfer_target_sanitizers(${name})
   add_test(NAME ${name} COMMAND ${name})

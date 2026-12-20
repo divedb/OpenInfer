@@ -1,0 +1,33 @@
+{
+  "schema": "openinfer.qwen.tolerances/1",
+  "semantics": {
+    "status": "Predeclared before any GPU run, as the testing strategy requires; tighten per checkpoint once the first Transformers baselines exist, never loosen after seeing a failure without a recorded reason.",
+    "top1_agreement_min": "Teacher-forced: fraction of decided steps (baseline top-2 margin >= near_tie_margin) whose top-1 token matches.",
+    "near_tie_margin": "Teacher-forced: logprob gap below which a step is a near tie and excluded from top-1 agreement.",
+    "target_logprob_max_abs": "Teacher-forced: largest |logprob difference| of the forced token.",
+    "topk_logprob_max_abs": "Teacher-forced: largest |logprob difference| over tokens present in both top-k lists.",
+    "greedy_min_prefix_fraction": "Greedy: matched tokens over baseline tokens, summed over cases. Divergences are explained against the teacher-forced run.",
+    "sampling_max_tvd": "Sampled: largest total variation distance between first-token empirical distributions.",
+    "sampling_min_samples": "Sampled: minimum seeds per case for the distance to be meaningful."
+  },
+  "default": {
+    "top1_agreement_min": 0.99,
+    "near_tie_margin": 0.05,
+    "target_logprob_max_abs": 0.25,
+    "topk_logprob_max_abs": 0.25,
+    "greedy_min_prefix_fraction": 0.9,
+    "sampling_max_tvd": 0.06,
+    "sampling_min_samples": 1000
+  },
+  "checkpoints": {
+    "qwen3_5_35b_a3b": {},
+    "qwen3_6_35b_a3b": {},
+    "qwen3_5_122b_a10b": {},
+    "qwen3_30b_a3b": {},
+    "qwen3_235b_a22b": {},
+    "qwen3_4b": {},
+    "qwen3_8b": {},
+    "qwen3_14b": {},
+    "qwen3_32b": {}
+  }
+}

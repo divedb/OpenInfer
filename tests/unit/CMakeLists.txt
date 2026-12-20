@@ -34,3 +34,5 @@ set_tests_properties(third_party_smoke_test PROPERTIES LABELS "unit")
 # Module test directories (tests/unit/<module>/...), registered through
 # openinfer_add_unit_test().
 add_subdirectory(base)
+add_subdirectory(config)
+add_subdirectory(model)

@@ -1,0 +1,350 @@
+{
+  "schema": "openinfer.qwen.meta/1",
+  "semantics": {
+    "files": "SHA-256 and size of each pinned metadata file, as ModelScope lists them for the revision and as verified on download.",
+    "shards": "Every *.safetensors file of the revision: size, header length and the SHA-256 of the header JSON bytes, read by range request.",
+    "chat_template": "`effective` is the template a bundle uses (chat_template.jinja before tokenizer_config.json); `sources` lists every place one was found.",
+    "layers": "Per-layer mixer and FFN kind derived from the HF config rules for the model type.",
+    "state": "Per-sequence state the runtime must budget: paged KV for full attention, convolution history and recurrent state for linear attention.",
+    "topologies": "TP/PP pairs whose sharded dimensions divide evenly; admissible, not validated on hardware."
+  },
+  "checkpoint": {
+    "name": "qwen3_5_35b_a3b",
+    "modelscope": "Qwen/Qwen3.5-35B-A3B",
+    "huggingface": "Qwen/Qwen3.5-35B-A3B",
+    "revision": "3e8ec0f941cd8e325362234e92d46e6b74d9bb01",
+    "milestone": "M11"
+  },
+  "files": {
+    "chat_template.jinja": {
+      "bytes": 7756,
+      "sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715"
+    },
+    "config.json": {
+      "bytes": 3544,
+      "sha256": "5e4d7f74fec2f360eb9cfbfcd6ec0c4c76e684d3a11caaed259d9fd9bfbc7944"
+    },
+    "generation_config.json": {
+      "bytes": 244,
+      "sha256": "4f25002776b741773666203dcea8f54619f177ace3ae483d311102092a4658e0"
+    },
+    "model.safetensors.index.json": {
+      "bytes": 187463,
+      "sha256": "d8d0b7ca4e61ae107e3e87a3ff21136b3ac7c789e64bb24267227ca804e04205"
+    },
+    "tokenizer.json": {
+      "bytes": 12807982,
+      "sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"
+    },
+    "tokenizer_config.json": {
+      "bytes": 16710,
+      "sha256": "316230d6a809701f4db5ea8f8fc862bc3a6f3229c937c174e674ff3ca0a64ac8"
+    }
+  },
+  "model": {
+    "architectures": [
+      "Qwen3_5MoeForConditionalGeneration"
+    ],
+    "model_type": "qwen3_5_moe",
+    "text_model_type": "qwen3_5_moe_text",
+    "dtype": "bfloat16",
+    "tensor_dtypes": {
+      "BF16": 1751,
+      "F32": 60
+    },
+    "tensors": 1811,
+    "text_tensors": 693,
+    "weight_bytes": 71903655008,
+    "tie_word_embeddings": false
+  },
+  "shards": [
+    {
+      "file": "model.safetensors-00001-of-00014.safetensors",
+      "bytes": 5368709816,
+      "header_bytes": 688,
+      "header_sha256": "a9e64954690c4c0ad5f2e3c0a7fc6aa6de664ede4d131a89159644ce69108097",
+      "tensors": 5
+    },
+    {
+      "file": "model.safetensors-00002-of-00014.safetensors",
+      "bytes": 5368709808,
+      "header_bytes": 680,
+      "header_sha256": "f2946c1b7f76e805e9c65b3f36668c5a66e667df847cf2711f75fcf8cad62a86",
+      "tensors": 5
+    },
+    {
+      "file": "model.safetensors-00003-of-00014.safetensors",
+      "bytes": 5368709808,
+      "header_bytes": 680,
+      "header_sha256": "c4869b957409a99ea645d3a142f6db52f5234175ef95daea82630c4f4b5e4f92",
+      "tensors": 5
+    },
+    {
+      "file": "model.safetensors-00004-of-00014.safetensors",
+      "bytes": 5368709816,
+      "header_bytes": 688,
+      "header_sha256": "cdee7b53ce364dec3dae03a8a05243fbc781617b8da89144ccc6994ede0fcf00",
+      "tensors": 5
+    },
+    {
+      "file": "model.safetensors-00005-of-00014.safetensors",
+      "bytes": 5368709816,
+      "header_bytes": 688,
+      "header_sha256": "622e146b35670d3299b837bd12cb88a833dcb67e8458eb4adefd029856e6ac99",
+      "tensors": 5
+    },
+    {
+      "file": "model.safetensors-00006-of-00014.safetensors",
+      "bytes": 5368709816,
+      "header_bytes": 688,
+      "header_sha256": "29b1d47c04f7ba5d0db2cc3f1f5c5da1734458c9827718dc3431b73e6351d6e4",
+      "tensors": 5
+    },
+    {
+      "file": "model.safetensors-00007-of-00014.safetensors",
+      "bytes": 5368709808,
+      "header_bytes": 680,
+      "header_sha256": "4d3ea421051e6e223e1e11649e1b0356b8ffedb5fe8bc2f9576c5f4d0ccb25cb",
+      "tensors": 5
+    },
+    {
+      "file": "model.safetensors-00008-of-00014.safetensors",
+      "bytes": 5368709808,
+      "header_bytes": 680,
+      "header_sha256": "571c32bb9b8498dafe1158145f209f8feb16e422e0f3fb4275de46d4cd00f4ac",
+      "tensors": 5
+    },
+    {
+      "file": "model.safetensors-00009-of-00014.safetensors",
+      "bytes": 5255463936,
+      "header_bytes": 1016,
+      "header_sha256": "584efa83d5ef219e516ff08e22ab6f7a6e35caaccbfb203746ce58415437b637",
+      "tensors": 8
+    },
+    {
+      "file": "model.safetensors-00010-of-00014.safetensors",
+      "bytes": 5368710456,
+      "header_bytes": 1328,
+      "header_sha256": "a64decc0f44288bb357f0c9cfd420377dc2b5ee9e52dbeb286b97e6077374326",
+      "tensors": 10
+    },
+    {
+      "file": "model.safetensors-00011-of-00014.safetensors",
+      "bytes": 5368710464,
+      "header_bytes": 1336,
+      "header_sha256": "a58e8b0b974f0f414c39f08f4d250eee5e0c419eedf3b2d6aee2a50a3bc54408",
+      "tensors": 10
+    },
+    {
+      "file": "model.safetensors-00012-of-00014.safetensors",
+      "bytes": 5368710456,
+      "header_bytes": 1328,
+      "header_sha256": "05cb22d118a5fc2c655dc7c686617c20a9d770c4fcd9e4ee663524af813a09a2",
+      "tensors": 10
+    },
+    {
+      "file": "model.safetensors-00013-of-00014.safetensors",
+      "bytes": 5367839544,
+      "header_bytes": 23344,
+      "header_sha256": "5d7fb10af28ff02acfa88a1e623ccb41b360e442ff2bddeefa131a71235da416",
+      "tensors": 178
+    },
+    {
+      "file": "model.safetensors-00014-of-00014.safetensors",
+      "bytes": 2224764664,
+      "header_bytes": 189072,
+      "header_sha256": "091eaab7a7dd4059a782c2fed3e4c3942546ef4803f9be95ff14bf63bc33c59d",
+      "tensors": 1555
+    }
+  ],
+  "chat_template": {
+    "effective": "chat_template.jinja",
+    "sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715",
+    "sources": {
+      "chat_template.jinja": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715",
+      "tokenizer_config.json": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715"
+    }
+  },
+  "generation_config": {
+    "bos_token_id": 248044,
+    "do_sample": true,
+    "eos_token_id": [
+      248046,
+      248044
+    ],
+    "pad_token_id": 248044,
+    "temperature": 1.0,
+    "top_k": 20,
+    "top_p": 0.95,
+    "transformers_version": "4.57.0.dev0"
+  },
+  "layers": {
+    "mixers": [
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention"
+    ],
+    "ffns": [
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe",
+      "moe"
+    ]
+  },
+  "state": {
+    "kv_cache": {
+      "dtype": "bfloat16",
+      "layers": 10,
+      "kv_heads": 2,
+      "head_dim": 256
+    },
+    "conv_state": {
+      "dtype": "bfloat16",
+      "layers": 30,
+      "channels": 8192,
+      "history": 3
+    },
+    "recurrent_state": {
+      "dtype": "float32",
+      "layers": 30,
+      "heads": 32,
+      "key_head_dim": 128,
+      "value_head_dim": 128
+    }
+  },
+  "topologies": [
+    {
+      "tp": 1,
+      "pp": 1,
+      "kv_heads_per_rank": 2
+    },
+    {
+      "tp": 1,
+      "pp": 2,
+      "kv_heads_per_rank": 2
+    },
+    {
+      "tp": 1,
+      "pp": 4,
+      "kv_heads_per_rank": 2
+    },
+    {
+      "tp": 2,
+      "pp": 1,
+      "kv_heads_per_rank": 1
+    },
+    {
+      "tp": 2,
+      "pp": 2,
+      "kv_heads_per_rank": 1
+    },
+    {
+      "tp": 2,
+      "pp": 4,
+      "kv_heads_per_rank": 1
+    },
+    {
+      "tp": 4,
+      "pp": 1,
+      "kv_heads_per_rank": 1
+    },
+    {
+      "tp": 4,
+      "pp": 2,
+      "kv_heads_per_rank": 1
+    },
+    {
+      "tp": 4,
+      "pp": 4,
+      "kv_heads_per_rank": 1
+    },
+    {
+      "tp": 8,
+      "pp": 1,
+      "kv_heads_per_rank": 1
+    },
+    {
+      "tp": 8,
+      "pp": 2,
+      "kv_heads_per_rank": 1
+    },
+    {
+      "tp": 8,
+      "pp": 4,
+      "kv_heads_per_rank": 1
+    }
+  ]
+}

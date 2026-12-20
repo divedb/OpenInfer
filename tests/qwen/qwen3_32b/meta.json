@@ -1,0 +1,400 @@
+{
+  "schema": "openinfer.qwen.meta/1",
+  "semantics": {
+    "files": "SHA-256 and size of each pinned metadata file, as ModelScope lists them for the revision and as verified on download.",
+    "shards": "Every *.safetensors file of the revision: size, header length and the SHA-256 of the header JSON bytes, read by range request.",
+    "chat_template": "`effective` is the template a bundle uses (chat_template.jinja before tokenizer_config.json); `sources` lists every place one was found.",
+    "layers": "Per-layer mixer and FFN kind derived from the HF config rules for the model type.",
+    "state": "Per-sequence state the runtime must budget: paged KV for full attention, convolution history and recurrent state for linear attention.",
+    "topologies": "TP/PP pairs whose sharded dimensions divide evenly; admissible, not validated on hardware."
+  },
+  "checkpoint": {
+    "name": "qwen3_32b",
+    "modelscope": "Qwen/Qwen3-32B",
+    "huggingface": "Qwen/Qwen3-32B",
+    "revision": "d64d397e66908737784bb9172614b88e085b2ad1",
+    "milestone": "M13"
+  },
+  "files": {
+    "config.json": {
+      "bytes": 728,
+      "sha256": "97e295b63283935788fac5e4f8860862a56d4089538cafc93f0431f2ebe483bb"
+    },
+    "generation_config.json": {
+      "bytes": 239,
+      "sha256": "2325da0f15bb848e018c5ae071b7943332e9f871d6b60e2ed22ca97d4cb993d2"
+    },
+    "model.safetensors.index.json": {
+      "bytes": 58330,
+      "sha256": "bed42c6c55274bc08a1f616bceb3bcb84b3f02cb6584c573bd18c6519291ecd0"
+    },
+    "tokenizer.json": {
+      "bytes": 11422654,
+      "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+    },
+    "tokenizer_config.json": {
+      "bytes": 9732,
+      "sha256": "d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101"
+    }
+  },
+  "model": {
+    "architectures": [
+      "Qwen3ForCausalLM"
+    ],
+    "model_type": "qwen3",
+    "text_model_type": "qwen3",
+    "dtype": "bfloat16",
+    "tensor_dtypes": {
+      "BF16": 707
+    },
+    "tensors": 707,
+    "text_tensors": 707,
+    "weight_bytes": 65524246528,
+    "tie_word_embeddings": false
+  },
+  "shards": [
+    {
+      "file": "model-00001-of-00017.safetensors",
+      "bytes": 3957109648,
+      "header_bytes": 3464,
+      "header_sha256": "62499bb1ef8c581f076939b6492ea0d746eae592ab9c69a81215e79306977e46",
+      "tensors": 30
+    },
+    {
+      "file": "model-00002-of-00017.safetensors",
+      "bytes": 3900791760,
+      "header_bytes": 5064,
+      "header_sha256": "c2a865b68d52b97f2c861b36dc2d2063df0d017cc788460dd617a2949a714644",
+      "tensors": 44
+    },
+    {
+      "file": "model-00003-of-00017.safetensors",
+      "bytes": 3900791760,
+      "header_bytes": 5064,
+      "header_sha256": "96a5bff788c04634ad5a9ab63e5fe789aca05b0de14e2e83888b355cc363e37b",
+      "tensors": 44
+    },
+    {
+      "file": "model-00004-of-00017.safetensors",
+      "bytes": 3900791800,
+      "header_bytes": 5104,
+      "header_sha256": "5310ec9fac6a086eaf6d3610948f74ccbd7cd3859cd2f328df7c4d203184c116",
+      "tensors": 44
+    },
+    {
+      "file": "model-00005-of-00017.safetensors",
+      "bytes": 3900791800,
+      "header_bytes": 5104,
+      "header_sha256": "233cc3cd22e257c713efc8c45e68ebe45f768839077f20db32ab2d5d93a1c6b0",
+      "tensors": 44
+    },
+    {
+      "file": "model-00006-of-00017.safetensors",
+      "bytes": 3900791800,
+      "header_bytes": 5104,
+      "header_sha256": "0f8cbea79faddebdd62a90b469b8e4d0f6ab561ca90fce0ac12343b41b30a464",
+      "tensors": 44
+    },
+    {
+      "file": "model-00007-of-00017.safetensors",
+      "bytes": 3900791800,
+      "header_bytes": 5104,
+      "header_sha256": "57facda1d3fcfa8306bb7c0da51e3b7508c7dde3fa2a1863513f10a1059b2ddf",
+      "tensors": 44
+    },
+    {
+      "file": "model-00008-of-00017.safetensors",
+      "bytes": 3900791800,
+      "header_bytes": 5104,
+      "header_sha256": "476c47ac7da499d9192ce2e98c1ccccfc3bc35a058a304bfe04d39ab0d57d907",
+      "tensors": 44
+    },
+    {
+      "file": "model-00009-of-00017.safetensors",
+      "bytes": 3900791800,
+      "header_bytes": 5104,
+      "header_sha256": "44893f2b88aba54cdb047a0487390de45081e2a1ec34cc43ca50f40c6c051c31",
+      "tensors": 44
+    },
+    {
+      "file": "model-00010-of-00017.safetensors",
+      "bytes": 3900791800,
+      "header_bytes": 5104,
+      "header_sha256": "4256a49ac78f70db0e441f0ff6560a1228ac4729a8c1664859fee683c3017420",
+      "tensors": 44
+    },
+    {
+      "file": "model-00011-of-00017.safetensors",
+      "bytes": 3900791800,
+      "header_bytes": 5104,
+      "header_sha256": "bc1cb9440f95b4db6123bf210f33dd70a03aa7b339da92e93637f2b0d6db59e6",
+      "tensors": 44
+    },
+    {
+      "file": "model-00012-of-00017.safetensors",
+      "bytes": 3900791800,
+      "header_bytes": 5104,
+      "header_sha256": "c7a4d45c87bcc528a394016ea2914f657322746166c10bbe00372d5d304bb83f",
+      "tensors": 44
+    },
+    {
+      "file": "model-00013-of-00017.safetensors",
+      "bytes": 3900791800,
+      "header_bytes": 5104,
+      "header_sha256": "d9e481ceee4d5c3efb5a6d6cdd50e4669ff29c5d886d5ffdbb07eb5aa72aff27",
+      "tensors": 44
+    },
+    {
+      "file": "model-00014-of-00017.safetensors",
+      "bytes": 3900791800,
+      "header_bytes": 5104,
+      "header_sha256": "417ea6520eeac84488fa5686a6aa15251b8c0376ddc2d835df99f84c00ce297c",
+      "tensors": 44
+    },
+    {
+      "file": "model-00015-of-00017.safetensors",
+      "bytes": 3900791800,
+      "header_bytes": 5104,
+      "header_sha256": "18de9a605ddc33e8f30a73de7fd399570198ea465fd9faaffe2f8bd6d0861478",
+      "tensors": 44
+    },
+    {
+      "file": "model-00016-of-00017.safetensors",
+      "bytes": 3900791800,
+      "header_bytes": 5104,
+      "header_sha256": "b1b6225a92667ad134ff1e268e970062ae3db37c298c9ff54ce93ea8582f3873",
+      "tensors": 44
+    },
+    {
+      "file": "model-00017-of-00017.safetensors",
+      "bytes": 3055341992,
+      "header_bytes": 1952,
+      "header_sha256": "29b918518283e12711f4184c99bfa61743c63bd5e447b32e0f1fb9973ef9e3de",
+      "tensors": 17
+    }
+  ],
+  "chat_template": {
+    "effective": "tokenizer_config.json",
+    "sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8",
+    "sources": {
+      "tokenizer_config.json": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+    }
+  },
+  "generation_config": {
+    "bos_token_id": 151643,
+    "do_sample": true,
+    "eos_token_id": [
+      151645,
+      151643
+    ],
+    "pad_token_id": 151643,
+    "temperature": 0.6,
+    "top_k": 20,
+    "top_p": 0.95,
+    "transformers_version": "4.51.0"
+  },
+  "layers": {
+    "mixers": [
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention"
+    ],
+    "ffns": [
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense"
+    ]
+  },
+  "state": {
+    "kv_cache": {
+      "dtype": "bfloat16",
+      "layers": 64,
+      "kv_heads": 8,
+      "head_dim": 128
+    }
+  },
+  "topologies": [
+    {
+      "tp": 1,
+      "pp": 1,
+      "kv_heads_per_rank": 8
+    },
+    {
+      "tp": 1,
+      "pp": 2,
+      "kv_heads_per_rank": 8
+    },
+    {
+      "tp": 1,
+      "pp": 4,
+      "kv_heads_per_rank": 8
+    },
+    {
+      "tp": 2,
+      "pp": 1,
+      "kv_heads_per_rank": 4
+    },
+    {
+      "tp": 2,
+      "pp": 2,
+      "kv_heads_per_rank": 4
+    },
+    {
+      "tp": 2,
+      "pp": 4,
+      "kv_heads_per_rank": 4
+    },
+    {
+      "tp": 4,
+      "pp": 1,
+      "kv_heads_per_rank": 2
+    },
+    {
+      "tp": 4,
+      "pp": 2,
+      "kv_heads_per_rank": 2
+    },
+    {
+      "tp": 4,
+      "pp": 4,
+      "kv_heads_per_rank": 2
+    },
+    {
+      "tp": 8,
+      "pp": 1,
+      "kv_heads_per_rank": 1
+    },
+    {
+      "tp": 8,
+      "pp": 2,
+      "kv_heads_per_rank": 1
+    },
+    {
+      "tp": 8,
+      "pp": 4,
+      "kv_heads_per_rank": 1
+    }
+  ]
+}

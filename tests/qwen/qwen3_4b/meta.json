@@ -1,0 +1,246 @@
+{
+  "schema": "openinfer.qwen.meta/1",
+  "semantics": {
+    "files": "SHA-256 and size of each pinned metadata file, as ModelScope lists them for the revision and as verified on download.",
+    "shards": "Every *.safetensors file of the revision: size, header length and the SHA-256 of the header JSON bytes, read by range request.",
+    "chat_template": "`effective` is the template a bundle uses (chat_template.jinja before tokenizer_config.json); `sources` lists every place one was found.",
+    "layers": "Per-layer mixer and FFN kind derived from the HF config rules for the model type.",
+    "state": "Per-sequence state the runtime must budget: paged KV for full attention, convolution history and recurrent state for linear attention.",
+    "topologies": "TP/PP pairs whose sharded dimensions divide evenly; admissible, not validated on hardware."
+  },
+  "checkpoint": {
+    "name": "qwen3_4b",
+    "modelscope": "Qwen/Qwen3-4B",
+    "huggingface": "Qwen/Qwen3-4B",
+    "revision": "2c54d5a09e7e92d4f5126b92a5a457448c9593e6",
+    "milestone": "M13"
+  },
+  "files": {
+    "config.json": {
+      "bytes": 726,
+      "sha256": "8ba006f74fecfaaeb392872a60f4a480e7ec9860153d2e1b769ec81f9a147f8a"
+    },
+    "generation_config.json": {
+      "bytes": 239,
+      "sha256": "2325da0f15bb848e018c5ae071b7943332e9f871d6b60e2ed22ca97d4cb993d2"
+    },
+    "model.safetensors.index.json": {
+      "bytes": 32819,
+      "sha256": "6dc0981b8829fead746441f68f38f24c5ca4a3a66351f652c26c6df0efc43ab2"
+    },
+    "tokenizer.json": {
+      "bytes": 11422654,
+      "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+    },
+    "tokenizer_config.json": {
+      "bytes": 9732,
+      "sha256": "d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101"
+    }
+  },
+  "model": {
+    "architectures": [
+      "Qwen3ForCausalLM"
+    ],
+    "model_type": "qwen3",
+    "text_model_type": "qwen3",
+    "dtype": "bfloat16",
+    "tensor_dtypes": {
+      "BF16": 398
+    },
+    "tensors": 398,
+    "text_tensors": 398,
+    "weight_bytes": 8044936192,
+    "tie_word_embeddings": true
+  },
+  "shards": [
+    {
+      "file": "model-00001-of-00003.safetensors",
+      "bytes": 3957900840,
+      "header_bytes": 20000,
+      "header_sha256": "a8f45f72beda0f33ad73b7c94747c4c5bace94e3770a90810e9a23ec0a6a6abd",
+      "tensors": 174
+    },
+    {
+      "file": "model-00002-of-00003.safetensors",
+      "bytes": 3987450520,
+      "header_bytes": 25232,
+      "header_sha256": "55d8e8decb2976c9758e922be1274c003bf57dd8ac5f7c4a74dd91ee39fc0351",
+      "tensors": 219
+    },
+    {
+      "file": "model-00003-of-00003.safetensors",
+      "bytes": 99630640,
+      "header_bytes": 552,
+      "header_sha256": "19f753c0ae5015a4f6110a351070e77ff01c59ec37dd2c12fbae4f3c7eb1a0d1",
+      "tensors": 5
+    }
+  ],
+  "chat_template": {
+    "effective": "tokenizer_config.json",
+    "sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8",
+    "sources": {
+      "tokenizer_config.json": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+    }
+  },
+  "generation_config": {
+    "bos_token_id": 151643,
+    "do_sample": true,
+    "eos_token_id": [
+      151645,
+      151643
+    ],
+    "pad_token_id": 151643,
+    "temperature": 0.6,
+    "top_k": 20,
+    "top_p": 0.95,
+    "transformers_version": "4.51.0"
+  },
+  "layers": {
+    "mixers": [
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention"
+    ],
+    "ffns": [
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense",
+      "dense"
+    ]
+  },
+  "state": {
+    "kv_cache": {
+      "dtype": "bfloat16",
+      "layers": 36,
+      "kv_heads": 8,
+      "head_dim": 128
+    }
+  },
+  "topologies": [
+    {
+      "tp": 1,
+      "pp": 1,
+      "kv_heads_per_rank": 8
+    },
+    {
+      "tp": 1,
+      "pp": 2,
+      "kv_heads_per_rank": 8
+    },
+    {
+      "tp": 1,
+      "pp": 4,
+      "kv_heads_per_rank": 8
+    },
+    {
+      "tp": 2,
+      "pp": 1,
+      "kv_heads_per_rank": 4
+    },
+    {
+      "tp": 2,
+      "pp": 2,
+      "kv_heads_per_rank": 4
+    },
+    {
+      "tp": 2,
+      "pp": 4,
+      "kv_heads_per_rank": 4
+    },
+    {
+      "tp": 4,
+      "pp": 1,
+      "kv_heads_per_rank": 2
+    },
+    {
+      "tp": 4,
+      "pp": 2,
+      "kv_heads_per_rank": 2
+    },
+    {
+      "tp": 4,
+      "pp": 4,
+      "kv_heads_per_rank": 2
+    },
+    {
+      "tp": 8,
+      "pp": 1,
+      "kv_heads_per_rank": 1
+    },
+    {
+      "tp": 8,
+      "pp": 2,
+      "kv_heads_per_rank": 1
+    },
+    {
+      "tp": 8,
+      "pp": 4,
+      "kv_heads_per_rank": 1
+    }
+  ]
+}

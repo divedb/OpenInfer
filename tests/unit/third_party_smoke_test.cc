@@ -4,8 +4,18 @@
 #include <nlohmann/json.hpp>
 #include <string>
 #include <vector>
+
+// GCC 13 cannot prove that Asio 1.24's epoll completion is running on a
+// scheduler thread. Keep its diagnostic visible without failing this probe.
+#if defined(__GNUC__) && __GNUC__ == 13 && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic warning "-Wnull-dereference"
+#endif
 #include <ylt/coro_http/coro_http_client.hpp>
 #include <ylt/coro_http/coro_http_server.hpp>
+#if defined(__GNUC__) && __GNUC__ == 13 && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"

@@ -25,3 +25,9 @@ target_link_libraries(base_channels_bench
                       PRIVATE benchmark::benchmark openinfer_base Threads::Threads)
 openinfer_target_warnings(base_channels_bench)
 openinfer_target_sanitizers(base_channels_bench)
+
+add_executable(model_safetensors_bench model_safetensors_bench.cc)
+target_link_libraries(model_safetensors_bench
+                      PRIVATE benchmark::benchmark openinfer_model absl::strings)
+openinfer_target_warnings(model_safetensors_bench)
+openinfer_target_sanitizers(model_safetensors_bench)

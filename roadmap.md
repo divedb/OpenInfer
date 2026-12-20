@@ -2597,6 +2597,9 @@ Only check a box after its acceptance criteria and the Global DoD are independen
 </details>
 
 ### M03 — Configuration and Model Bundle
+
+All six tasks have local implementations. Keep the boxes open until CI and the remaining §24.2 checks are complete. The nine Qwen fixtures cover model metadata, topology, weight inventories and 28 fixed teacher-forced continuations per checkpoint. Engine versions are pinned in `tools/diff_engines/checkpoints.json`. Full GPU comparisons belong to M11–M13.
+
 - [ ] M03-T06: Pin Qwen fixtures and cross-engine comparisons (start here)
 - [ ] M03-T01: ModelConfig parsing for Qwen and Infire fixtures
 - [ ] M03-T02: RuntimeOptions and option model with PD roles and profiles
@@ -2708,7 +2711,7 @@ Only check a box after its acceptance criteria and the Global DoD are independen
 | M00 | In progress | 2026-12-19 | — | CPU baseline and fixtures complete. T03/T04 require Hopper (Q-03). |
 | M01 | Complete | 2026-12-19 | 2026-12-19 | T01–T05 recorded above. |
 | M02 | Complete | 2026-12-19 | 2026-12-20 | T01–T06 recorded above, including memory mapping and env parsing. |
-| M03 | Not started | — | — | Begin with Qwen fixtures and PD profiles. |
+| M03 | In progress | 2026-12-20 | — | Host implementation and offline checks complete. CI and final review pending. |
 | M04 | Not started | — | — | |
 | M05 | Not started | — | — | |
 | M06 | Not started | — | — | |
@@ -2757,3 +2760,4 @@ Only check a box after its acceptance criteria and the Global DoD are independen
 | 2026-12-20 | Revised ADR-008 and added ADR-018. The Rust implementation remains the architecture reference. Model validation uses Transformers, SGLang or vLLM and reproducible OpenInfer PD comparisons. Replaced per-variable environment parsers with `base::Env`. An omitted PD override now respects an explicit false default. |
 | 2026-12-20 | Refined ADR-018 with explicit process and injected factories, optional typed results, separate defaulting getters and internal boolean and uint64 parsers. Lookup failures propagate through all getters. |
 | 2026-12-20 | M02-T05 now uses the Asio queue in `base/bounded_queue.h`. The owner explicitly closes the queue. Coroutine sends wait for capacity without exposing permits. Unit test filenames omit the module prefix and CMake retains it on targets. |
+| 2026-12-20 | M03 added Qwen configuration and PD profiles, safetensors, model bundles, tensor-layout and offline comparisons. ASan builds instrument Abseil to match the Swiss table layout in OpenInfer. |

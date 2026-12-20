@@ -1,0 +1,42 @@
+{
+  "lm_head": {
+    "weight": "3"
+  },
+  "model": {
+    "embed_tokens": {
+      "weight": "12288"
+    },
+    "layers": {
+      "0": {
+        "self_attn": {
+          "q_proj": {
+            "weight": "32"
+          }
+        }
+      },
+      "10": {
+        "self_attn": {
+          "q_proj": {
+            "weight": "32"
+          }
+        }
+      },
+      "2": {
+        "mlp": {
+          "experts": {
+            "gate_up_proj": "128"
+          }
+        },
+        "self_attn": {
+          "q_norm": {
+            "weight": "16"
+          }
+        }
+      }
+    },
+    "norm": {
+      "weight": "8"
+    }
+  },
+  "scalar": "8"
+}

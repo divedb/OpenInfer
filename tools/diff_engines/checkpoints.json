@@ -1,0 +1,23 @@
+{
+  "schema": "openinfer.qwen.checkpoints/1",
+  "semantics": {
+    "source": "Checkpoints are fetched from ModelScope at `revision`, a full commit id of the repository; `huggingface` names the same upstream release for cross-engine runs.",
+    "milestone": "Roadmap milestone that first executes the checkpoint."
+  },
+  "engines": {
+    "transformers": "5.6.1",
+    "sglang": "0.5.10",
+    "vllm": "0.20.0"
+  },
+  "checkpoints": [
+    {"name": "qwen3_5_35b_a3b", "modelscope": "Qwen/Qwen3.5-35B-A3B", "huggingface": "Qwen/Qwen3.5-35B-A3B", "revision": "3e8ec0f941cd8e325362234e92d46e6b74d9bb01", "milestone": "M11"},
+    {"name": "qwen3_6_35b_a3b", "modelscope": "Qwen/Qwen3.6-35B-A3B", "huggingface": "Qwen/Qwen3.6-35B-A3B", "revision": "25cd4a498764f5a7f9b6142cc033259cfaaef3fd", "milestone": "M11"},
+    {"name": "qwen3_5_122b_a10b", "modelscope": "Qwen/Qwen3.5-122B-A10B", "huggingface": "Qwen/Qwen3.5-122B-A10B", "revision": "6b5f73ef7aa823491e24d9c8ddee7e7ad0082377", "milestone": "M12"},
+    {"name": "qwen3_30b_a3b", "modelscope": "Qwen/Qwen3-30B-A3B", "huggingface": "Qwen/Qwen3-30B-A3B", "revision": "8143878278a202cc0ff9ef1bbe00b2abb1adf86d", "milestone": "M13"},
+    {"name": "qwen3_235b_a22b", "modelscope": "Qwen/Qwen3-235B-A22B", "huggingface": "Qwen/Qwen3-235B-A22B", "revision": "5e9367d58d153fb8f6d00014db70fa24f94e2772", "milestone": "M13"},
+    {"name": "qwen3_4b", "modelscope": "Qwen/Qwen3-4B", "huggingface": "Qwen/Qwen3-4B", "revision": "2c54d5a09e7e92d4f5126b92a5a457448c9593e6", "milestone": "M13"},
+    {"name": "qwen3_8b", "modelscope": "Qwen/Qwen3-8B", "huggingface": "Qwen/Qwen3-8B", "revision": "26028140be3ee69b82b1d1450179ab71bb1121b9", "milestone": "M13"},
+    {"name": "qwen3_14b", "modelscope": "Qwen/Qwen3-14B", "huggingface": "Qwen/Qwen3-14B", "revision": "6b837d17776dcf0f91d781839615d0271a065dc7", "milestone": "M13"},
+    {"name": "qwen3_32b", "modelscope": "Qwen/Qwen3-32B", "huggingface": "Qwen/Qwen3-32B", "revision": "d64d397e66908737784bb9172614b88e085b2ad1", "milestone": "M13"}
+  ]
+}

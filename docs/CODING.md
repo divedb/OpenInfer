@@ -196,6 +196,26 @@ They move from stdout to stderr, behind Abseil's prefix:
 I1219 21:54:12.345678 1234567 server_main.cc:136] Listening on 0.0.0.0:8080
 ```
 
+## Coroutines
+
+Coroutine code uses async_simple (bundled with yalantinglibs, linked through
+`openinfer::async_simple`): `async_simple::coro::Lazy` for coroutines,
+`async_simple::Executor` for where they run.
+
+- **Never `#include <coroutine>`** in a file that also sees async_simple.
+  With Clang and libstdc++, async_simple defines `std::coroutine_handle`
+  itself and the two definitions collide. Get the coroutine types from
+  `openinfer/base/internal/coroutine_resume.h` (which includes
+  `async_simple/experimental/coroutine.h`); with GCC that header includes
+  `<coroutine>` for you.
+- **Custom awaitables implement `coAwait(async_simple::Executor*)`** so a
+  `Lazy` hands them its executor, and resume the coroutine through
+  `internal::ResumeOn`: on the awaiting executor, never on the thread that
+  satisfied the wait (the model thread must not run handler code). Wake-ups
+  happen after every lock is released.
+- **A suspended awaiter is never destroyed** before it is resumed: closing a
+  channel resumes all of its waiters.
+
 ## Tests
 
 ### Layout and names

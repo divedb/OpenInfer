@@ -19,3 +19,9 @@ target_link_libraries(base_chacha_rng_bench
                       PRIVATE benchmark::benchmark openinfer_base)
 openinfer_target_warnings(base_chacha_rng_bench)
 openinfer_target_sanitizers(base_chacha_rng_bench)
+
+add_executable(base_channels_bench base_channels_bench.cc)
+target_link_libraries(base_channels_bench
+                      PRIVATE benchmark::benchmark openinfer_base Threads::Threads)
+openinfer_target_warnings(base_channels_bench)
+openinfer_target_sanitizers(base_channels_bench)

@@ -12,7 +12,7 @@ Upgrades follow Section 13.6. Licenses are copied under `third_party/LICENSES/`.
 | CLI11 | https://github.com/CLIUtils/CLI11 | `cbd58a3` (`v2.7.2`) | — | BSD-3-Clause | Server command-line parsing | `serving` (M06) | 2026-12-19 | openinfer |
 | nlohmann_json | https://github.com/nlohmann/json | `55f9368` (`v3.12.0`) | — | MIT | The one JSON library (config, schemas, chat templates) | `config`, `model`, `chat`, `serving` | 2026-12-19 | openinfer |
 | minja | https://github.com/google/minja | `021c229` (reviewed commit; no tags upstream) | — | MIT | Chat-template Jinja engine; header-only, its bundled nlohmann copy stays internal | `chat` (M04) | 2026-12-19 | openinfer |
-| yalantinglibs | https://github.com/alibaba/yalantinglibs | `a920fce` (`v0.3.0`) | — | Apache-2.0 (+ NOTICE) | coro_http server/client; consumed header-only through the `openinfer::coro_http` interface target — the monorepo's top-level CMakeLists builds nothing when consumed as a subdirectory, and coro_http has no compiled sources | `serving` (M07; spike M07-T02 re-evaluates) | 2026-12-19 | openinfer |
+| yalantinglibs | https://github.com/alibaba/yalantinglibs | `a920fce` (`v0.3.0`) | — | Apache-2.0 (+ NOTICE) | coro_http server/client; consumed header-only through the `openinfer::coro_http` interface target, and its bundled async_simple (executor, `Lazy`) through `openinfer::async_simple` for the `base` channels — the monorepo's top-level CMakeLists builds nothing when consumed as a subdirectory, and coro_http has no compiled sources | `serving` (M07; spike M07-T02 re-evaluates), `base` (async_simple, M02-T05) | 2026-12-19 | openinfer |
 
 ## tokenizers-cpp notes
 

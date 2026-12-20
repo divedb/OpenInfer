@@ -2,6 +2,10 @@ openinfer_add_unit_test(base_status_macros_test openinfer_base)
 openinfer_add_unit_test(base_dynamic_bitset_test openinfer_base)
 openinfer_add_unit_test(base_bfloat16_test openinfer_base)
 openinfer_add_unit_test(base_chacha_rng_test openinfer_base)
+# The channel tests drive async_simple Lazy coroutines (header-only, through
+# openinfer_base) on the executors in test_executors.h.
+openinfer_add_unit_test(base_bounded_queue_test openinfer_base)
+openinfer_add_unit_test(base_token_stream_test openinfer_base)
 openinfer_add_unit_test(base_logging_test GTest::gmock openinfer_base)
 openinfer_add_unit_test(base_logging_stderr_test GTest::gmock openinfer_base)
 

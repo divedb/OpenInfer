@@ -18,7 +18,16 @@ add_subdirectory("${THIRD_PARTY_DIR}/nlohmann_json" EXCLUDE_FROM_ALL SYSTEM)
 # --- Abseil (Apache-2.0) — status, sync, containers, logging ---------------
 set(ABSL_ENABLE_TESTING OFF CACHE INTERNAL "")
 set(ABSL_INSTALL OFF CACHE INTERNAL "")
-add_subdirectory("${THIRD_PARTY_DIR}/abseil-cpp" EXCLUDE_FROM_ALL SYSTEM)
+# Under TSAN Abseil must be instrumented too: absl::Mutex synchronizes in
+# mutex.cc, and without the flag the sanitizer cannot see its lock and unlock
+# and reports every access it protects as a race. The flag is scoped to the
+# Abseil subdirectory; project targets get theirs from Sanitizers.cmake.
+block()
+  if(OPENINFER_SANITIZER STREQUAL "thread")
+    string(APPEND CMAKE_CXX_FLAGS " -fsanitize=thread")
+  endif()
+  add_subdirectory("${THIRD_PARTY_DIR}/abseil-cpp" EXCLUDE_FROM_ALL SYSTEM)
+endblock()
 
 # --- CLI11 (BSD-3) — command-line parsing ----------------------------------
 add_subdirectory("${THIRD_PARTY_DIR}/CLI11" EXCLUDE_FROM_ALL SYSTEM)
@@ -45,6 +54,16 @@ target_include_directories(openinfer_coro_http SYSTEM INTERFACE
                            "${THIRD_PARTY_DIR}/yalantinglibs/include/ylt/thirdparty")
 target_compile_features(openinfer_coro_http INTERFACE cxx_std_20)
 target_link_libraries(openinfer_coro_http INTERFACE Threads::Threads)
+
+# --- async_simple (Apache-2.0, bundled in yalantinglibs) — coroutines -------
+# Header-only use of the executor and Lazy coroutine headers, without the rest
+# of yalantinglibs: base's channels suspend async_simple coroutines and resume
+# them on their executor.
+add_library(openinfer_async_simple INTERFACE)
+add_library(openinfer::async_simple ALIAS openinfer_async_simple)
+target_include_directories(openinfer_async_simple SYSTEM INTERFACE
+                           "${THIRD_PARTY_DIR}/yalantinglibs/include/ylt/thirdparty")
+target_compile_features(openinfer_async_simple INTERFACE cxx_std_20)
 
 # --- GoogleTest (BSD-3) ----------------------------------------------------
 if(OPENINFER_BUILD_TESTS)

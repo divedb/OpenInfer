@@ -8,7 +8,8 @@ function(openinfer_add_unit_test name)
   openinfer_target_warnings(${name})
   openinfer_target_sanitizers(${name})
   add_test(NAME ${name} COMMAND ${name})
-  set_tests_properties(${name} PROPERTIES LABELS "unit")
+  # A deadlocked test fails after two minutes instead of stalling CI.
+  set_tests_properties(${name} PROPERTIES LABELS "unit" TIMEOUT 120)
 endfunction()
 
 # Registers a GoogleTest executable `name`, built from `<name>.cc` in the
@@ -23,7 +24,7 @@ function(openinfer_add_differential_test name)
   openinfer_target_warnings(${name})
   openinfer_target_sanitizers(${name})
   add_test(NAME ${name} COMMAND ${name})
-  set_tests_properties(${name} PROPERTIES LABELS "differential")
+  set_tests_properties(${name} PROPERTIES LABELS "differential" TIMEOUT 120)
 endfunction()
 
 # Test tree: unit/gpu/integration/e2e/differential + data.

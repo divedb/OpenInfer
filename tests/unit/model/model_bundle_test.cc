@@ -19,7 +19,8 @@
 #include "nlohmann/json.hpp"
 #include "openinfer/base/bfloat16.h"
 #include "openinfer/config/model_config.h"
-#include "openinfer/model/qwen_weights.h"
+#include "openinfer/model/dtype.h"
+#include "openinfer/model/weight_manifest.h"
 #include "support/model_test_files.h"
 
 namespace openinfer::model {
@@ -290,6 +291,29 @@ TEST_F(BundleDirTest, JinjaTemplateWinsAndBothSourcesWarn) {
             std::vector<std::string>{"Warning: multiple chat templates found"});
 }
 
+TEST(WeightManifestTest, ValidatesOnlyListedWeights) {
+  const auto bundle = ModelBundle::Open(MockBundle("llama3-mock-bundle"));
+  ASSERT_TRUE(bundle.ok()) << bundle.status();
+  WeightManifest manifest;
+  manifest.required.push_back(
+      {"tensor1", {2, 2}, {SafetensorsDtype::kF32, SafetensorsDtype::kBF16}});
+  manifest.forbidden.emplace_back("absent");
+  EXPECT_TRUE(manifest.Validate(*bundle).ok());
+
+  manifest.forbidden.emplace_back("tensor2");
+  const auto status = manifest.Validate(*bundle);
+  EXPECT_EQ(status.code(), absl::StatusCode::kInvalidArgument);
+  EXPECT_NE(status.message().find("tensor2"), std::string_view::npos);
+}
+
+TEST(WeightManifestTest, RejectsUnsupportedModelType) {
+  const auto config = config::ModelConfig::ParseFile(
+      MockBundle("llama3-mock-bundle") + "/config.json");
+  ASSERT_TRUE(config.ok()) << config.status();
+  EXPECT_EQ(BuildWeightManifest(*config).status().code(),
+            absl::StatusCode::kFailedPrecondition);
+}
+
 // --- Synthetic Qwen bundles -------------------------------------------------
 
 nlohmann::json TinyQwen3Moe() {
@@ -334,18 +358,18 @@ void WriteQwenBundle(const TempDir& dir, const nlohmann::json& config_json,
   dir.Write("tokenizer.json", "{}");
   const auto config = config::ModelConfig::Parse(config_json.dump());
   ASSERT_TRUE(config.ok()) << config.status();
-  const auto manifest = QwenTextWeights(*config);
+  const auto manifest = BuildWeightManifest(*config);
   ASSERT_TRUE(manifest.ok()) << manifest.status();
   std::vector<TestTensor> tensors;
-  for (const ExpectedTensor& t : *manifest) {
-    std::size_t elements = 1;
-    for (const std::size_t d : t.shape) elements *= d;
-    tensors.push_back({t.name, "BF16", t.shape, Zeros(2 * elements)});
+  for (const WeightSpec& spec : manifest->required) {
+    tensors.push_back({spec.name, "BF16", spec.shape, ""});
   }
   edit(tensors);
   for (TestTensor& t : tensors) {
     std::size_t elements = 1;
-    for (const std::size_t d : t.shape) elements *= d;
+    for (const std::size_t d : t.shape) {
+      elements *= d;
+    }
     t.bytes = Zeros((t.dtype == "F32" ? 4 : 2) * elements);
   }
   const auto half = static_cast<std::ptrdiff_t>(tensors.size() / 2);
@@ -357,8 +381,22 @@ void WriteQwenBundle(const TempDir& dir, const nlohmann::json& config_json,
 
 absl::Status CheckDir(const TempDir& dir) {
   auto bundle = ModelBundle::Open(dir.path().string());
-  if (!bundle.ok()) return bundle.status();
-  return CheckQwenWeights(*bundle);
+  if (!bundle.ok()) {
+    return bundle.status();
+  }
+  const auto manifest = BuildWeightManifest(bundle->config());
+  if (!manifest.ok()) {
+    return manifest.status();
+  }
+  return manifest->Validate(*bundle);
+}
+
+TEST(WeightManifestTest, RejectsIncompleteQwenLayerSchedule) {
+  auto config = config::ModelConfig::Parse(TinyQwen3Moe().dump());
+  ASSERT_TRUE(config.ok()) << config.status();
+  ++config->num_hidden_layers;
+  EXPECT_EQ(BuildWeightManifest(*config).status().code(),
+            absl::StatusCode::kFailedPrecondition);
 }
 
 TEST(QwenBundleTest, CompleteBundlesPass) {
@@ -442,8 +480,9 @@ TEST(QwenBundleTest, TiedEmbeddings) {
   });
 
   EXPECT_TRUE(CheckDir(ok).ok()) << CheckDir(ok);
-  EXPECT_NE(CheckDir(extra_head).message().find("ties word embeddings"),
-            std::string_view::npos);
+  const absl::Status status = CheckDir(extra_head);
+  EXPECT_EQ(status.code(), absl::StatusCode::kInvalidArgument);
+  EXPECT_NE(status.message().find("lm_head.weight"), std::string_view::npos);
   EXPECT_EQ(CheckDir(untied_without_head).code(), absl::StatusCode::kNotFound);
 }
 

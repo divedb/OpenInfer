@@ -1,8 +1,9 @@
-#include "openinfer/model/qwen_weights.h"
+#include "openinfer/model/weight_manifest.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -11,6 +12,7 @@
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_join.h"
 #include "openinfer/base/status_macros.h"
+#include "openinfer/model/model_bundle.h"
 
 namespace openinfer::model {
 namespace {
@@ -33,20 +35,63 @@ absl::StatusOr<SafetensorsDtype> FileDtype(config::DType dtype) {
   }
 }
 
-}  // namespace
+void AddQwenFfnWeights(const config::ModelConfig& config,
+                       const config::QwenSpecificConfig& qwen,
+                       std::size_t layer, const std::string& prefix,
+                       SafetensorsDtype dtype, WeightManifest& manifest) {
+  const std::size_t hidden = config.hidden_size;
+  auto& weights = manifest.required;
+  const auto add_projections = [&](const std::string& path, std::size_t width) {
+    weights.push_back({path + "gate_proj.weight", {width, hidden}, {dtype}});
+    weights.push_back({path + "up_proj.weight", {width, hidden}, {dtype}});
+    weights.push_back({path + "down_proj.weight", {hidden, width}, {dtype}});
+  };
+  if (qwen.ffn_kinds[layer] == FfnKind::kDense) {
+    add_projections(prefix, config.intermediate_size.value_or(0));
+    return;
+  }
 
-absl::StatusOr<std::vector<ExpectedTensor>> QwenTextWeights(
+  const std::size_t experts = qwen.num_experts;
+  const std::size_t width = qwen.moe_intermediate_size;
+  weights.push_back({prefix + "gate.weight", {experts, hidden}, {dtype}});
+  if (config.model_type == ModelType::kQwen3_5Moe) {
+    weights.push_back({prefix + "experts.gate_up_proj",
+                       {experts, 2 * width, hidden},
+                       {dtype}});
+    weights.push_back(
+        {prefix + "experts.down_proj", {experts, hidden, width}, {dtype}});
+  } else {
+    for (std::size_t e = 0; e < experts; ++e) {
+      add_projections(absl::StrCat(prefix, "experts.", e, "."), width);
+    }
+  }
+  if (qwen.shared_expert_intermediate_size > 0) {
+    add_projections(prefix + "shared_expert.",
+                    qwen.shared_expert_intermediate_size);
+    weights.push_back(
+        {prefix + "shared_expert_gate.weight", {1, hidden}, {dtype}});
+  }
+}
+
+absl::StatusOr<WeightManifest> BuildQwenWeightManifest(
     const config::ModelConfig& config) {
   if (!config.qwen_specific.has_value()) {
-    return absl::FailedPreconditionError(absl::StrCat(
-        "not a Qwen config: ", config::ModelTypeDebugName(config.model_type)));
+    return absl::FailedPreconditionError("missing Qwen configuration");
   }
   const config::QwenSpecificConfig& qwen = *config.qwen_specific;
+  if (qwen.layer_types.size() != config.num_hidden_layers ||
+      qwen.ffn_kinds.size() != config.num_hidden_layers) {
+    return absl::FailedPreconditionError(
+        "Qwen layer schedule does not match num_hidden_layers");
+  }
   OPENINFER_ASSIGN_OR_RETURN(const SafetensorsDtype dtype,
                              FileDtype(config.torch_dtype));
   const std::vector<SafetensorsDtype> model_only = {dtype};
-  const std::vector<SafetensorsDtype> model_or_f32 = {dtype,
-                                                      SafetensorsDtype::kF32};
+  // Some checkpoints keep the DeltaNet decay and gate norm in float32.
+  auto model_or_f32 = model_only;
+  if (dtype != SafetensorsDtype::kF32) {
+    model_or_f32.push_back(SafetensorsDtype::kF32);
+  }
 
   const std::size_t hidden = config.hidden_size;
   const std::size_t head_dim = config.HeadDim();
@@ -56,14 +101,16 @@ absl::StatusOr<std::vector<ExpectedTensor>> QwenTextWeights(
                                  ? "model.language_model."
                                  : "model.";
 
-  std::vector<ExpectedTensor> out;
-  const auto add = [&out](std::string name, std::vector<std::size_t> shape,
-                          const std::vector<SafetensorsDtype>& dtypes) {
-    out.push_back({std::move(name), std::move(shape), dtypes});
+  WeightManifest manifest;
+  const auto add = [&manifest](std::string name, std::vector<std::size_t> shape,
+                               const std::vector<SafetensorsDtype>& dtypes) {
+    manifest.required.push_back({std::move(name), std::move(shape), dtypes});
   };
   add(prefix + "embed_tokens.weight", {config.vocab_size, hidden}, model_only);
   add(prefix + "norm.weight", {hidden}, model_only);
-  if (!qwen.tie_word_embeddings) {
+  if (qwen.tie_word_embeddings) {
+    manifest.forbidden.emplace_back("lm_head.weight");
+  } else {
     add("lm_head.weight", {config.vocab_size, hidden}, model_only);
   }
 
@@ -104,65 +151,50 @@ absl::StatusOr<std::vector<ExpectedTensor>> QwenTextWeights(
       add(p + "linear_attn.out_proj.weight", {hidden, value_width}, model_only);
     }
 
-    if (qwen.ffn_kinds[layer] == FfnKind::kDense) {
-      const std::size_t width = config.intermediate_size.value_or(0);
-      add(p + "mlp.gate_proj.weight", {width, hidden}, model_only);
-      add(p + "mlp.up_proj.weight", {width, hidden}, model_only);
-      add(p + "mlp.down_proj.weight", {hidden, width}, model_only);
-      continue;
-    }
-    const std::size_t experts = qwen.num_experts;
-    const std::size_t width = qwen.moe_intermediate_size;
-    add(p + "mlp.gate.weight", {experts, hidden}, model_only);
-    if (config.model_type == ModelType::kQwen3_5Moe) {
-      add(p + "mlp.experts.gate_up_proj", {experts, 2 * width, hidden},
-          model_only);
-      add(p + "mlp.experts.down_proj", {experts, hidden, width}, model_only);
-    } else {
-      for (std::size_t e = 0; e < experts; ++e) {
-        const std::string ep = absl::StrCat(p, "mlp.experts.", e, ".");
-        add(ep + "gate_proj.weight", {width, hidden}, model_only);
-        add(ep + "up_proj.weight", {width, hidden}, model_only);
-        add(ep + "down_proj.weight", {hidden, width}, model_only);
-      }
-    }
-    if (qwen.shared_expert_intermediate_size > 0) {
-      const std::size_t shared = qwen.shared_expert_intermediate_size;
-      add(p + "mlp.shared_expert.gate_proj.weight", {shared, hidden},
-          model_only);
-      add(p + "mlp.shared_expert.up_proj.weight", {shared, hidden}, model_only);
-      add(p + "mlp.shared_expert.down_proj.weight", {hidden, shared},
-          model_only);
-      add(p + "mlp.shared_expert_gate.weight", {1, hidden}, model_only);
-    }
+    AddQwenFfnWeights(config, qwen, layer, p + "mlp.", dtype, manifest);
   }
-  return out;
+  return manifest;
 }
 
-absl::Status CheckQwenWeights(const ModelBundle& bundle) {
-  OPENINFER_ASSIGN_OR_RETURN(const std::vector<ExpectedTensor> expected,
-                             QwenTextWeights(bundle.config()));
-  if (bundle.config().TieWordEmbeddings() &&
-      bundle.tensors().contains("lm_head.weight")) {
-    return absl::InvalidArgumentError(
-        "lm_head.weight is present but the config ties word embeddings");
+}  // namespace
+
+bool WeightSpec::Accepts(SafetensorsDtype dtype) const {
+  return std::ranges::find(allowed_dtypes, dtype) != allowed_dtypes.end();
+}
+
+absl::Status WeightManifest::Validate(const ModelBundle& bundle) const {
+  for (const std::string& name : forbidden) {
+    if (bundle.tensors().contains(name)) {
+      return absl::InvalidArgumentError(absl::StrCat(
+          "tensor ", name, " is forbidden by the weight manifest"));
+    }
   }
-  for (const ExpectedTensor& want : expected) {
+  for (const WeightSpec& spec : required) {
     OPENINFER_ASSIGN_OR_RETURN(const Tensor tensor,
-                               bundle.GetCheckedTensor(want.name, want.shape));
-    if (std::ranges::find(want.dtypes, tensor.dtype()) == want.dtypes.end()) {
+                               bundle.GetCheckedTensor(spec.name, spec.shape));
+    if (!spec.Accepts(tensor.dtype())) {
       std::vector<std::string_view> names;
-      names.reserve(want.dtypes.size());
-      for (const SafetensorsDtype d : want.dtypes) {
+      names.reserve(spec.allowed_dtypes.size());
+      for (const SafetensorsDtype d : spec.allowed_dtypes) {
         names.push_back(SafetensorsDtypeName(d));
       }
       return absl::InvalidArgumentError(
-          absl::StrCat("tensor ", want.name, " has dtype ",
+          absl::StrCat("tensor ", spec.name, " has dtype ",
                        SafetensorsDtypeName(tensor.dtype()), ", expected ",
                        absl::StrJoin(names, " or ")));
     }
   }
   return absl::OkStatus();
+}
+
+absl::StatusOr<WeightManifest> BuildWeightManifest(
+    const config::ModelConfig& config) {
+  if (config.IsQwen()) {
+    return BuildQwenWeightManifest(config);
+  }
+  return absl::FailedPreconditionError(
+      absl::StrCat("no weight manifest for model type ",
+                   config::ModelTypeDebugName(config.model_type)));
 }
 
 }  // namespace openinfer::model

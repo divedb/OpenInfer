@@ -1,4 +1,5 @@
 openinfer_add_unit_test(base_status_macros_test openinfer_base)
+openinfer_add_unit_test(base_dynamic_bitset_test openinfer_base)
 openinfer_add_unit_test(base_logging_test GTest::gmock openinfer_base)
 openinfer_add_unit_test(base_logging_stderr_test GTest::gmock openinfer_base)
 

@@ -7,3 +7,9 @@ target_link_libraries(third_party_bench
                               nlohmann_json::nlohmann_json)
 openinfer_target_warnings(third_party_bench)
 openinfer_target_sanitizers(third_party_bench)
+
+add_executable(base_dynamic_bitset_bench base_dynamic_bitset_bench.cc)
+target_link_libraries(base_dynamic_bitset_bench
+                      PRIVATE benchmark::benchmark openinfer_base)
+openinfer_target_warnings(base_dynamic_bitset_bench)
+openinfer_target_sanitizers(base_dynamic_bitset_bench)

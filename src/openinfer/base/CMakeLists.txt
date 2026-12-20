@@ -1,6 +1,6 @@
-# base — foundational utilities: status propagation macros and process
-# logging.
-openinfer_add_module_library(base logging.cc)
+# base — foundational utilities: status propagation macros, process logging
+# and the bitset behind slot and page maps.
+openinfer_add_module_library(base dynamic_bitset.cc logging.cc)
 # The public headers include Abseil's status, log and check headers, so every
 # consumer of openinfer_base inherits them.
 target_link_libraries(openinfer_base

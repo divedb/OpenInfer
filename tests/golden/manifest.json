@@ -25,8 +25,8 @@
     }
   },
   "pending": [],
-  "file_count": 79,
-  "total_bytes": 35438714,
+  "file_count": 80,
+  "total_bytes": 36567323,
   "files": [
     {
       "path": "batch_traces/admission_closed_before_any_task.json",
@@ -403,6 +403,16 @@
       "records": {
         "steps": 9,
         "forwards": 5
+      }
+    },
+    {
+      "path": "bf16/half_bf16.json",
+      "sha256": "2b95b09dc21a9d19bdf4fca4d145bdaa2bdd9acb52a9ddaaf4db5182e683c612",
+      "bytes": 1128609,
+      "records": {
+        "from_f32_cases": 20608,
+        "exhaustive_bf16_values": 65536,
+        "compare_values": 20
       }
     },
     {

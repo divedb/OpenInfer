@@ -101,7 +101,7 @@ make a failing `--check` pass.
 
 ## Contents
 
-79 JSON files, about 35 MB. `manifest.json` lists every file with its SHA-256
+80 JSON files, about 36.6 MB. `manifest.json` lists every file with its SHA-256
 and record counts.
 
 ### `rng/` — 1.4 MB
@@ -115,6 +115,19 @@ f32 bits, 256 raw `next_u32` words, 128 `next_u64` values. Plus `skip_ahead`
 The server seeds a request's sampler with `seed_from_u64(request seed)`, and
 every prefill and decode row draws one `rand` value from it, so the C++
 sampler must reproduce this stream exactly.
+
+### `bf16/` — 1.1 MB
+
+`half_bf16.json`: `half::bf16` 2.6.0, the host bfloat16 of the reference
+(`cpu_output.rs` quantizes CPU logits with `bf16::from_f32(v).to_f32()`).
+`from_f32` maps 20 608 f32 bit patterns to bf16: hand-picked edge values
+(signed zeros, infinities, NaN payloads, subnormals, the overflow boundary,
+ties in both directions), 16 bf16 values × 6 discarded low halves, 16 384
+random bit patterns and 4 096 random values in [−8, 8). `to_f32_all` and
+`round_trip_all` cover every one of the 65 536 bf16 patterns. `compare` is
+the `partial_cmp` matrix of 20 values, NaNs and signed zeros included. The
+harness asserts the rules the fixture documents: widening is `bits << 16`,
+round trips are the identity, and NaNs gain the quiet bit 0x0040.
 
 ### `config/` — 150 KB
 

@@ -5,6 +5,7 @@
 //! `tests/golden/`. See `tests/golden/README.md` for the fixture catalogue.
 
 pub mod batch_traces;
+pub mod bf16;
 pub mod chat;
 pub mod config;
 pub mod corpus;
@@ -75,6 +76,11 @@ pub fn generators() -> Vec<Generator> {
             name: "rng",
             description: "ChaCha20Rng streams, seed_from_u64 state and rand 0.9 f32 draws",
             run: rng::generate,
+        },
+        Generator {
+            name: "bf16",
+            description: "half::bf16 conversions (f32 vectors, all 2^16 widenings and round trips) and comparisons",
+            run: bf16::generate,
         },
         Generator {
             name: "config",

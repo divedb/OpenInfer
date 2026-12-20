@@ -50,6 +50,7 @@ fn regenerating_gives_identical_bytes() {
     // Every generator must have contributed.
     for family in [
         "rng/",
+        "bf16/",
         "config/",
         "kv_pages/",
         "rope/",

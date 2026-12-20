@@ -11,5 +11,21 @@ function(openinfer_add_unit_test name)
   set_tests_properties(${name} PROPERTIES LABELS "unit")
 endfunction()
 
+# Registers a GoogleTest executable `name`, built from `<name>.cc` in the
+# current directory, under the `differential` ctest label. The test reads the
+# golden fixtures from the directory in OPENINFER_GOLDEN_DIR. Further arguments
+# are linked PRIVATE.
+function(openinfer_add_differential_test name)
+  add_executable(${name} ${name}.cc)
+  target_link_libraries(${name} PRIVATE GTest::gtest_main ${ARGN})
+  target_compile_definitions(${name} PRIVATE
+                             OPENINFER_GOLDEN_DIR="${PROJECT_SOURCE_DIR}/tests/golden")
+  openinfer_target_warnings(${name})
+  openinfer_target_sanitizers(${name})
+  add_test(NAME ${name} COMMAND ${name})
+  set_tests_properties(${name} PROPERTIES LABELS "differential")
+endfunction()
+
 # Test tree: unit/gpu/integration/e2e/differential + data.
 add_subdirectory(unit)
+add_subdirectory(differential)

@@ -204,6 +204,13 @@ I1219 21:54:12.345678 1234567 server_main.cc:136] Listening on 0.0.0.0:8080
   `tests/unit/<module>/<module>_<subject>_test.cc`. Register one executable
   per subject with `openinfer_add_unit_test(<module>_<subject>_test ...)`
   under the `unit` CTest label.
+- Put tests that replay the reference's golden fixtures in
+  `tests/differential/<module>_<subject>_golden_test.cc` and register them
+  with `openinfer_add_differential_test(...)` under the `differential`
+  label. They find `tests/golden` through `OPENINFER_GOLDEN_DIR` and compare
+  bit patterns, not printed values. Keep the self-contained behaviour of the
+  same subject in its unit test, so a fixture change never hides a
+  regression.
 - Name suites `<Subject>Test` and cases after the observable behavior in
   PascalCase, e.g. `WithContextTest.PreservesPayload`. Use the
   `DeathTest` suffix for death tests as described above.

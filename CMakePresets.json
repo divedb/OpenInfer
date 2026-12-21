@@ -134,13 +134,12 @@
     },
     {
       "name": "full",
-      "displayName": "CUDA + Python + disagg / GCC / RelWithDebInfo",
+      "displayName": "CUDA + Python / GCC / RelWithDebInfo",
       "inherits": "base-gcc",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "OPENINFER_ENABLE_CUDA": "ON",
-        "OPENINFER_ENABLE_PYTHON": "ON",
-        "OPENINFER_ENABLE_DISAGG": "ON"
+        "OPENINFER_ENABLE_PYTHON": "ON"
       }
     }
   ],

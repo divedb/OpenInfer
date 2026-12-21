@@ -9,7 +9,6 @@ set(OPENINFER_SANITIZER "none" CACHE STRING
     "Sanitizer build: none|address|undefined|thread (host presets only)")
 set_property(CACHE OPENINFER_SANITIZER PROPERTY STRINGS none address undefined thread)
 
-option(OPENINFER_ENABLE_DISAGG "Build the disaggregated prefill/decode module" OFF)
 option(OPENINFER_ENABLE_PYTHON "Build the Python bindings" OFF)
 option(OPENINFER_ENABLE_SM80_KERNELS
        "Experimental SM80 kernel family (dev/CI cuda presets only)" OFF)

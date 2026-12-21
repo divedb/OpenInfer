@@ -2,12 +2,12 @@
 
 # Host-only modules; they must never link a CUDA-facing or gated module
 # (audited by CheckLayering.cmake).
-set(OPENINFER_HOST_MODULES base config model tokenizer chat engine scheduler serving)
+set(OPENINFER_HOST_MODULES base config model tokenizer chat engine disagg scheduler serving)
 
 # Every module directory under src/openinfer/, in dependency order.
 set(OPENINFER_ALL_MODULES
-    base config model tokenizer chat engine cuda kernels runtime scheduler
-    serving disagg python)
+    base config model tokenizer chat engine cuda kernels runtime disagg
+    scheduler serving python)
 
 # Creates the static library `openinfer_<name>` from the sources given after
 # `name`. A module whose milestone has not landed yet passes no sources; CMake

@@ -23,7 +23,7 @@ jobs:
         run: >
           sudo apt-get update -qq &&
           sudo apt-get install -y --no-install-recommends
-          clang-18 clang-format-18 clang-tidy-18 ninja-build
+          clang-18 clang-format-18 clang-tidy-18 ninja-build libssl-dev
       - name: Lint
         run: bash tools/ci/lint.sh
 
@@ -41,7 +41,7 @@ jobs:
         run: >
           sudo apt-get update -qq &&
           sudo apt-get install -y --no-install-recommends
-          clang-18 ninja-build
+          clang-18 ninja-build libssl-dev
       - name: Build and test
         run: bash tools/ci/host-build-test.sh "${{ matrix.preset }}"
 
@@ -59,7 +59,7 @@ jobs:
         run: >
           sudo apt-get update -qq &&
           sudo apt-get install -y --no-install-recommends
-          clang-18 libclang-rt-18-dev ninja-build
+          clang-18 libclang-rt-18-dev ninja-build libssl-dev
       - name: Sanitizers
         run: bash tools/ci/host-sanitizers.sh "${{ matrix.preset }}"
 
@@ -74,6 +74,6 @@ jobs:
       - name: Install build tools
         run: >
           apt-get update -qq &&
-          apt-get install -y --no-install-recommends cmake ninja-build cargo
+          apt-get install -y --no-install-recommends cmake ninja-build libssl-dev cargo
       - name: Configure with CUDA
         run: bash tools/ci/cuda-configure.sh

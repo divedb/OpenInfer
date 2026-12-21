@@ -1,0 +1,6 @@
+openinfer_add_unit_test(kv_page_manager_test openinfer_engine)
+openinfer_add_unit_test(executor_contract_test openinfer_engine)
+openinfer_add_unit_test(kv_geometry_test openinfer_engine)
+openinfer_add_unit_test(rope_test openinfer_engine)
+openinfer_add_unit_test(memory_planner_test openinfer_engine)
+target_compile_definitions(engine_memory_planner_test PRIVATE OPENINFER_QWEN_DIR="${PROJECT_SOURCE_DIR}/tests/qwen")

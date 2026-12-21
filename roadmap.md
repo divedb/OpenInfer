@@ -2622,6 +2622,14 @@ All four tasks have local implementations. Keep the boxes open until CI and the 
 - [ ] M04-T04: Prompt tokenisation rules and tool-call extraction
 
 ### M05 — Engine API (host-only)
+
+All six tasks have local implementations. Keep the boxes open until CI and the remaining §24.2 checks are complete.
+
+- The 11 engine and disagg test targets cover 110 cases across all six host presets. Geometry checks cover 108 topologies for nine Qwen checkpoints. RoPE checks compare the f32 bit patterns with the Rust fixtures and the Qwen fixture generated from glibc `powf`.
+- The pure planner checks stage placement, CPU output, per-slot state, reservations and overflow. Runtime arena estimates and the M00 GPU log comparison remain pending as described in M05-T05.
+- Host transfers validate the checkpoint, layout and reserved ranges before writing. Tests exercise partial writes, cancellation, both fences and state installation. Qwen uses matching TP and PP on both sides. Kimi also supports TP4/PP2 to TP8/PP1.
+- GCC Release local microbenchmark (median of five runs) measured 16.2 ns to reserve and release a slot and four aligned pages in an empty pool, and 169.5 ns for a single-stage cache plan including its diagnostic.
+
 - [ ] M05-T01: BatchInstruction, ContinuationState, ModelExecutor interface, test doubles
 - [ ] M05-T02: KvPageManager and RAII handles
 - [ ] M05-T03: KV geometry per architecture
@@ -2721,7 +2729,7 @@ All four tasks have local implementations. Keep the boxes open until CI and the 
 | M02 | Complete | 2026-12-19 | 2026-12-20 | T01–T06 recorded above, including memory mapping and env parsing. |
 | M03 | In progress | 2026-12-20 | — | Host implementation and offline checks complete. CI and final review pending. |
 | M04 | In progress | 2026-12-20 | — | Tokenizer, streaming decode, chat and prompt rules verified locally. CI and final review pending. |
-| M05 | Not started | — | — | |
+| M05 | In progress | 2026-12-21 | — | All six host tasks verified locally. CI and final review pending. |
 | M06 | Not started | — | — | |
 | M07 | Not started | — | — | |
 | M08 | Not started | — | — | |

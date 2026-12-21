@@ -13,6 +13,10 @@ libstdc++, CMake ≥ 3.28, Ninja, ccache, and the sanitizer runtimes:
 sudo bash tools/dev/setup_ubuntu.sh
 ```
 
+The setup script and CI install `libssl-dev`. The host PD protocol uses
+OpenSSL libcrypto for prompt digests. CMake requires the Crypto component
+for all presets.
+
 Not covered by the script:
 
 - **Rust and Cargo** build the private tokenizer bridge (ADR-006).
@@ -147,6 +151,22 @@ Run `benchmarks/tokenizer_encode_bench` from the release build directory.
 The benchmark uses the Llama 3.1 tokenizer on the original haystack and on
 three requests with the needle at different positions. It times encoding
 after warmup and excludes loading the tokenizer and reading the fixtures.
+
+### Engine and PD protocol validation
+
+After building the host preset, run the engine contract, page manager,
+geometry, RoPE, memory planner and transfer tests together.
+
+```sh
+ctest --preset host-gcc-debug -R '^(engine|disagg)_' --output-on-failure
+```
+
+These tests use the checked-in Rust fixtures, Qwen metadata and a fake
+transfer sink. They require no weights, CUDA or Mooncake. Qwen transfers
+require the same checkpoint, rank topology and layer mapping at both ends.
+The decoder retains its slot and pages until the transfer finishes or
+is cancelled. It installs the state only after all writes and the visibility
+fence succeed.
 
 ## Repository rules
 

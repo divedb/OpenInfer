@@ -77,8 +77,10 @@ TEST(TokenStreamTest, ProducerCloseEndsAfterDrain) {
   auto [sender, receiver] = TokenStream::Create();
   ASSERT_TRUE(sender.Push(1).ok());
 
+  EXPECT_FALSE(receiver.IsClosed());
   sender.Close();
 
+  EXPECT_TRUE(receiver.IsClosed());
   EXPECT_FALSE(receiver.IsFinished());
   EXPECT_EQ(receiver.TryNext(), 1U);
   EXPECT_TRUE(receiver.IsFinished());

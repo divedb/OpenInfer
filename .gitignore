@@ -1,5 +1,6 @@
-# Build trees live outside the repository (~/.cache/openinfer/build/<preset>);
-# these entries only catch accidental local artifacts.
+# Build trees live in the repository root's build/ directory (build/<preset>,
+# from CMakePresets.json); these entries keep them and accidental local
+# artifacts out of git.
 /build/
 build/
 .cache/

@@ -26,6 +26,7 @@ apt-get install -y --no-install-recommends \
     ccache \
     cmake \
     ninja-build \
+    libssl-dev \
     libasan8 \
     libubsan1 \
     libtsan2 \

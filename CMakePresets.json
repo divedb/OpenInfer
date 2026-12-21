@@ -6,7 +6,7 @@
       "name": "base-gcc",
       "hidden": true,
       "generator": "Ninja",
-      "binaryDir": "$env{HOME}/.cache/openinfer/build/${presetName}",
+      "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": { "CMAKE_CXX_COMPILER": "g++" }
     },
     {
@@ -19,7 +19,7 @@
       "name": "base-clang",
       "hidden": true,
       "generator": "Ninja",
-      "binaryDir": "$env{HOME}/.cache/openinfer/build/${presetName}",
+      "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": { "CMAKE_CXX_COMPILER": "clang++-18" }
     },
     {
@@ -134,13 +134,12 @@
     },
     {
       "name": "full",
-      "displayName": "CUDA + Python + disagg / GCC / RelWithDebInfo",
+      "displayName": "CUDA + Python / GCC / RelWithDebInfo",
       "inherits": "base-gcc",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "OPENINFER_ENABLE_CUDA": "ON",
-        "OPENINFER_ENABLE_PYTHON": "ON",
-        "OPENINFER_ENABLE_DISAGG": "ON"
+        "OPENINFER_ENABLE_PYTHON": "ON"
       }
     }
   ],

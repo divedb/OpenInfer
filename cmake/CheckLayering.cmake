@@ -1,6 +1,6 @@
 # Configure-time layering audit: host-only modules never link
 # the CUDA-facing modules (cuda/kernels/runtime), the gated optional modules
-# (disagg/python), or any CUDA::*/NCCL::* imported target. Audits the direct
+# (python), or any CUDA::*/NCCL::* imported target. Audits the direct
 # edges (LINK_LIBRARIES, which includes PRIVATE links, plus
 # INTERFACE_LINK_LIBRARIES) of every host target; the include-path scan joins
 # with CI.
@@ -13,7 +13,7 @@
 # configure-time guards.
 function(openinfer_check_layering)
   set(_forbidden "")
-  foreach(_module IN ITEMS cuda kernels runtime disagg python)
+  foreach(_module IN ITEMS cuda kernels runtime python)
     if(TARGET openinfer_${_module})
       list(APPEND _forbidden "openinfer_${_module}")
     endif()

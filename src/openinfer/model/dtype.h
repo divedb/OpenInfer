@@ -39,23 +39,23 @@ enum class SafetensorsDtype {
 };
 
 /// \brief Returns the header spelling (`"BF16"`, `"F8_E4M3"`, ...), which is
-/// also how the reference prints the type.
+///        also how the reference prints the type.
 ///
 /// \param dtype The type to name.
-/// \return Its safetensors name.
+/// \return      Its safetensors name.
 [[nodiscard]] std::string_view SafetensorsDtypeName(SafetensorsDtype dtype);
 
 /// \brief Parses a header spelling.
 ///
 /// \param name The `dtype` string of a tensor entry.
-/// \return The type, or nullopt for an unknown name.
+/// \return     The type, or nullopt for an unknown name.
 [[nodiscard]] std::optional<SafetensorsDtype> ParseSafetensorsDtype(
     std::string_view name);
 
 /// \brief Returns the bits per element (4 and 6 for the packed float types).
 ///
 /// \param dtype The type.
-/// \return The element width in bits.
+/// \return      The element width in bits.
 [[nodiscard]] std::size_t BitSize(SafetensorsDtype dtype);
 
 /// \brief Maps a file dtype onto the engine's dtype set.

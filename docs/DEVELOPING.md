@@ -13,6 +13,10 @@ libstdc++, CMake ≥ 3.28, Ninja, ccache, and the sanitizer runtimes:
 sudo bash tools/dev/setup_ubuntu.sh
 ```
 
+The setup script and CI install `libssl-dev`. The host PD protocol uses
+OpenSSL libcrypto for prompt digests. CMake requires the Crypto component
+for all presets.
+
 Not covered by the script:
 
 - **Rust and Cargo** build the private tokenizer bridge (ADR-006).
@@ -33,8 +37,8 @@ The tokenizer source archive ships with the main repository.
 
 ## Presets
 
-All build trees live **outside the repository**, under
-`~/.cache/openinfer/build/<preset>`.
+All build trees live in the repository root's git-ignored `build/`
+directory: `build/<preset>`.
 
 | Preset | Compiler | Type | Notes |
 |---|---|---|---|
@@ -66,7 +70,7 @@ milestones.
 clang-format-18 --dry-run --Werror $(git ls-files '*.cc' '*.h')
 
 # Static analysis (.clang-tidy) — run against a configured build tree
-clang-tidy-18 -p ~/.cache/openinfer/build/host-gcc-debug \
+clang-tidy-18 -p build/host-gcc-debug \
     $(git ls-files '*.cc')
 ```
 
@@ -148,10 +152,26 @@ The benchmark uses the Llama 3.1 tokenizer on the original haystack and on
 three requests with the needle at different positions. It times encoding
 after warmup and excludes loading the tokenizer and reading the fixtures.
 
+### Engine and PD protocol validation
+
+After building the host preset, run the engine contract, page manager,
+geometry, RoPE, memory planner and transfer tests together.
+
+```sh
+ctest --preset host-gcc-debug -R '^(engine|disagg)_' --output-on-failure
+```
+
+These tests use the checked-in Rust fixtures, Qwen metadata and a fake
+transfer sink. They require no weights, CUDA or Mooncake. Qwen transfers
+require the same checkpoint, rank topology and layer mapping at both ends.
+The decoder retains its slot and pages until the transfer finishes or
+is cancelled. It installs the state only after all writes and the visibility
+fence succeed.
+
 ## Repository rules
 
 - `infire/` is the reference submodule — pinned to the `openinfer` fork
   branch, no local edits (`git -C infire status` shows only `?? TODO.md`).
-- Build artefacts stay outside the repository (`~/.cache/openinfer/...`).
+- Build artefacts stay under the repository's git-ignored `build/` directory.
 - Host-only code never links the CUDA-facing modules; the configure-time
   audit in `cmake/CheckLayering.cmake` enforces the direct edges.

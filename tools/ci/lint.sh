@@ -27,7 +27,7 @@ fi
 echo '== clang-tidy =='
 cmake --preset host-clang-debug >/dev/null
 # shellcheck disable=SC2046
-clang-tidy-18 -p "$HOME/.cache/openinfer/build/host-clang-debug" \
+clang-tidy-18 -p build/host-clang-debug \
     $(git ls-files '*.cc')
 
 echo 'lint: OK'

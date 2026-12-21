@@ -1,6 +1,6 @@
 # Static analysis (roadmap §14.3). Runs on changed files per change in CI and
 # on everything nightly; locally:
-#   clang-tidy-18 -p ~/.cache/openinfer/build/host-gcc-debug <files...>
+#   clang-tidy-18 -p build/host-gcc-debug <files...>
 #
 # The curated disables keep the skeleton and the planned module code free of
 # known-noisy checks; shrink the list only with a change that fixes the noise

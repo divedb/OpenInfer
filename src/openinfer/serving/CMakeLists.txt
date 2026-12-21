@@ -1,7 +1,9 @@
 # serving — HTTP server and application bootstrap.
-openinfer_add_module_library(serving schema.cc sse.cc)
+openinfer_add_module_library(serving schema.cc sse.cc response_format.cc
+                             inference_handler.cc http_server.cc)
 target_link_libraries(openinfer_serving
                       PUBLIC openinfer_base openinfer_config openinfer_model
                              openinfer_tokenizer openinfer_chat
                              nlohmann_json::nlohmann_json
-                             openinfer_engine openinfer_scheduler)
+                             openinfer_engine openinfer_scheduler
+                      PRIVATE openinfer::coro_http)

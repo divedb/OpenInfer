@@ -17,18 +17,6 @@ option(OPENINFER_ENABLE_DISAGG_TEST_PROFILE
 set(OPENINFER_NVRTC_INCLUDE_DIRS "" CACHE STRING
     "Extra NVRTC include dirs; the kernel-tree defaults arrive with M08")
 
-# OPENINFER_ENABLE_CUDA defaults to ON when a CUDA toolkit is discoverable and
-# the host presets force it OFF.
-find_package(CUDAToolkit QUIET)
-if(CUDAToolkit_FOUND)
-  set(_openinfer_cuda_default ON)
-else()
-  set(_openinfer_cuda_default OFF)
-endif()
-option(OPENINFER_ENABLE_CUDA "Build the CUDA-dependent modules (cuda, kernels, runtime)"
-       ${_openinfer_cuda_default})
-unset(_openinfer_cuda_default)
-
 # ccache hook: prefix every compilation with ccache when it
 # is on PATH and not disabled. Presets and CI inherit this automatically.
 option(OPENINFER_USE_CCACHE "Use ccache for compilations when available" ON)

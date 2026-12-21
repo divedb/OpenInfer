@@ -6,11 +6,9 @@
 # with CI.
 #
 # Note: the LINK_LIBS property is only populated at generate time, so it is
-# useless for a configure-time check. And when CUDA is
-# OFF the gated targets do not exist: a link to a missing module name then
-# degrades to a bare -l flag that only fails at link time — the CUDA=ON
-# configure (CI cuda-configure) and the CUDA::/NCCL:: prefix rule are the
-# configure-time guards.
+# useless for a configure-time check. The CUDA-facing module targets always
+# exist (CUDA is a hard requirement), so both the module-name rule and the
+# CUDA::/NCCL:: prefix rule fail at configure time.
 function(openinfer_check_layering)
   set(_forbidden "")
   foreach(_module IN ITEMS cuda kernels runtime python)

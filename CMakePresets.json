@@ -10,58 +10,48 @@
       "cacheVariables": { "CMAKE_CXX_COMPILER": "g++" }
     },
     {
-      "name": "base-host-gcc",
-      "hidden": true,
-      "inherits": "base-gcc",
-      "cacheVariables": { "OPENINFER_ENABLE_CUDA": "OFF" }
-    },
-    {
       "name": "base-clang",
       "hidden": true,
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": { "CMAKE_CXX_COMPILER": "clang++-18" }
     },
-    {
-      "name": "base-host-clang",
-      "hidden": true,
-      "inherits": "base-clang",
-      "cacheVariables": { "OPENINFER_ENABLE_CUDA": "OFF" }
-    },
 
     {
       "name": "host-gcc-debug",
-      "displayName": "Host only / GCC / Debug",
-      "description": "Works without CUDA or clang on the local machine.",
-      "inherits": "base-host-gcc",
+      "displayName": "Host / GCC / Debug",
+      "description": "Needs the CUDA 13 toolkit (headers and libraries); no GPU needed to build or run the host tests.",
+      "inherits": "base-gcc",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
     },
     {
       "name": "host-gcc-release",
-      "displayName": "Host only / GCC / Release",
-      "inherits": "base-host-gcc",
+      "displayName": "Host / GCC / Release",
+      "inherits": "base-gcc",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
     },
     {
       "name": "host-clang-debug",
-      "displayName": "Host only / Clang 18 / Debug",
+      "displayName": "Host / Clang 18 / Debug",
       "description": "libstdc++ (no libc++ requirement).",
-      "inherits": "base-host-clang",
+      "inherits": "base-clang",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
     },
     {
       "name": "host-asan",
-      "displayName": "Host only / Clang / Debug / ASAN",
-      "inherits": "base-host-clang",
+      "displayName": "Host / Clang / Debug / ASAN",
+      "description": "protect_shadow_gap=0 is required alongside the CUDA driver.",
+      "inherits": "base-clang",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "OPENINFER_SANITIZER": "address"
-      }
+      },
+      "environment": { "ASAN_OPTIONS": "protect_shadow_gap=0" }
     },
     {
       "name": "host-ubsan",
-      "displayName": "Host only / Clang / Debug / UBSAN",
-      "inherits": "base-host-clang",
+      "displayName": "Host / Clang / Debug / UBSAN",
+      "inherits": "base-clang",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "OPENINFER_SANITIZER": "undefined"
@@ -69,8 +59,8 @@
     },
     {
       "name": "host-tsan",
-      "displayName": "Host only / Clang / Debug / TSAN",
-      "inherits": "base-host-clang",
+      "displayName": "Host / Clang / Debug / TSAN",
+      "inherits": "base-clang",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "OPENINFER_SANITIZER": "thread"
@@ -80,11 +70,9 @@
     {
       "name": "cuda-gcc-relwithdebinfo",
       "displayName": "CUDA / GCC / RelWithDebInfo",
-      "description": "Requires a CUDA 13 toolkit; the modules stay sourceless until then.",
       "inherits": "base-gcc",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
-        "OPENINFER_ENABLE_CUDA": "ON"
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
       }
     },
     {
@@ -94,7 +82,6 @@
       "inherits": "base-gcc",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "OPENINFER_ENABLE_CUDA": "ON",
         "OPENINFER_ENABLE_SM80_KERNELS": "OFF",
         "OPENINFER_ENABLE_DISAGG_TEST_PROFILE": "OFF"
       }
@@ -106,7 +93,6 @@
       "inherits": "base-gcc",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
-        "OPENINFER_ENABLE_CUDA": "ON",
         "OPENINFER_ENABLE_SM80_KERNELS": "ON",
         "OPENINFER_ENABLE_DISAGG_TEST_PROFILE": "ON"
       }
@@ -116,8 +102,7 @@
       "displayName": "CUDA / Clang 18 / RelWithDebInfo",
       "inherits": "base-clang",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
-        "OPENINFER_ENABLE_CUDA": "ON"
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
       }
     },
     {
@@ -127,7 +112,6 @@
       "inherits": "base-clang",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "OPENINFER_ENABLE_CUDA": "ON",
         "OPENINFER_SANITIZER": "address"
       },
       "environment": { "ASAN_OPTIONS": "protect_shadow_gap=0" }
@@ -138,7 +122,6 @@
       "inherits": "base-gcc",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
-        "OPENINFER_ENABLE_CUDA": "ON",
         "OPENINFER_ENABLE_PYTHON": "ON"
       }
     }

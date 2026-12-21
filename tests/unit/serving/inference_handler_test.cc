@@ -327,7 +327,7 @@ TEST(InferenceHandlerTest, StreamingWithoutSseUpgradeFallsBackToLegacySse) {
   {
     std::string hex;
     for (char c : reply.body) {
-      absl::StrAppendFormat(&hex, "02x",
+      absl::StrAppendFormat(&hex, "%02x",
                             static_cast<unsigned int>(
                                 static_cast<unsigned char>(c)));
     }

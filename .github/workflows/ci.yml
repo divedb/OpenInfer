@@ -1,8 +1,10 @@
 # CI (GitHub Actions). The stages are thin
 # wrappers around tools/ci/*.sh so the pipeline stays CI-agnostic.
 #
-# Host stages run per change; the cuda stage configures inside a CUDA 13
-# container (compilation needs no GPU — kernels go through NVRTC at runtime).
+# Host stages run per change; the cuda stage builds inside a CUDA 13
+# container (compilation needs no GPU — kernels go through NVRTC at
+# runtime). Every stage installs the CUDA toolkit through
+# tools/ci/toolkit.sh: the CUDA platform layer builds unconditionally.
 # GPU stages (gpu-unit, gpu-sm80, multi-gpu, perf) stay disabled and
 # activate when self-hosted runners exist.
 name: ci
@@ -24,6 +26,8 @@ jobs:
           sudo apt-get update -qq &&
           sudo apt-get install -y --no-install-recommends
           clang-18 clang-format-18 clang-tidy-18 ninja-build libssl-dev
+      - name: Install CUDA toolkit
+        run: bash tools/ci/toolkit.sh
       - name: Lint
         run: bash tools/ci/lint.sh
 
@@ -42,6 +46,8 @@ jobs:
           sudo apt-get update -qq &&
           sudo apt-get install -y --no-install-recommends
           clang-18 ninja-build libssl-dev
+      - name: Install CUDA toolkit
+        run: bash tools/ci/toolkit.sh
       - name: Build and test
         run: bash tools/ci/host-build-test.sh "${{ matrix.preset }}"
 
@@ -60,10 +66,12 @@ jobs:
           sudo apt-get update -qq &&
           sudo apt-get install -y --no-install-recommends
           clang-18 libclang-rt-18-dev ninja-build libssl-dev
+      - name: Install CUDA toolkit
+        run: bash tools/ci/toolkit.sh
       - name: Sanitizers
         run: bash tools/ci/host-sanitizers.sh "${{ matrix.preset }}"
 
-  cuda-configure:
+  cuda-build:
     runs-on: ubuntu-24.04
     container:
       image: nvidia/cuda:13.0.0-devel-ubuntu24.04
@@ -75,5 +83,5 @@ jobs:
         run: >
           apt-get update -qq &&
           apt-get install -y --no-install-recommends cmake ninja-build libssl-dev cargo
-      - name: Configure with CUDA
-        run: bash tools/ci/cuda-configure.sh
+      - name: Build with CUDA
+        run: bash tools/ci/cuda-build.sh

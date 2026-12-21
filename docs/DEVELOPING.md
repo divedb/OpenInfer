@@ -23,8 +23,13 @@ Not covered by the script:
   Install via <https://rustup.rs>. CMake uses the locked dependencies in
   `third_party/tokenizer-crates.tar.gz` and builds offline, even with an
   empty Cargo cache.
-- **CUDA 13 toolkit** — only for the `cuda-*` presets (M01-T05). The
-  `host-*` presets never need it.
+- **CUDA 13 toolkit and NCCL** are hard build requirements: the CUDA
+  platform layer (`openinfer_cuda`) builds in every preset, and there is
+  no host-only build mode. `tools/ci/toolkit.sh` installs the minimal
+  package set from NVIDIA's repository; the full
+  `cuda-toolkit-<version>` meta-package works too. No GPU is needed to
+  build: the cuda test suite skips cleanly through its device probe, and
+  machines without a driver load the toolkit's stub `libcuda.so`.
 
 Reference sources and golden fixtures: after cloning,
 
@@ -42,16 +47,16 @@ directory: `build/<preset>`.
 
 | Preset | Compiler | Type | Notes |
 |---|---|---|---|
-| `host-gcc-debug` | GCC | Debug | works with no CUDA, no clang |
-| `host-gcc-release` | GCC | Release | host-only |
+| `host-gcc-debug` | GCC | Debug | needs the toolkit, not a GPU |
+| `host-gcc-release` | GCC | Release | |
 | `host-clang-debug` | Clang 18 | Debug | libstdc++ |
-| `host-asan` / `host-ubsan` / `host-tsan` | Clang 18 | Debug | sanitizers, host-only |
+| `host-asan` / `host-ubsan` / `host-tsan` | Clang 18 | Debug | sanitizers; `host-asan` presets set `ASAN_OPTIONS=protect_shadow_gap=0` (the CUDA driver needs it) |
 | `cuda-gcc-relwithdebinfo` | GCC | RelWithDebInfo | needs CUDA 13 |
 | `cuda-gcc-release` | GCC | Release | production (SM80 + disagg test profile off) |
 | `cuda-dev-sm80` | GCC | RelWithDebInfo | SM80 kernels + disagg test profile on (ADRs 014/015) |
 | `cuda-clang-relwithdebinfo` | Clang 18 | RelWithDebInfo | |
 | `cuda-asan` | Clang 18 | Debug | `ASAN_OPTIONS=protect_shadow_gap=0` is preset-built-in |
-| `full` | GCC | RelWithDebInfo | CUDA + Python + disagg |
+| `full` | GCC | RelWithDebInfo | CUDA + Python |
 
 ```sh
 cmake --preset host-gcc-debug       # configure

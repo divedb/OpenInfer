@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # CI stage "host-build-test": GCC and Clang, Debug
-# and Release, OPENINFER_ENABLE_CUDA=OFF, ctest labels unit|differential.
+# and Release, ctest labels unit|differential. The CUDA platform layer
+# builds in every preset; its tests skip on machines without a GPU.
 # CI-agnostic — the workflow calls this. Optional arguments select presets
 # (the CI matrix passes one per job); without arguments all three run.
 set -euo pipefail

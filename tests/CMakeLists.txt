@@ -16,6 +16,23 @@ function(openinfer_add_unit_test subject)
   set_tests_properties(${name} PROPERTIES LABELS "unit" TIMEOUT 120)
 endfunction()
 
+# Registers `<module>_<subject>` from `<subject>.cc` in the
+# current directory, under the `gpu` ctest label: real GPU work that runs
+# on GPU machines and the self-hosted CI stages (the host presets select
+# unit|differential). Further arguments are linked PRIVATE. The warning
+# profile and the sanitizer flags apply as for module targets.
+function(openinfer_add_gpu_test subject)
+  get_filename_component(module "${CMAKE_CURRENT_SOURCE_DIR}" NAME)
+  set(name "${module}_${subject}")
+  add_executable(${name} ${subject}.cc)
+  target_link_libraries(${name} PRIVATE GTest::gtest_main ${ARGN})
+  target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/tests")
+  openinfer_target_warnings(${name})
+  openinfer_target_sanitizers(${name})
+  add_test(NAME ${name} COMMAND ${name})
+  set_tests_properties(${name} PROPERTIES LABELS "gpu" TIMEOUT 300)
+endfunction()
+
 # Registers a GoogleTest executable `name`, built from `<name>.cc` in the
 # current directory, under the `differential` ctest label. The test reads the
 # reference's golden fixtures from OPENINFER_GOLDEN_DIR and the pinned Qwen
@@ -36,4 +53,5 @@ endfunction()
 
 # Test tree: unit/gpu/integration/e2e/differential + data.
 add_subdirectory(unit)
+add_subdirectory(gpu)
 add_subdirectory(differential)

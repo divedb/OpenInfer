@@ -1,0 +1,35 @@
+{
+  "families": [
+    {
+      "name": "sm80",
+      "entry": "sm80/entry.cu",
+      "archs": ["sm_80"],
+      "sources": [
+        {"file": "ops/sm80/entry.cu", "name": "sm80/entry.cu"},
+        {"file": "ops/sm80/defs.cuh", "name": "sm80/defs.cuh"},
+        {"file": "ops/sm80/shared.cuh", "name": "sm80/shared.cuh"},
+        {"file": "ops/reduce.cuh", "name": "reduce.cuh"}
+      ]
+    },
+    {
+      "name": "reference",
+      "entry": "inference.cu",
+      "archs": ["sm_90a", "sm_100a"],
+      "sources": [
+        {"file": "ops/inference.cu", "name": "inference.cu"},
+        {"file": "ops/ptx.cuh", "name": "ptx.cuh"},
+        {"file": "ops/reduce.cuh", "name": "reduce.cuh"},
+        {"file": "ops/experts_continuation.cuh", "name": "experts_continuation.cuh"},
+        {"file": "ops/tensor_tiles_common.cuh", "name": "tensor_tiles_common.cuh"},
+        {"file": "ops/barrier.cuh", "name": "barrier.cuh"},
+        {"file": "ops/tma_pipeline.cuh", "name": "tma_pipeline.cuh"},
+        {"file": "ops/fa3_primitives.cuh", "name": "fa3_primitives.cuh"},
+        {"file": "ops/fa3_exact.cuh", "name": "fa3_exact.cuh"},
+        {"file": "ops/mla_decode.cuh", "name": "mla_decode.cuh"},
+        {"file": "ops/peer_allreduce.cuh", "name": "peer_allreduce.cuh"},
+        {"file": "ops/wgmma_acc.cuh", "name": "wgmma_acc.cuh"},
+        {"file": "ops/shared_memory_tile.cuh", "name": "shared_memory_tile.cuh"}
+      ]
+    }
+  ]
+}

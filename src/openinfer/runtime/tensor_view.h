@@ -480,7 +480,7 @@ class TensorView {
 /// \brief Kernel parameters for views pass the address of the device
 /// pointer.
 template <typename T>
-[[nodiscard]] void* KernelParam(TensorView<T>& view) {
+[[nodiscard]] void* KernelParam(const TensorView<T>& view) {
   return view.kernel_param();
 }
 

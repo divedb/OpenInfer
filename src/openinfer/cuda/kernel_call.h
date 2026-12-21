@@ -27,8 +27,10 @@ namespace openinfer::cuda {
 /// address of their device pointer. The argument must outlive the
 /// asynchronous launch.
 template <typename T>
-[[nodiscard]] void* KernelParam(T& value) {
-  return std::addressof(value);
+[[nodiscard]] void* KernelParam(const T& value) {
+  // Scalars: the driver reads the value at this address. Buffer and view
+  // types overload this with their device-pointer address.
+  return const_cast<T*>(&value);
 }
 
 template <typename T>
@@ -48,6 +50,11 @@ template <typename T>
 
 template <typename T>
 [[nodiscard]] void* KernelParam(ManagedBuffer<T>& buffer) {
+  return buffer.kernel_param();
+}
+
+template <typename T>
+[[nodiscard]] void* KernelParam(const ManagedBuffer<T>& buffer) {
   return buffer.kernel_param();
 }
 
@@ -103,7 +110,7 @@ class KernelCall {
 /// \param args        One reference per kernel argument.
 template <typename... Args>
 [[nodiscard]] KernelCall Gpu(const Module& module, std::string_view kernel_name,
-                             Args&... args) {
+                             const Args&... args) {
   return KernelCall(module, kernel_name,
                     std::vector<void*>{KernelParam(args)...});
 }

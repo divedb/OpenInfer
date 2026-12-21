@@ -74,6 +74,6 @@ jobs:
       - name: Install build tools
         run: >
           apt-get update -qq &&
-          apt-get install -y --no-install-recommends cmake ninja-build
+          apt-get install -y --no-install-recommends cmake ninja-build cargo
       - name: Configure with CUDA
         run: bash tools/ci/cuda-configure.sh

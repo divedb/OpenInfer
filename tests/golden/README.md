@@ -165,6 +165,8 @@ concentration factor, for 24 configurations.
   `1 January 2000` everywhere, so the C++ engine must inject the same value.
 - `tool_calls.json`: `ChatTemplate::extract_tool_calls` on 16 model outputs
   for each model type.
+- The `tokenized` array in `renders.json` contains 240 tokenization outcomes
+  across the two mock and three external tokenizers.
 
 ### `tokenizer/` — 22 MB
 
@@ -190,7 +192,7 @@ concentration factor, for 24 configurations.
 - `prompt_parse.json`: 84 request bodies parsed as `Prompt`: the JSON
   literals of the reference's unit tests, built requests and invalid ones,
   with error category, line, column and message.
-- `prompt_tokenize.json`: 420 `Prompt::tokenize` results over three
+- `prompt_tokenize.json`: 735 `Prompt::tokenize` results over seven
   tokenizers and five templates, including every error variant.
 - `response_shapes.json`: the SSE frames, the padding rule and the final
   frame.

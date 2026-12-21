@@ -1,6 +1,6 @@
 # OpenInfer C++23 — Infire Architecture and Qwen Implementation Roadmap
 
-> **Status (2026-12-20)** — M00 CPU fixtures and M01–M02 are complete. Next up are the Qwen fixtures, configuration and PD profiles in M03. See Section 26.
+> **Status (2026-12-21)** — M00 CPU fixtures and M01–M02 are complete. M03 and M04 have local implementations pending CI and final review. See Section 26.
 > **Document owner:** Rewrite lead. This file is the single source of truth for the rewrite.
 > **Reference implementation:** `infire/` (Rust + CUDA, submodule of `github.com/divedb/infire`). Since 2026-12-19 it is pinned to our fork branch `openinfer` (`43bb9ec`, a four-line visibility-only diff over upstream `eab0079`: `pub mod rope`, `pub mod arch`, two `pub fn`) so the fixture harness can call the RoPE/KV-geometry code directly (Q-14). Policy: no local edits — reference changes happen only as commits on that branch with a documented diff — and the Rust tree is dropped entirely after final validation in M19.
 > **Analysis date:** 2026-12-19.
@@ -744,7 +744,7 @@ Each module entry lists: purpose · scope/non-goals · public interface sketch �
 - **Thread safety:** the patched handle is mutex-guarded on the Rust side; the wrapper additionally serialises the string out-param pairs; `StreamDecoder` holds per-request state.
 - **Original:** the `tokenizers` crate usage in `infire-model-bundle/src/lib.rs`, `schema.rs`, `service.rs::StepDecoder`.
 - **Tests:** Differential encode/decode against reference fixtures (M00-T02) on the haystack text, the golden prompts, multilingual/emoji/whitespace edge corpora and random byte strings; both `encode_special_tokens` settings; streaming decode sequences token by token; error paths (malformed `tokenizer.json`, non-UTF-8 encode input).
-- **Performance:** Encode of the 4 needle-haystack prompts ≤ 1.2× the reference time (to be measured).
+- **Performance:** Encode of the four haystack inputs ≤ 1.2× the reference time. See Section 26 for local measurements.
 - **Acceptance:** Exact token IDs and streamed chunks for Qwen and the reference corpus. Reuse the converted Kimi vocabulary in M19.
 - **Backend swap:** the interface stays backend-agnostic; a native C++ BPE implementation (the former ADR-006 plan) remains the fallback if the Rust build dependency is ever rejected, validated by the same fixtures.
 
@@ -1735,7 +1735,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 - **New files:** `src/openinfer/chat/chat_template.{h,cc}`, tests.
 - **Tests:** Qwen chat prompts with fixed template flags and special tokens. Reference renders (llama3 testdata template, the real bundle templates, tools / no tools, system/user/assistant/ipython/tool roles).
 - **Acceptance:** Byte-identical renders.
-- **Risks/Mitigation:** minja vs minijinja semantic gaps (whitespace control, filters, `loop` variables) → differential tests. Upstream fixes or local patches tracked in VERSIONS.md. Fallback: a constrained in-house renderer for the needed subset ([Q] Q-07).
+- **Risks/Mitigation:** minja vs minijinja semantic gaps (whitespace control, filters, `loop` variables) → differential tests. Keep minja at its upstream pin and document chat adapter behavior in VERSIONS.md. Fallback: a constrained in-house renderer for the needed subset ([Q] Q-07).
 - **DoD:** Global DoD.
 
 #### M04-T04 — Prompt tokenisation rules and tool-call extraction
@@ -2466,7 +2466,7 @@ flowchart LR
 | R-01 | **No Hopper hardware available** | High (currently true) | Blocks M00-T03/T04, M10-T05 validation and final parity | Run SM80 functional tests while arranging E1–E3 access ([Q] Q-03) | M00, M08+ |
 | R-02 | Numerical drift from operator extraction or host-side differences (launch params, stream ordering, buffer aliasing, batch composition) | Medium | High | Preserve SM90a arithmetic and PTX, compare launch fixtures and operator outputs, 1:1 port of stream/event choreography; compute-sanitizer racecheck; synthetic-weight parity; layer-bisect tooling | M10–M14, M19 |
 | R-03 | Tokenizer parity gaps (regex Unicode tables, added-token handling, Qwen special tokens and template defaults) | Low–Medium | High (changes prompts) | ADR-006: the backend wraps the reference's own pinned crate (0.21.2 + `onig`), so gaps can only come from our wrapper or the fork; exhaustive differential corpora still gate it | M04 |
-| R-04 | Jinja semantic differences (minja vs minijinja) | Medium | Medium–High | Differential renders on all bundled templates; patch or fallback ([Q] Q-07) | M04 |
+| R-04 | Jinja semantic differences (minja vs minijinja) | Medium | Medium–High | Differential renders on all bundled templates and compatibility handling in `chat` ([Q] Q-07) | M04 |
 | R-05 | yalantinglibs maturity/API gaps (chunked SSE streaming, disconnect detection, backpressure) | Medium | Medium | Day-1 spike in M07-T02; alternatives listed (Section 12); the serving layer is isolated behind a small interface | M07 |
 | R-06 | RNG position drift on replay or PD handoff | Medium | Changes seeded results | Test request isolation, first-token handling, chunking, eviction and replay with deterministic OpenInfer fixtures | M06, M11, M16 |
 | R-07 | Kimi weight footprint and specialised MLA, INT4 and peer kernels | High | High for M19 | Verify packed weights and per-rank capacity before allocation. Use synthetic fixtures for debugging and require full-checkpoint evidence for completion. | M19 |
@@ -2549,7 +2549,7 @@ flowchart LR
 | ADR-004 | Engine boundary | Proposed | Abstract `ModelExecutor` with the reference semantics | Templates/concepts (static polymorphism) | Testability via mock/fake executors. One virtual call per step (negligible) |
 | ADR-005 | Serving library | Proposed | yalantinglibs `coro_http` | Boost.Beast, drogon, cpp-httplib | Coroutines, server + client in one library. Maturity risk (R-05) |
 | ADR-006 | Tokenizer | Approved (2026-12-19) | Wrap mlc-ai/tokenizers-cpp (submodule `third_party/tokenizers-cpp`, upstream `c586c52` + fork branch `openinfer`) behind the `tokenizer` module; port `step_decode_stream` in C++; differential fixtures gate parity | Native C++ BPE + Oniguruma (now the fallback), sentencepiece (does not read `tokenizer.json` BPE) | Same pinned `tokenizers` 0.21.2 + `onig` as the reference → id parity by construction. Rust toolchain required at build time (vendored for offline builds). Fork patches (FFI status codes, `encode_fast`, `set_encode_special_tokens`) tracked in `third_party/VERSIONS.md`; its nested sentencepiece/msgpack submodules stay uninitialised |
-| ADR-007 | Chat templates | Proposed | minja + nlohmann/json | Jinja2Cpp (Boost), inja (incomplete Jinja2) | Small dependency. Parity tests required |
+| ADR-007 | Chat templates | Implemented locally, pending review | Unmodified upstream minja + nlohmann/json with compatibility handling in `chat` | Jinja2Cpp (Boost), inja (incomplete Jinja2) | Pinned Qwen and Infire templates pass the render comparisons |
 | ADR-008 | Request-local sampling | Revised 2026-12-20 | Require seeded reproducibility, correct distributions and PD continuation by logical position. Select the generator in M06. | Mandate the Rust RNG stream | Retain the tested ChaCha20 helper for differential work. Cross-engine sampling tests compare probabilities and frequencies. |
 | ADR-009 | No C++20 modules | Proposed | Headers | Modules | Re-evaluate later |
 | ADR-010 | BF16 runtime | Proposed | Keep BF16 model execution. Describe recurrent state, accumulation and cache formats explicitly in operator contracts. | Template the engine over dtype | Preserve the precision required by the pinned checkpoint and its state transfer layout. |
@@ -2608,7 +2608,14 @@ All six tasks have local implementations. Keep the boxes open until CI and the r
 - [ ] M03-T05: tensor-layout tool
 
 ### M04 — Tokenizer and Chat
-- [ ] M04-T01: tokenizer.json loader and BPE encoder
+
+All four tasks have local implementations. Keep the boxes open until CI and the remaining §24.2 checks are complete.
+
+- The golden tests replay both special-token settings, 1,364 stream sequences, 1,297 render cases (including errors), 84 request parses, 735 prompt tokenizations and 240 tokenized chat cases. Tool extraction follows Infire's Llama 3 and Llama 4 formats.
+- All nine Qwen checkpoints passed locally, including 72 byte-for-byte chat renders. The tests check each stream step against a full prefix decode. A separate local comparison with Rust `tokenizers 0.21.2::step_decode_stream` matched 15,390 steps over 702 sequences, including steps without output. See `docs/DEVELOPING.md` for the external files required to run the checkpoint tests.
+- GCC Release `tokenizer_encode_bench` on Llama 3.1 measured median encode times of 33.4, 32.7, 31.2 and 32.3 ms on the original haystack and insertions at lines 0, 2000 and 4000. A local Rust driver calling `encode_fast(text, false)` on the same inputs measured 36.8, 33.3, 32.1 and 31.8 ms. These are warmed CPU timings excluding input loading and serving.
+
+- [ ] M04-T01: Offline tokenizers-cpp build and HfTokenizer
 - [ ] M04-T02: Decoding and streaming decoder
 - [ ] M04-T03: Chat template rendering
 - [ ] M04-T04: Prompt tokenisation rules and tool-call extraction
@@ -2712,7 +2719,7 @@ All six tasks have local implementations. Keep the boxes open until CI and the r
 | M01 | Complete | 2026-12-19 | 2026-12-19 | T01–T05 recorded above. |
 | M02 | Complete | 2026-12-19 | 2026-12-20 | T01–T06 recorded above, including memory mapping and env parsing. |
 | M03 | In progress | 2026-12-20 | — | Host implementation and offline checks complete. CI and final review pending. |
-| M04 | Not started | — | — | |
+| M04 | In progress | 2026-12-20 | — | Tokenizer, streaming decode, chat and prompt rules verified locally. CI and final review pending. |
 | M05 | Not started | — | — | |
 | M06 | Not started | — | — | |
 | M07 | Not started | — | — | |
@@ -2761,3 +2768,4 @@ All six tasks have local implementations. Keep the boxes open until CI and the r
 | 2026-12-20 | Refined ADR-018 with explicit process and injected factories, optional typed results, separate defaulting getters and internal boolean and uint64 parsers. Lookup failures propagate through all getters. |
 | 2026-12-20 | M02-T05 now uses the Asio queue in `base/bounded_queue.h`. The owner explicitly closes the queue. Coroutine sends wait for capacity without exposing permits. Unit test filenames omit the module prefix and CMake retains it on targets. |
 | 2026-12-20 | M03 added Qwen configuration and PD profiles, safetensors, model bundles, tensor-layout and offline comparisons. ASan builds instrument Abseil to match the Swiss table layout in OpenInfer. |
+| 2026-12-21 | M04 implemented ADR-006 and ADR-007 locally. OpenInfer uses upstream minja at `021c229` directly and keeps template compatibility code in `chat`. Section 26 records differential coverage and host encode measurements. |

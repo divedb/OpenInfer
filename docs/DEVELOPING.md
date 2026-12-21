@@ -122,6 +122,25 @@ tools/regen_golden.sh --test   # harness self-tests
 See `tests/golden/README.md` for the fixture inventory and the review rule
 for regeneration diffs.
 
+### Tokenizer and chat validation
+
+The C++ tests read model metadata from `$OPENINFER_MODELS_DIR/<name>/`,
+defaulting to `~/.cache/openinfer/models/<name>/`. Follow the tokenizer
+instructions in `tests/golden/README.md` for Llama and Kimi. Run
+`python3 tools/diff_engines/pin.py fetch` for the pinned Qwen metadata.
+No model weights are needed. Missing external tokenizers skip the affected
+GoogleTest cases. The mock, byte-identity and WordLevel cases run offline.
+
+```sh
+ctest --preset host-gcc-debug -V -R '^(tokenizer|chat)_'
+cmake --build --preset host-gcc-release --target tokenizer_encode_bench
+```
+
+Run `benchmarks/tokenizer_encode_bench` from the release build directory.
+The benchmark uses the Llama 3.1 tokenizer on the original haystack and on
+three requests with the needle at different positions. It times encoding
+after warmup and excludes loading the tokenizer and reading the fixtures.
+
 ## Repository rules
 
 - `infire/` is the reference submodule — pinned to the `openinfer` fork

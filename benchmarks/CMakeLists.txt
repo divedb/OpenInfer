@@ -31,3 +31,11 @@ target_link_libraries(model_safetensors_bench
                       PRIVATE benchmark::benchmark openinfer_model absl::strings)
 openinfer_target_warnings(model_safetensors_bench)
 openinfer_target_sanitizers(model_safetensors_bench)
+
+add_executable(tokenizer_encode_bench tokenizer_encode_bench.cc)
+target_link_libraries(tokenizer_encode_bench PRIVATE benchmark::benchmark
+                      openinfer_tokenizer nlohmann_json::nlohmann_json)
+target_compile_definitions(tokenizer_encode_bench PRIVATE
+                           OPENINFER_GOLDEN_DIR="${PROJECT_SOURCE_DIR}/tests/golden")
+openinfer_target_warnings(tokenizer_encode_bench)
+openinfer_target_sanitizers(tokenizer_encode_bench)

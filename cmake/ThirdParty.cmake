@@ -64,6 +64,11 @@ target_include_directories(openinfer_async_simple SYSTEM INTERFACE
                            "${THIRD_PARTY_DIR}/yalantinglibs/include/ylt/thirdparty")
 target_compile_features(openinfer_async_simple INTERFACE cxx_std_20)
 
+# --- tokenizers-cpp (Apache-2.0, fork) — the HF tokenizers crate behind a
+# C ABI. Builds libtokenizers_c.a with cargo (ADR-006); see
+# cmake/TokenizersCpp.cmake for what is and is not consumed.
+include(TokenizersCpp)
+
 # --- GoogleTest (BSD-3) ----------------------------------------------------
 if(OPENINFER_BUILD_TESTS)
   set(INSTALL_GTEST OFF CACHE INTERNAL "")

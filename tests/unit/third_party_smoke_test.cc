@@ -55,7 +55,10 @@ TEST(Cli11, ParsesOptions) {
 }
 
 TEST(Minja, RendersTemplate) {
-  const auto tpl = minja::Parser::parse("Hello {{ name }}!", minja::Options());
+  const auto tpl = minja::Parser::parse(
+      "Hello {{ name }}!",
+      minja::Options{/*.trim_blocks=*/false, /*.lstrip_blocks=*/false,
+                     /*.keep_trailing_newline=*/false});
   // minja's `json` alias is ordered_json at global scope; be explicit here.
   const auto context =
       minja::Context::make(nlohmann::ordered_json{{"name", "openinfer"}});

@@ -7,23 +7,14 @@
 #include <string>
 
 #include "absl/status/status.h"
-#include "absl/status/statusor.h"
 #include "openinfer/serving/inference_handler.h"
-#include "ylt/coro_http/coro_http_server.hpp"
 
 namespace openinfer::serving {
 
 /// \brief The HTTP server of one inference endpoint, the port of the
 /// reference's `InfireHttpServer` (main.rs).
 ///
-/// One yalantinglibs `coro_http_server` with `io_threads` IO threads; the
-/// route-all rule registers the same handler coroutine for every standard
-/// method and path, so the service answers exactly as the reference's
-/// hyper `Service` does (FR-S1, R-15): the response depends on the body,
-/// not the route. Two pinned-library deviations: methods outside the
-/// library's enum cannot be routed and answer 404, and `listen_ip` is
-/// validated and logged but the listener binds every interface (the
-/// library's `listen()` hard-codes the IPv4 any address).
+/// Every HTTP method and path reaches the same handler.
 class HttpInferenceServer {
  public:
   /// \brief The listener configuration.
@@ -66,7 +57,8 @@ class HttpInferenceServer {
  private:
   Options options_;
   InferenceHandler* handler_;
-  std::unique_ptr<cinatra::coro_http_server> server_;
+  class Listener;
+  std::unique_ptr<Listener> listener_;
 };
 
 }  // namespace openinfer::serving

@@ -9,6 +9,7 @@
 #include <variant>
 #include <vector>
 
+#include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "nlohmann/json.hpp"
 #include "openinfer/chat/chat_template.h"
@@ -89,10 +90,6 @@ using TokenizeResult =
 /// `Parse` follows serde's untagged rules: unknown fields are ignored,
 /// explicit `null` is `None` for the optional fields and a type error for
 /// the others, and duplicate keys are rejected.
-///
-/// The disaggregation members (`request_id`, `prefill_host`,
-/// `prefill_port`) arrive with M05-T06; until then such fields are ignored
-/// like any unknown one, as in the reference's default build.
 struct Prompt {
   PromptKind kind = TextPrompt{};
   std::optional<bool> enable_thinking;
@@ -106,6 +103,13 @@ struct Prompt {
   std::optional<float> repetition_penalty;
   std::optional<float> frequency_penalty;
   std::optional<float> presence_penalty;
+
+  std::optional<std::string> request_id;
+  std::optional<std::string> prefill_host;
+  std::optional<std::uint16_t> prefill_port;
+
+  /// \brief Checks the prefill endpoint and request ID before tokenization.
+  [[nodiscard]] absl::Status ValidateDisaggregation() const;
 
   /// \brief Parses a request body.
   ///

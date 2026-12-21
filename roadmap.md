@@ -2737,7 +2737,7 @@ The host batcher passes 47 scheduler tests and all 41 reference traces across si
 | M04 | In progress | 2026-12-20 | — | Tokenizer, streaming decode, chat and prompt rules verified locally. CI and final review pending. |
 | M05 | In progress | 2026-12-21 | — | All six host tasks verified locally. CI and final review pending. |
 | M06 | In progress | 2026-12-21 | — | Host tests, trace replay and C++ benchmarks verified locally. Reference timings and final review pending. |
-| M07 | Not started | — | — | |
+| M07 | In progress | 2026-12-21 | — | Schema, SSE and HTTP handler tested locally with FakeExecutor. Bootstrap, HTTP differential tests and paired execution remain open. |
 | M08 | Not started | — | — | |
 | M09 | Not started | — | — | |
 | M10 | Not started | — | — | |

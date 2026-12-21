@@ -5,5 +5,5 @@ target_link_libraries(openinfer_serving
                       PUBLIC openinfer_base openinfer_config openinfer_model
                              openinfer_tokenizer openinfer_chat
                              nlohmann_json::nlohmann_json
-                             openinfer_engine openinfer_scheduler
-                      PRIVATE openinfer::coro_http)
+                             openinfer_engine openinfer_scheduler openinfer::coro_http
+                      PRIVATE absl::cleanup absl::time)

@@ -61,6 +61,11 @@ class TokenStream::State {
     return consumer_closed_;
   }
 
+  [[nodiscard]] bool Closed() const {
+    const absl::MutexLock lock(mu_);
+    return producer_closed_ || consumer_closed_;
+  }
+
   [[nodiscard]] bool Finished() const {
     const absl::MutexLock lock(mu_);
     return FinishedLocked();
@@ -160,6 +165,10 @@ TokenStream::Receiver::~Receiver() { Close(); }
 
 std::optional<std::uint32_t> TokenStream::Receiver::TryNext() {
   return state_ == nullptr ? std::nullopt : state_->TryNext();
+}
+
+bool TokenStream::Receiver::IsClosed() const {
+  return state_ == nullptr || state_->Closed();
 }
 
 bool TokenStream::Receiver::IsFinished() const {

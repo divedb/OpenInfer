@@ -149,6 +149,11 @@ class TokenStream {
     ///         stream from a finished one with `IsFinished()`.
     std::optional<std::uint32_t> TryNext();
 
+    /// \brief Reports whether no more tokens can be sent.
+    ///
+    /// Queued tokens remain readable until IsFinished() becomes true.
+    [[nodiscard]] bool IsClosed() const;
+
     /// \brief Reports whether the stream ended and was drained.
     ///
     /// Checked after `TryNext` returned `nullopt` it is free of races: a

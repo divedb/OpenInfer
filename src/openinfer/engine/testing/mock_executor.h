@@ -105,7 +105,7 @@ class MockExecutor final : public ModelExecutor {
 
   std::size_t MaxTaskPages() const override { return 1024; }
   std::size_t MaxTaskTokens() const override { return 1024 * kTokensPerPage; }
-  std::size_t MaxBatchSize() const override { return kTokensPerPage; }
+  std::size_t MaxBatchSize() const override { return max_batch_size_; }
   std::size_t PipelineDepth() const override { return pipeline_depth_; }
 
   std::optional<KvCacheSlot> ReserveSlot() override {
@@ -135,6 +135,9 @@ class MockExecutor final : public ModelExecutor {
   ///
   /// \param pages The replacement manager.
   void SetPages(engine::KvPageManager pages) { pages_ = std::move(pages); }
+
+  /// Sets the row budget before constructing the batcher.
+  void SetMaxBatchSize(std::size_t rows) { max_batch_size_ = rows; }
 
   /// \brief Overrides explicit continuation-state support.
   ///
@@ -193,6 +196,7 @@ class MockExecutor final : public ModelExecutor {
   std::optional<std::uint16_t> installed_slot_;
   bool imported_sequence_state_ = false;
   KvPageManager pages_{16, 1024};
+  std::size_t max_batch_size_ = kTokensPerPage;
   std::deque<internal::DelayedResult> pending_results_;
   std::uint32_t generation_ = 0;
   std::size_t pipeline_depth_;

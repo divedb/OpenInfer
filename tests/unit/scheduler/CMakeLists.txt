@@ -1,0 +1,1 @@
+openinfer_add_unit_test(batcher_test GTest::gmock openinfer_scheduler)

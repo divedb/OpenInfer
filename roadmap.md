@@ -2638,6 +2638,12 @@ All six tasks have local implementations. Keep the boxes open until CI and the r
 - [ ] M05-T06: PD protocol and executor state transfer
 
 ### M06 — Scheduler
+
+The host batcher passes 47 scheduler tests and all 41 reference traces across six host presets. The [trace timeout investigation](bugs/M06-batch-trace-timeout.md) records the waiting cycle and regression checks. The host implementation uses a request-local ChaCha20 stream. CI, the sampling backend cost comparison, the Rust benchmark comparison and the remaining §24.2 checks are pending. The affected translation units have 23 clang-tidy cognitive complexity warnings.
+
+- GCC Release on 2026-12-21, PP1 mock, median CPU time per forward over three runs with `--benchmark_min_time=0.03s`: 0.11, 2.97, 22.71 and 46.45 µs at 1, 64, 512 and 1,024 active requests. Penalties raised the 1,024-request time to 68.69 µs.
+- One continuing decode plus 64 or 512 new eight-token prompts measured 78.88 µs and 1.83 ms respectively. The timer excludes request creation and queueing.
+
 - [ ] M06-T01: Shared standalone and PD batcher and sampling backend selection
 - [ ] M06-T02: Batcher test port and trace differential
 - [ ] M06-T03: Scheduler host benchmarks
@@ -2730,7 +2736,7 @@ All six tasks have local implementations. Keep the boxes open until CI and the r
 | M03 | In progress | 2026-12-20 | — | Host implementation and offline checks complete. CI and final review pending. |
 | M04 | In progress | 2026-12-20 | — | Tokenizer, streaming decode, chat and prompt rules verified locally. CI and final review pending. |
 | M05 | In progress | 2026-12-21 | — | All six host tasks verified locally. CI and final review pending. |
-| M06 | Not started | — | — | |
+| M06 | In progress | 2026-12-21 | — | Host tests, trace replay and C++ benchmarks verified locally. Reference timings and final review pending. |
 | M07 | Not started | — | — | |
 | M08 | Not started | — | — | |
 | M09 | Not started | — | — | |

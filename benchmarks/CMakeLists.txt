@@ -39,3 +39,9 @@ target_compile_definitions(tokenizer_encode_bench PRIVATE
                            OPENINFER_GOLDEN_DIR="${PROJECT_SOURCE_DIR}/tests/golden")
 openinfer_target_warnings(tokenizer_encode_bench)
 openinfer_target_sanitizers(tokenizer_encode_bench)
+
+add_executable(scheduler_bench scheduler_bench.cc)
+target_link_libraries(scheduler_bench PRIVATE benchmark::benchmark
+                      openinfer_scheduler openinfer_engine)
+openinfer_target_warnings(scheduler_bench)
+openinfer_target_sanitizers(scheduler_bench)

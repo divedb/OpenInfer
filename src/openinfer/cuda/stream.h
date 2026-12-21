@@ -62,6 +62,10 @@ class Stream {
   [[nodiscard]] static absl::StatusOr<Stream> New(
       std::shared_ptr<internal::Context> context);
 
+  /// \brief The empty (moved-from) stream: no handle, no context. Only
+  /// destruction and assignment are valid.
+  Stream() = default;
+
   Stream(const Stream&) = delete;
   Stream& operator=(const Stream&) = delete;
 

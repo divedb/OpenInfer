@@ -49,6 +49,10 @@ class Event {
   [[nodiscard]] static absl::StatusOr<Event> NewWithTiming(
       std::shared_ptr<internal::Context> context);
 
+  /// \brief The empty (moved-from) event: no handle, no context. Only
+  /// destruction and assignment are valid.
+  Event() = default;
+
   Event(const Event&) = delete;
   Event& operator=(const Event&) = delete;
 

@@ -96,6 +96,10 @@ class Device {
   ///         failure.
   [[nodiscard]] static absl::StatusOr<Device> Get(int ordinal);
 
+  /// \brief The empty (moved-from) device: no context, ordinal zero.
+  /// Only destruction and assignment are valid.
+  Device() = default;
+
   Device(const Device&) = delete;
   Device& operator=(const Device&) = delete;
 

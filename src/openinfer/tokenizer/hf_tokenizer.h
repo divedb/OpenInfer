@@ -14,16 +14,16 @@
 #include "absl/synchronization/mutex.h"
 #include "absl/types/span.h"
 
+struct OiTokenizer;
+
 namespace openinfer::tokenizer {
 
-// Owned by HfTokenizer; the opaque handle type of tokenizers_c.h.
-using TokenizerHandle = void*;
+// Only the private Rust bridge knows the handle's layout.
+using TokenizerHandle = OiTokenizer*;
 
 /// \brief A `tokenizer.json` loaded into the pinned HF `tokenizers` crate,
-/// driven through the patched tokenizers-cpp C ABI (ADR-006).
+/// driven through OpenInfer's private C ABI (ADR-006).
 ///
-/// The backend is the same crate version the reference links, so encode and
-/// decode results are equal to the reference's by construction:
 /// `Encode` calls `encode_fast(text, false)` — the reference's only prompt
 /// encoding call — and `Decode` calls `decode(ids, skip_special_tokens)`.
 /// Whether special added tokens are extracted atomically from the input is
@@ -31,15 +31,12 @@ using TokenizerHandle = void*;
 /// tokenizer with the flag on (decode side) and one with it off (prompt
 /// side).
 ///
-/// Failure mapping: the fallible C entry points return `TOKENIZERS_ERR` and
-/// `tokenizers_new_from_str` returns `NULL`; the message of the last
-/// failure on the calling thread becomes the `absl::Status` message
-/// (`InvalidArgumentError` for bad inputs, `InternalError` when the backend
-/// rejects an otherwise well-formed call).
+/// Each result or error buffer belongs to one call. The wrapper copies it
+/// before returning it to Rust. Backend panics become internal errors for
+/// operations returning a status. Infallible lookups report a miss or zero.
 ///
-/// Move-only. Calls on a shared handle are serialized across the C ABI,
-/// including the paired calls that copy strings out of shared slots. This
-/// also exposes synchronization on the Rust BPE cache to ThreadSanitizer.
+/// Move-only. The C++ mutex serializes access to a shared handle, including
+/// changes to the special-token flag. The bridge takes no additional lock.
 /// Move or destroy only when no other thread is using the handle.
 class HfTokenizer {
  public:
@@ -112,17 +109,11 @@ class HfTokenizer {
   /// decode-side tokenizer keeps it on.
   ///
   /// \param value The new flag state.
-  /// \return `OkStatus`; the backend call cannot fail.
+  /// \return `OkStatus` on success or an internal error.
   absl::Status SetEncodeSpecialTokens(bool value);
 
  private:
   explicit HfTokenizer(TokenizerHandle handle) noexcept : handle_(handle) {}
-
-  /// \brief Maps the last backend error on this thread to a status.
-  ///
-  /// \param code The status code for this failure class.
-  /// \return A status carrying `tokenizers_last_error_message`.
-  static absl::Status LastErrorStatus(absl::StatusCode code);
 
   void Reset();
 

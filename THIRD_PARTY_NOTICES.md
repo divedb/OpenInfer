@@ -13,8 +13,8 @@ pinned commits and upgrade policy live in `third_party/VERSIONS.md`
 | nlohmann/json | MIT | JSON handling |
 | minja | MIT | chat-template Jinja engine |
 | yalantinglibs | Apache-2.0 (NOTICE included) | coro_http server/client; bundled async_simple coroutines and Asio channels in `base` |
-| mlc-ai/tokenizers-cpp (our fork) | Apache-2.0 | tokenizer C ABI |
-| Rust crates via tokenizers-cpp | per crate | see `third_party/tokenizers-cpp/rust/vendor/<crate>/` (vendored sources carry their license texts; collected by `cargo vendor`) |
+| Hugging Face `tokenizers` | Apache-2.0 | Tokenization and decoding through OpenInfer's C ABI |
+| Rust transitive dependencies, including `onig` | per crate | Source distributions and accompanying license files in `third_party/tokenizer-crates.tar.gz`, pinned by `src/openinfer/tokenizer/ffi/Cargo.lock` |
 
 The Rust reference `infire/` (Apache-2.0) is a build-time fixture generator
 only — reference code is never linked into OpenInfer binaries; its license is

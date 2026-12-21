@@ -1,6 +1,3 @@
-[submodule "third_party/tokenizers-cpp"]
-	path = third_party/tokenizers-cpp
-	url = https://github.com/divedb/tokenizers-cpp.git
 [submodule "infire"]
 	path = infire
 	url = https://github.com/divedb/infire.git

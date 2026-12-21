@@ -41,7 +41,7 @@ Evidence labels used throughout this document:
 
 **Proposed target [P].** A CMake-based C++23 project placed next to the Rust reference. It has 13 modules with a strict dependency direction (Section 8). **Every host-only module can be built and tested without a GPU**: base, config, model bundle, tokenizer, chat template, engine API, scheduler and serving. GPU modules wrap the CUDA Driver API, NVRTC, cuBLASLt and NCCL with RAII types, and select shared or architecture-specific operator implementations at the launcher boundary.
 
-**Proposed dependencies [P]:** Abseil, GoogleTest/GoogleMock, Google Benchmark, CLI11, nlohmann/json, yalantinglibs (coroutine HTTP server and client), tokenizers-cpp (patched mlc-ai fork wrapping the HF Rust `tokenizers` crate the reference itself pins; ADR-006), minja (Jinja chat templates) and nanobind (Python). The CUDA Toolkit 13, NCCL and Mooncake are documented system/vendor exceptions. Folly, fmt and spdlog are **rejected** because they overlap with libraries already chosen.
+**Proposed dependencies [P]:** Abseil, GoogleTest/GoogleMock, Google Benchmark, CLI11, nlohmann/json, yalantinglibs (coroutine HTTP server and client), Hugging Face `tokenizers` (private C ABI, ADR-006), minja (Jinja chat templates) and nanobind (Python). The CUDA Toolkit 13, NCCL and Mooncake are documented system/vendor exceptions. Folly, fmt and spdlog are **rejected** because they overlap with libraries already chosen.
 
 **Hardware constraint.** The local RTX 4080 SUPER (SM 8.9, 16 GB) can exercise reduced configurations once CUDA 13 is installed. Plan memory from all resident weights, cache, recurrent state and scratch. The number of active experts per token does not determine the weight footprint. See Q-03.
 
@@ -566,7 +566,7 @@ flowchart TB
 | ADR-003 | Host-only modules must build with CUDA disabled. | 14 |
 | ADR-004 | Engine boundary = abstract `ModelExecutor` with the reference semantics. | 10.6 |
 | ADR-005 | Serving on yalantinglibs `coro_http` (C++20 coroutines). The model thread stays synchronous. | 12, 16 |
-| ADR-006 | Wrap the patched `tokenizers-cpp` (HF Rust `tokenizers` 0.21.2 + `onig`, the reference's own pin) behind our `tokenizer` module and port `step_decode_stream` in C++; native C++ BPE demoted to the fallback. | 12 |
+| ADR-006 | Use the unmodified Hugging Face `tokenizers` crate through OpenInfer’s private C ABI. Keep the streaming decoder in C++. | 12 |
 | ADR-007 | Chat templates via `minja` + nlohmann/json, with differential tests against minijinja. | 12 |
 | ADR-008 | Keep the sampling contract independent of the RNG algorithm. Retain the existing ChaCha20 implementation for comparison tests. | 6.3, 10.10, 20.3 |
 | ADR-009 | No C++20 modules; classic headers. | 14.6 |
@@ -601,8 +601,8 @@ OpenInfer/                          # repository root (C++ project root) [P]
 │   │                mmap_file.{h,cc}, env.{h,cc}, scope_exit.h
 │   ├── config/      model_config.{h,cc}, runtime_options.{h,cc}, scheduler_options.h, sampling_options.h, disagg_options.h
 │   ├── model/       dtype.{h,cc}, safetensors.{h,cc}, tensor.{h,cc}, model_bundle.{h,cc}
-│   ├── tokenizer/   tokenizer.{h,cc}, bpe_model.{h,cc}, pre_tokenizer.{h,cc}, byte_level.{h,cc},
-│   │                added_vocabulary.{h,cc}, stream_decoder.{h,cc}
+│   ├── tokenizer/   hf_tokenizer.{h,cc}, stream_decoder.{h,cc},
+│   │                ffi/{Cargo.toml,Cargo.lock,src/lib.rs,tokenizer_ffi.h}
 │   ├── chat/        chat_template.{h,cc}, prompt.{h,cc} (tokenize rules), tool_calls.{h,cc}
 │   ├── engine/      batch_instruction.h, model_executor.h, kv_page_manager.{h,cc},
 │   │                kv_geometry.{h,cc}, memory_planner.{h,cc}, rope.{h,cc}, testing/mock_executor.{h,cc}
@@ -735,13 +735,13 @@ Each module entry lists: purpose · scope/non-goals · public interface sketch �
 - **Performance:** Open time on a Llama-3.1-8B bundle ≤ the reference (benchmark `bundle_open`).
 - **Acceptance:** The ported tests pass, and tensor inventories (name, dtype, shape, byte size) are equal to the reference dump for real bundles.
 
-### 10.4 `tokenizer` — tokenizer backend over tokenizers-cpp
+### 10.4 `tokenizer` — Hugging Face tokenizer backend
 
-- **Purpose:** Encode and decode identically to the reference **by construction**: the backend is the same pinned HF `tokenizers` 0.21.2 crate (with the `onig` feature) that the reference links, reached through the patched `tokenizers-cpp` C ABI (ADR-006).
-- **Scope:** `HfTokenizer` owning a `TokenizerHandle`: `FromBytes(tokenizer.json)`, `Encode(text)` (add_special_tokens=false; the patched binding calls `encode_fast`, the reference's exact prompt-encoding call), `Decode(ids, skip_special_tokens)`, `IdToToken`, `TokenToId`, `VocabSize`, `SetEncodeSpecialTokens`; C status codes and `tokenizers_last_error_message` mapped to `absl::Status`. `StreamDecoder` reproducing `step_decode_stream` (C++ port of the crate function with the `ids`/`prefix`/`prefix_index` state). CMake glue builds `libtokenizers_c.a` with cargo and links it.
-- **Non-goals:** Training, offsets/alignments (not used by the reference), the sentencepiece/RWKV/byte-level-BPE factory paths and the whole C++ layer of upstream tokenizers-cpp (we sit on the C ABI), WordPiece/Unigram (Q-04 answered: Kimi K2 is tiktoken-style BPE, served through the converted `tokenizer.json` of `tools/convert_kimi_tiktoken.py`).
-- **Implementation:** a thin wrapper over `third_party/tokenizers-cpp/include/tokenizers_c.h`; the (call, read-string-out-param) pairs are serialised (upstream contract); no Rust code of our own. The fork branch and its patches are tracked in `third_party/VERSIONS.md`.
-- **Thread safety:** the patched handle is mutex-guarded on the Rust side; the wrapper additionally serialises the string out-param pairs; `StreamDecoder` holds per-request state.
+- **Purpose** Match the reference using `tokenizers = "=0.21.2"` with only the `onig` feature enabled (ADR-006).
+- **Scope** `HfTokenizer` loads `tokenizer.json`, calls `encode_fast(text, false)`, decodes with configurable special-token skipping, looks up tokens and IDs, reports vocabulary size and controls special-token matching. `StreamDecoder` ports `step_decode_stream` with per-request pending IDs, prefix and prefix index.
+- **Non-goals** Training, offsets, alignments and model-specific tokenizer factories. Kimi K2 uses the converted `tokenizer.json` from `tools/convert_kimi_tiktoken.py`.
+- **Implementation** OpenInfer owns the private Rust bridge in `src/openinfer/tokenizer/ffi`. The unmodified crate implements tokenization. The bridge converts failures to status values, catches unwinding panics and provides matching release functions for owned results. C++ translates errors to `absl::Status`.
+- **Thread safety** A mutex in `HfTokenizer` serializes calls on each handle. Results and error buffers belong to individual calls.
 - **Original:** the `tokenizers` crate usage in `infire-model-bundle/src/lib.rs`, `schema.rs`, `service.rs::StepDecoder`.
 - **Tests:** Differential encode/decode against reference fixtures (M00-T02) on the haystack text, the golden prompts, multilingual/emoji/whitespace edge corpora and random byte strings; both `encode_special_tokens` settings; streaming decode sequences token by token; error paths (malformed `tokenizer.json`, non-UTF-8 encode input).
 - **Performance:** Encode of the four haystack inputs ≤ 1.2× the reference time. See Section 26 for local measurements.
@@ -902,7 +902,7 @@ Each module entry lists: purpose · scope/non-goals · public interface sketch �
 | base | — | ✔ | `half`, `fixedbitset`, `rand*`, `memmap2` | Abseil |
 | config | base | ✔ | `model_config.rs`, env reads | nlohmann/json |
 | model | base, config | ✔ | `infire-model-bundle` | nlohmann/json |
-| tokenizer | base | ✔ | `tokenizers` | tokenizers-cpp (patched fork, ADR-006), nlohmann/json |
+| tokenizer | base | ✔ | `tokenizers` | HF `tokenizers` via private Rust FFI (ADR-006) |
 | chat | base, config, tokenizer | ✔ | `schema.rs` (template part) | minja, nlohmann/json |
 | engine | base, config | ✔ | `lib.rs`, `cache.rs`, `arch.rs`, `rope.rs` | Abseil |
 | scheduler | base, engine | ✔ | `batcher.rs` | Abseil |
@@ -980,7 +980,7 @@ Selection criteria: need (traced to a reference feature), the standard-library a
 | **spdlog** | **Reject** | — | Logging | `absl::log` adequate (levels, `CHECK`, `VLOG`, sinks) | Overlaps Abseil | — |
 | **Folly** | **Reject** | — | — | Concurrency needs are a bounded queue, condvars and a few threads | Very heavy transitive dependencies (Boost, glog, gflags, double-conversion, libevent, fmt), poor fit for submodules | — |
 | **OpenTelemetry C++** | **Defer** | (future observability) | The reference has no metrics/tracing; NVTX is retained | — | Heavy (gRPC/protobuf for OTLP) | Apache-2.0 |
-| **tokenizers-cpp** (mlc-ai) | **Vendored** (M01-T03; ADR-006, fork branch `openinfer` @ 9d14cd8 with vendored crates) | tokenizer | Wraps the HF Rust `tokenizers` 0.21.2 + `onig` — the reference's own pin — through a C ABI, so parity holds by construction; the fork adds FFI status codes, `encode_fast` and `set_encode_special_tokens` | Native C++ BPE + Oniguruma (now the fallback); sentencepiece (does not read `tokenizer.json` BPE) | Requires a Rust toolchain at build time; fork branch to maintain | Apache-2.0 |
+| **tokenizers** (Hugging Face) | **Vendored** (ADR-006, exact crate pin and locked sources) | tokenizer | The reference uses `0.21.2` with `onig`. A private C ABI exposes the required operations. | Native C++ BPE + Oniguruma | Requires a Rust toolchain at build time | Apache-2.0 |
 | **PCRE2** | **Alternative** to Oniguruma | tokenizer | If Oniguruma integration has issues | — | Comparable | BSD-3 |
 | **Boost.Beast / drogon / cpp-httplib** | **Alternatives** to yalantinglibs | serving | Considered: Beast (Boost dependency), drogon (framework, ORM baggage), cpp-httplib (thread-per-connection, blocking) | — | — | various |
 
@@ -1007,7 +1007,7 @@ Selection criteria: need (traced to a reference feature), the standard-library a
 
 [P]
 
-1. **Location and naming:** `third_party/<name>` (for example `third_party/abseil-cpp`, `third_party/googletest`, `third_party/benchmark`, `third_party/CLI11`, `third_party/json`, `third_party/yalantinglibs`, `third_party/tokenizers-cpp`, `third_party/minja`, `third_party/nanobind`).
+1. **Location and naming:** `third_party/<name>` (for example `third_party/abseil-cpp`, `third_party/googletest`, `third_party/benchmark`, `third_party/CLI11`, `third_party/json`, `third_party/yalantinglibs`, `third_party/minja`, `third_party/nanobind`).
 2. **Pinning:** Each submodule is checked out at a **release tag commit** (or a reviewed commit for projects without tags, such as minja). `third_party/VERSIONS.md` lists: name, upstream URL, tag, commit SHA, license (SPDX), purpose, consuming modules, date, owner. `third_party/LICENSES/` keeps copies of the licenses. `THIRD_PARTY_NOTICES.md` carries the reference notices (sgl-attn FA3, CUTLASS, Project Gutenberg), because the kernel sources are reused.
 3. **Reproducibility:** CMake verifies every required submodule is initialised (checks for a sentinel file) and fails with `git submodule update --init --recursive` instructions. **No FetchContent, ExternalProject downloads, Conan or vcpkg.** CI checks out with `submodules: recursive` and verifies `git submodule status` has no `+`/`-` prefixes.
 4. **Target-based integration:** `cmake/ThirdParty.cmake` calls `add_subdirectory(... EXCLUDE_FROM_ALL)` with options set beforehand:
@@ -1017,12 +1017,12 @@ Selection criteria: need (traced to a reference feature), the standard-library a
    - nlohmann/json: `JSON_BuildTests=OFF`, `JSON_Install=OFF`.
    - CLI11: `CLI11_BUILD_TESTS=OFF`, `CLI11_BUILD_EXAMPLES=OFF`.
    - yalantinglibs: build only the header targets needed (`BUILD_EXAMPLES/BENCHMARK/UNIT_TESTS=OFF`), C++20/23 standard.
-   - tokenizers-cpp: no `add_subdirectory`; a custom command builds `libtokenizers_c.a` with `cargo build --release --locked` (offline against a vendored registry) and the wrapper links it plus `include/tokenizers_c.h`.
+   - Hugging Face tokenizers uses a Cargo source archive in `third_party/tokenizer-crates.tar.gz`. The private FFI target links the offline Rust static library. See `third_party/VERSIONS.md` for upgrades.
    - minja: header-only interface target defined in our CMake, linked to `nlohmann_json::nlohmann_json`.
    - nanobind: `nanobind_add_module` only when `OPENINFER_ENABLE_PYTHON=ON`.
    Consumers link namespaced targets (`absl::status`, `GTest::gmock_main`, `benchmark::benchmark`, `CLI11::CLI11`, `nlohmann_json::nlohmann_json`, `yalantinglibs::yalantinglibs` (or its exported names), `onig`), never include paths directly.
-5. **Transitive / duplicate dependencies:** One copy of each library across the tree. Benchmark and Abseil are pointed at our GoogleTest. minja is pointed at our nlohmann/json. yalantinglibs' bundled asio/async_simple/iguana are the **only** asio in the tree. A CI script lists `third_party/*/**/CMakeLists.txt` dependency declarations and fails on new nested vendored copies. Recursive nested submodules are disallowed unless reviewed. Reviewed exception: `third_party/tokenizers-cpp` declares nested `sentencepiece` and `msgpack` submodules that we deliberately do **not** initialise — only its Rust static library (`libtokenizers_c.a`, built by cargo) and `include/tokenizers_c.h` are consumed, never its C++ layer (ADR-006, `third_party/VERSIONS.md`).
-6. **Upgrade procedure:** (a) open an "upgrade <lib>" change, (b) bump the submodule to the new tag, (c) update VERSIONS.md (SHA, date, changelog link), (d) full CI including sanitizers, (e) for libraries on the hot path (yalantinglibs, nlohmann, tokenizers-cpp) run the differential and performance suites, (f) review the license diff. Quarterly review cadence, plus immediate updates for security advisories.
+5. **Transitive / duplicate dependencies:** One copy of each library across the tree. Benchmark and Abseil are pointed at our GoogleTest. minja is pointed at our nlohmann/json. yalantinglibs' bundled asio/async_simple/iguana are the **only** asio in the tree. A CI script lists `third_party/*/**/CMakeLists.txt` dependency declarations and fails on new nested vendored copies. Recursive nested submodules are disallowed unless reviewed.
+6. **Upgrade procedure:** (a) open an "upgrade <lib>" change, (b) bump the submodule to the new tag, (c) update VERSIONS.md (SHA, date, changelog link), (d) full CI including sanitizers, (e) for libraries on the hot path (yalantinglibs, nlohmann, tokenizers) run the differential and performance suites, (f) review the license diff. Quarterly review cadence, plus immediate updates for security advisories.
 7. **Removal:** `git submodule deinit`, `git rm`, and remove VERSIONS.md and license entries in the same change.
 
 ---
@@ -1039,7 +1039,7 @@ Selection criteria: need (traced to a reference feature), the standard-library a
 - **PD build migration (M05-T06, M11-T05).** Retire the current `OPENINFER_ENABLE_DISAGG` switch. Always build the protocol and router in host presets, with a fake transport for tests. Require Mooncake for deployable GPU server builds and fail configuration if unavailable. Only the test profile and TCP are development options.
 - Warnings: `-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wnon-virtual-dtor -Wold-style-cast -Woverloaded-virtual -Wnull-dereference`, applied to project targets only.
 - Release flags: `-O3`, plus `-g` kept for `RelWithDebInfo` (the reference keeps debug info in release). LTO is optional (`OPENINFER_LTO`) after measurement.
-- Rust toolchain (cargo) is a build prerequisite: `cmake/TokenizersCpp.cmake` builds `libtokenizers_c.a` from `third_party/tokenizers-cpp/rust` with `--locked`; offline builds vendor the crate registry (`cargo vendor` — done 2026-12-19 in M01-T03: `rust/vendor` + `rust/.cargo/config.toml`, verified with an empty `CARGO_HOME`). Release images build it in a separate Rust stage.
+- Cargo builds `libopeninfer_tokenizer_ffi.a` using `--locked --offline` and the source archive from Section 13. The Rust toolchain is only required in the build stage.
 - Kernel source embedding: `cmake/EmbedFiles.cmake` generates `embedded_kernels.cc` with each enabled source and header keyed by its path relative to `kernels/`. Track all inputs as build dependencies. NVRTC receives the matching virtual include names, so two operators may each have a `decode.cuh`.
 
 ### 14.2 CMakePresets.json [P]
@@ -1533,7 +1533,7 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 
 #### M01-T03 — Third-party submodules (approved set)
 - **Objective:** Vendor the approved dependencies reproducibly.
-- **Scope:** Add submodules (Abseil, GoogleTest, Benchmark, CLI11, nlohmann/json, minja, yalantinglibs; tokenizers-cpp already added 2026-12-19 with its fork branch; nanobind later in M15; Oniguruma dropped by the ADR-006 revision), `third_party/VERSIONS.md`, `third_party/LICENSES/`, `cmake/ThirdParty.cmake` per Section 13, and the submodule-initialised check. Also vendor the tokenizers-cpp crate registry (`cargo vendor` + committed `Cargo.lock`) for offline builds.
+- **Scope:** Add submodules (Abseil, GoogleTest, Benchmark, CLI11, nlohmann/json, minja, yalantinglibs; the tokenizer uses an offline Cargo source archive; nanobind later in M15; Oniguruma dropped by the ADR-006 revision), `third_party/VERSIONS.md`, `third_party/LICENSES/`, `cmake/ThirdParty.cmake` per Section 13, and the submodule-initialised check. Use the tokenizer bridge lockfile and `cargo vendor` to prepare the offline source archive.
 - **Prerequisites:** M01-T01. Library decisions in Section 12 approved.
 - **New files:** `.gitmodules`, `third_party/*`, `cmake/ThirdParty.cmake`, `THIRD_PARTY_NOTICES.md` (including the reference notices).
 - **Approach:** Pin to release-tag commits; disable upstream tests/installs; check for a single GoogleTest and a single JSON library.
@@ -1704,17 +1704,17 @@ Each task lists: **Objective · Scope · Prerequisites · Original refs · New f
 
 ### M04 — Tokenizer and Chat
 
-#### M04-T01 — tokenizer backend over tokenizers-cpp
-- **Objective:** Encode identically to the reference by driving the same pinned `tokenizers` crate through the patched tokenizers-cpp C ABI (ADR-006).
-- **Scope:** `HfTokenizer` wrapper over `tokenizers_c.h`: `FromBytes(tokenizer.json)` (NULL handle + `tokenizers_last_error_message` → `absl::Status`), `Encode(text)` with add_special_tokens=false (the binding calls `encode_fast`), `Decode(ids, skip_special_tokens)`, `IdToToken`, `TokenToId`, `VocabSize`, `SetEncodeSpecialTokens`. `cmake/TokenizersCpp.cmake` builds `libtokenizers_c.a` via cargo (`--locked`, offline via vendored registry) and links it.
-- **Prerequisites:** M03-T06, M02-T01, M01-T03 (submodules incl. tokenizers-cpp, already added 2026-12-19), M00-T02 (tokenizer fixtures).
-- **Original refs:** `infire-model-bundle/src/lib.rs` (tokenizer flags), `schema.rs` (`encode_fast`), `third_party/tokenizers-cpp/{rust/src/lib.rs, include/tokenizers_c.h}` (the fork).
-- **New files:** `src/openinfer/tokenizer/hf_tokenizer.{h,cc}`, `cmake/TokenizersCpp.cmake`, tests.
-- **Approach:** The wrapper serialises the (call, read-string) pairs per the upstream contract and maps status codes to `absl::Status` carrying the last-error text; the reference's two instances (decode-side with `encode_special_tokens` on, prompt-side with it off) map to `SetEncodeSpecialTokens`.
+#### M04-T01 — Hugging Face tokenizer backend
+- **Objective** Match the reference through the pinned Hugging Face crate and an OpenInfer-owned C ABI (ADR-006).
+- **Scope** Implement the `HfTokenizer` API in Section 10.4 and the offline Cargo build.
+- **Prerequisites** M03-T06, M02-T01, M01-T03 and M00-T02.
+- **Original refs** `infire-model-bundle/src/lib.rs` (tokenizer flags), `schema.rs` (prompt encoding) and `infire/Cargo.lock` (versions).
+- **New files** `src/openinfer/tokenizer/hf_tokenizer.{h,cc}`, `src/openinfer/tokenizer/ffi/`, `tools/dev/vendor_tokenizer.sh` and tests.
+- **Approach** The C++ wrapper owns the tokenizer and serializes access. The decode-side instance enables `encode_special_tokens` and the prompt-side instance disables it. Rust returns length-delimited data and errors owned by each call.
 - **Tests:** Differential vs the fixtures (100 % ID equality, both `encode_special_tokens` settings; `decode` with both `skip_special_tokens` values). Unit tests of the status mapping (malformed JSON, non-UTF-8 input, unknown ids).
 - **Performance:** Encode throughput benchmark vs the reference numbers (harness timing); the handle mutex is per call and off the token hot path.
 - **Acceptance** 100% token ID equality for pinned Qwen and Llama fixtures, including special tokens. M19 reuses the converted Kimi vocabulary (Q-04).
-- **Risks/Mitigation:** Fork drift from upstream → pinned branch in `VERSIONS.md`, upgrade procedure of Section 13.6; Rust toolchain in every build → documented prerequisite, multi-stage release images; upstream ABI change → our wrapper is the only consumer of `tokenizers_c.h`. Fallback: native C++ BPE + Oniguruma (the former plan), validated by the same fixtures.
+- **Risks and mitigation** Review the locked dependency tree and source archive on upgrades. Verify offline builds with an empty Cargo cache, check the FFI with native and Rust tests and gate changes on differential replay.
 - **DoD:** Global DoD.
 
 #### M04-T02 — Decoding and streaming decoder
@@ -2465,7 +2465,7 @@ flowchart LR
 |---|---|---|---|---|---|
 | R-01 | **No Hopper hardware available** | High (currently true) | Blocks M00-T03/T04, M10-T05 validation and final parity | Run SM80 functional tests while arranging E1–E3 access ([Q] Q-03) | M00, M08+ |
 | R-02 | Numerical drift from operator extraction or host-side differences (launch params, stream ordering, buffer aliasing, batch composition) | Medium | High | Preserve SM90a arithmetic and PTX, compare launch fixtures and operator outputs, 1:1 port of stream/event choreography; compute-sanitizer racecheck; synthetic-weight parity; layer-bisect tooling | M10–M14, M19 |
-| R-03 | Tokenizer parity gaps (regex Unicode tables, added-token handling, Qwen special tokens and template defaults) | Low–Medium | High (changes prompts) | ADR-006: the backend wraps the reference's own pinned crate (0.21.2 + `onig`), so gaps can only come from our wrapper or the fork; exhaustive differential corpora still gate it | M04 |
+| R-03 | Tokenizer parity gaps (regex Unicode tables, added-token handling, Qwen special tokens and template defaults) | Low–Medium | High (changes prompts) | ADR-006 pins the reference crate and its dependencies. Differential tests cover the bridge and prompt rules. | M04 |
 | R-04 | Jinja semantic differences (minja vs minijinja) | Medium | Medium–High | Differential renders on all bundled templates and compatibility handling in `chat` ([Q] Q-07) | M04 |
 | R-05 | yalantinglibs maturity/API gaps (chunked SSE streaming, disconnect detection, backpressure) | Medium | Medium | Day-1 spike in M07-T02; alternatives listed (Section 12); the serving layer is isolated behind a small interface | M07 |
 | R-06 | RNG position drift on replay or PD handoff | Medium | Changes seeded results | Test request isolation, first-token handling, chunking, eviction and replay with deterministic OpenInfer fixtures | M06, M11, M16 |
@@ -2548,7 +2548,7 @@ flowchart LR
 | ADR-003 | Host-only build | Proposed | CUDA optional; host modules CUDA-free | Single CUDA-required build | Local and CI development without GPUs |
 | ADR-004 | Engine boundary | Proposed | Abstract `ModelExecutor` with the reference semantics | Templates/concepts (static polymorphism) | Testability via mock/fake executors. One virtual call per step (negligible) |
 | ADR-005 | Serving library | Proposed | yalantinglibs `coro_http` | Boost.Beast, drogon, cpp-httplib | Coroutines, server + client in one library. Maturity risk (R-05) |
-| ADR-006 | Tokenizer | Approved (2026-12-19) | Wrap mlc-ai/tokenizers-cpp (submodule `third_party/tokenizers-cpp`, upstream `c586c52` + fork branch `openinfer`) behind the `tokenizer` module; port `step_decode_stream` in C++; differential fixtures gate parity | Native C++ BPE + Oniguruma (now the fallback), sentencepiece (does not read `tokenizer.json` BPE) | Same pinned `tokenizers` 0.21.2 + `onig` as the reference → id parity by construction. Rust toolchain required at build time (vendored for offline builds). Fork patches (FFI status codes, `encode_fast`, `set_encode_special_tokens`) tracked in `third_party/VERSIONS.md`; its nested sentencepiece/msgpack submodules stay uninitialised |
+| ADR-006 | Tokenizer | Revised 2026-12-21 | Use the official `tokenizers` crate through a small private Rust FFI in OpenInfer, with C++ streaming decode | External C wrapper fork, native C++ BPE + Oniguruma | Exact pins and offline builds preserve the reference dependency versions. The bridge exposes fallible operations, `encode_fast` and `set_encode_special_tokens` without modifying dependencies. |
 | ADR-007 | Chat templates | Implemented locally, pending review | Unmodified upstream minja + nlohmann/json with compatibility handling in `chat` | Jinja2Cpp (Boost), inja (incomplete Jinja2) | Pinned Qwen and Infire templates pass the render comparisons |
 | ADR-008 | Request-local sampling | Revised 2026-12-20 | Require seeded reproducibility, correct distributions and PD continuation by logical position. Select the generator in M06. | Mandate the Rust RNG stream | Retain the tested ChaCha20 helper for differential work. Cross-engine sampling tests compare probabilities and frequencies. |
 | ADR-009 | No C++20 modules | Proposed | Headers | Modules | Re-evaluate later |
@@ -2613,9 +2613,10 @@ All four tasks have local implementations. Keep the boxes open until CI and the 
 
 - The golden tests replay both special-token settings, 1,364 stream sequences, 1,297 render cases (including errors), 84 request parses, 735 prompt tokenizations and 240 tokenized chat cases. Tool extraction follows Infire's Llama 3 and Llama 4 formats.
 - All nine Qwen checkpoints passed locally, including 72 byte-for-byte chat renders. The tests check each stream step against a full prefix decode. A separate local comparison with Rust `tokenizers 0.21.2::step_decode_stream` matched 15,390 steps over 702 sequences, including steps without output. See `docs/DEVELOPING.md` for the external files required to run the checkpoint tests.
-- GCC Release `tokenizer_encode_bench` on Llama 3.1 measured median encode times of 33.4, 32.7, 31.2 and 32.3 ms on the original haystack and insertions at lines 0, 2000 and 4000. A local Rust driver calling `encode_fast(text, false)` on the same inputs measured 36.8, 33.3, 32.1 and 31.8 ms. These are warmed CPU timings excluding input loading and serving.
+- GCC Release `tokenizer_encode_bench` on Llama 3.1 measured median encode times of 39.8, 38.6, 38.1 and 37.6 ms on the original haystack and insertions at lines 0, 2000 and 4000. A local Rust driver calling `tokenizers 0.21.2` via `encode_fast(text, false)` on the same inputs measured 40.5, 39.7, 36.2 and 36.8 ms. These are warmed CPU timings excluding input loading and serving.
+- The private FFI builds offline from an empty Cargo cache and target directory. The 84 C++ cases and two Rust tests pass locally. ASAN, UBSAN and TSAN instrument the C++ side of the bridge.
 
-- [ ] M04-T01: Offline tokenizers-cpp build and HfTokenizer
+- [ ] M04-T01: Offline tokenizer FFI build and HfTokenizer
 - [ ] M04-T02: Decoding and streaming decoder
 - [ ] M04-T03: Chat template rendering
 - [ ] M04-T04: Prompt tokenisation rules and tool-call extraction
@@ -2769,3 +2770,4 @@ All four tasks have local implementations. Keep the boxes open until CI and the 
 | 2026-12-20 | M02-T05 now uses the Asio queue in `base/bounded_queue.h`. The owner explicitly closes the queue. Coroutine sends wait for capacity without exposing permits. Unit test filenames omit the module prefix and CMake retains it on targets. |
 | 2026-12-20 | M03 added Qwen configuration and PD profiles, safetensors, model bundles, tensor-layout and offline comparisons. ASan builds instrument Abseil to match the Swiss table layout in OpenInfer. |
 | 2026-12-21 | M04 implemented ADR-006 and ADR-007 locally. OpenInfer uses upstream minja at `021c229` directly and keeps template compatibility code in `chat`. Section 26 records differential coverage and host encode measurements. |
+| 2026-12-21 | ADR-006 revised. Replaced the tokenizers-cpp fork with OpenInfer’s private Rust bridge. The fork resolved `tokenizers` to 0.21.4. The new lockfile matches the reference version 0.21.2 and all 75 registry checksums. |

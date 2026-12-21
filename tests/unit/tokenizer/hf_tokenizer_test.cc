@@ -88,6 +88,24 @@ TEST_F(HfTokenizerTest, EncodeRejectsInvalidUtf8) {
   EXPECT_EQ(ids.status().code(), absl::StatusCode::kInvalidArgument);
   EXPECT_NE(ids.status().message().find("not valid UTF-8"), std::string::npos)
       << ids.status().message();
+  EXPECT_EQ(tokenizer().TokenToId(bad), std::nullopt);
+  EXPECT_TRUE(tokenizer().Encode("ok").ok());
+}
+
+TEST_F(HfTokenizerTest, EmbeddedNulSurvivesRoundTrip) {
+  const std::string input("a\0b", 3);
+  const auto ids = tokenizer().Encode(input);
+  ASSERT_TRUE(ids.ok()) << ids.status();
+  EXPECT_EQ(tokenizer().Decode(*ids, false).value(), input);
+}
+
+TEST(HfTokenizerConstructorTest, DistinguishesEmptyTokenFromMissingId) {
+  auto tokenizer = HfTokenizer::FromBytes(
+      R"({"model":{"type":"WordLevel","vocab":{"":0},"unk_token":"?"}})");
+  ASSERT_TRUE(tokenizer.ok()) << tokenizer.status();
+  EXPECT_EQ(tokenizer->IdToToken(0), "");
+  EXPECT_EQ(tokenizer->IdToToken(1), std::nullopt);
+  EXPECT_EQ(tokenizer->TokenToId({}), 0U);
 }
 
 TEST_F(HfTokenizerTest, SpecialTokensMatchedByDefault) {
@@ -148,9 +166,7 @@ void CheckSharedHandle(const HfTokenizer& tokenizer) {
 }
 
 TEST_F(HfTokenizerTest, ConcurrentUseIsSound) {
-  // The fork guards the handle; the wrapper serialises the string
-  // out-parameter pairs. A smoke check under threads (TSAN runs the same
-  // test in CI).
+  // Only the C++ wrapper serializes shared handle access.
   std::vector<std::thread> threads;
   threads.reserve(4);
   for (int t = 0; t < 4; ++t) {

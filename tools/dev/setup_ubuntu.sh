@@ -4,7 +4,7 @@
 # Installs the baseline toolchain: GCC 13 (default
 # on noble) and Clang 18 with libstdc++, clang-format/clang-tidy 18, ccache,
 # CMake, Ninja and the sanitizer runtime libraries. The Rust toolchain (cargo,
-# for third_party/tokenizers-cpp) and the CUDA toolkit are NOT installed here:
+# for the tokenizer FFI) and the CUDA toolkit are NOT installed here:
 # cargo comes from https://rustup.rs into ~/.cargo, and CUDA 13 from NVIDIA's
 # repository or a container.
 #
@@ -38,5 +38,5 @@ for tool in g++ clang++-18 clang-format-18 clang-tidy-18 ccache cmake ninja; do
 done
 echo
 echo "Not installed here (see docs/DEVELOPING.md):"
-echo "  rust/cargo (rustup, user-local)  — needed by third_party/tokenizers-cpp"
+echo "  rust/cargo (rustup, user-local)  — needed by the tokenizer FFI"
 echo "  CUDA 13 toolkit                  — needed by the cuda-* presets"

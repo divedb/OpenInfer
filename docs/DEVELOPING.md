@@ -15,9 +15,10 @@ sudo bash tools/dev/setup_ubuntu.sh
 
 Not covered by the script:
 
-- **Rust (cargo)** — build prerequisite for `third_party/tokenizers-cpp`
-  (ADR-006). Install via <https://rustup.rs> (user-local `~/.cargo`).
-  Offline builds vendor the crate registry (M01-T03).
+- **Rust and Cargo** build the private tokenizer bridge (ADR-006).
+  Install via <https://rustup.rs>. CMake uses the locked dependencies in
+  `third_party/tokenizer-crates.tar.gz` and builds offline, even with an
+  empty Cargo cache.
 - **CUDA 13 toolkit** — only for the `cuda-*` presets (M01-T05). The
   `host-*` presets never need it.
 
@@ -27,8 +28,8 @@ Reference sources and golden fixtures: after cloning,
 git submodule update --init
 ```
 
-fetches `infire/` (pinned to the `openinfer` fork branch) and
-`third_party/tokenizers-cpp` (our fork, see `third_party/VERSIONS.md`).
+fetches the pinned `infire/` reference and the C++ dependencies.
+The tokenizer source archive ships with the main repository.
 
 ## Presets
 
@@ -123,6 +124,12 @@ See `tests/golden/README.md` for the fixture inventory and the review rule
 for regeneration diffs.
 
 ### Tokenizer and chat validation
+
+`src/openinfer/tokenizer/ffi` contains the Rust static library and its
+private C header. Cargo builds the bridge in release mode for every host
+preset. CTest runs its Rust tests as `tokenizer_ffi_test`. The sanitizer
+presets instrument the C++ side of the boundary. See
+`third_party/VERSIONS.md` for the dependency update procedure.
 
 The C++ tests read model metadata from `$OPENINFER_MODELS_DIR/<name>/`,
 defaulting to `~/.cache/openinfer/models/<name>/`. Follow the tokenizer

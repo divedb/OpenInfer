@@ -5,7 +5,7 @@ Upgrades follow Section 13.6. Licenses are copied under `third_party/LICENSES/`.
 
 | Name | Upstream | Upstream commit | Our branch | License (SPDX) | Purpose | Consumed by | Date | Owner |
 |---|---|---|---|---|---|---|---|---|
-| tokenizers-cpp | https://github.com/mlc-ai/tokenizers-cpp | `c586c52` (v0.1.1-11-gc586c52) | `openinfer` at `9d14cd8`, pushed to the fork https://github.com/divedb/tokenizers-cpp | Apache-2.0 | C ABI over the HF Rust `tokenizers` crate; `rust/Cargo.toml` pins `tokenizers = 0.21.2, default-features = false, features = ["onig"]` — the same pin as the reference `infire/` workspace, so encode/decode parity holds by construction (ADR-006) | `tokenizer` module (M04-T01); only `libtokenizers_c.a` and `include/tokenizers_c.h` are used | 2026-12-19 | openinfer |
+| tokenizers | https://github.com/huggingface/tokenizers | crate `0.21.2` | Unmodified registry sources | Apache-2.0 | Tokenization and decoding with `onig` | `tokenizer/ffi` (ADR-006) | 2026-12-21 | openinfer |
 | abseil-cpp | https://github.com/abseil/abseil-cpp | `2065f4d` (LTS `20260817.0`) | — | Apache-2.0 | Status/StatusOr, synchronisation, containers, logging, strings (ADR-002) | `base` and most modules (M02+) | 2026-12-19 | openinfer |
 | googletest | https://github.com/google/googletest | `063de7e` (`v1.18.0`) | — | BSD-3-Clause | Unit/integration tests; the only GoogleTest in the tree | `tests/**` | 2026-12-19 | openinfer |
 | benchmark | https://github.com/google/benchmark | `192ef10` (`v1.9.5`) | — | Apache-2.0 | Micro-benchmark suites | `benchmarks/**` | 2026-12-19 | openinfer |
@@ -29,36 +29,28 @@ at the upstream pin. The chat module handles template differences in
 After an upgrade, replay both the Infire and Qwen template tests and run
 ASAN with leak detection enabled before accepting the new pin.
 
-## tokenizers-cpp notes
+## Tokenizer dependencies
 
-- **Fork branch `openinfer`** (three commits on top of `c586c52`):
-  1. `61a32e5` — harden the C ABI: fallible entry points return
-     `TOKENIZERS_OK`/`TOKENIZERS_ERR` with the message in
-     `tokenizers_last_error_message` (no Rust panic crosses the FFI);
-     `tokenizers_new_from_str` returns `NULL` on a malformed
-     `tokenizer.json`; `tokenizers_encode` calls `encode_fast` (the
-     reference's prompt-encoding call); new
-     `tokenizers_set_encode_special_tokens`; the handle is mutex-guarded.
-  2. `4b1f956` — committed `rust/Cargo.lock` (the upstream `.gitignore`
-     excluded it) so the dependency tree is pinned and `cargo vendor` can
-     make builds offline.
-  3. `9d14cd8` — vendored the crate registry (`rust/vendor`, 58 MB) plus
-     `rust/.cargo/config.toml` redirecting crates-io to it; verified with an
-     empty `CARGO_HOME`: `cargo build --release --locked --offline` succeeds
-     from a fresh clone (M01-T03 offline acceptance). The vendored crates
-     ship their own license texts in `rust/vendor/<crate>/`.
-- Fork: https://github.com/divedb/tokenizers-cpp (forked from
-  mlc-ai/tokenizers-cpp). Branch `openinfer` (`4b1f956`) pushed 2026-12-19 and
-  verified fetchable over HTTPS; the superproject's `.gitmodules` points at the
-  fork, so `git submodule update --init` resolves our pinned commits. Pushing
-  from this checkout goes through the `fork` SSH remote
-  (`git@github.com:divedb/tokenizers-cpp.git`); `origin` still tracks upstream.
-- **Nested submodules are not initialised** (`sentencepiece`, `msgpack`):
-  they are needed only by the upstream C++ layer, which we do not build. We
-  compile the Rust static library with cargo and include `tokenizers_c.h`
-  directly (reviewed exception to roadmap Section 13.5).
-- Rust dependencies brought in through this crate (tokenizers, onig with its
-  bundled Oniguruma C sources, serde, serde_json, ahash and transitive
-  crates) are covered by `rust/Cargo.lock`; their license texts are shipped
-  with the crate sources and must be collected into the release notices when
-  `cargo vendor` lands (M01-T03).
+The private Rust bridge in `src/openinfer/tokenizer/ffi` depends directly on
+`tokenizers = "=0.21.2"` with default features disabled and `onig` enabled.
+Its independent lockfile pins all 75 registry packages to the versions and
+checksums in `infire/Cargo.lock`, including `onig 6.5.1` and `onig_sys 69.9.1`.
+A bare `"0.21.2"` requirement previously resolved to `0.21.4`.
+
+`third_party/tokenizer-crates.tar.gz` contains the versioned directories
+produced by `cargo vendor`, including per-crate checksum and license files.
+CMake unpacks the archive into a directory keyed by its SHA-256 under
+`build/cargo/` and passes that directory to Cargo for locked, offline builds.
+
+Use the following steps when updating the reference.
+
+1. Set the exact crate version in `src/openinfer/tokenizer/ffi/Cargo.toml`.
+   Seed the bridge lockfile from the reviewed reference lockfile, then run
+   `cargo tree --manifest-path src/openinfer/tokenizer/ffi/Cargo.toml`.
+   Review the resulting versions, checksums and licenses.
+2. Run `tools/dev/vendor_tokenizer.sh` with GNU tar and gzip. Add
+   `--offline` if all packages are already cached. Review the source archive
+   and commit it together with the manifest and lockfile.
+3. Build from a fresh checkout with an empty `CARGO_HOME`, run the Rust
+   and C++ tokenizer and chat tests, and compare the encode benchmark with
+   the same pinned crate. See `docs/DEVELOPING.md`.

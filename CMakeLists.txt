@@ -18,12 +18,13 @@ include(CheckLayering)
 include(ThirdParty)
 include(Cuda)
 
+if(OPENINFER_BUILD_TESTS)
+  # Enable discovery before the tokenizer bridge registers its Rust tests.
+  enable_testing()
+endif()
 add_subdirectory(src/openinfer)
 add_subdirectory(apps)
 if(OPENINFER_BUILD_TESTS)
-  # Top-level enable_testing(): without it add_test() is ignored and ctest
-  # finds nothing (learned the hard way).
-  enable_testing()
   add_subdirectory(tests)
 endif()
 if(OPENINFER_BUILD_BENCHMARKS)

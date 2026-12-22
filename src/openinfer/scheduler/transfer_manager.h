@@ -2,6 +2,7 @@
 #define OPENINFER_SCHEDULER_TRANSFER_MANAGER_H_
 
 #include <memory>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -49,6 +50,17 @@ class TransferManager {
 
   /// \brief Returns the transfer endpoint advertised in destinations.
   [[nodiscard]] virtual const std::string& Endpoint() const = 0;
+
+  /// A transport may allocate a per-request staging area and advertise
+  /// its unique endpoint. Direct writes use the original arena addresses.
+  virtual absl::Status Reserve(const std::string&, disagg::Destination&,
+                               std::uint16_t, std::span<const std::size_t>) {
+    return absl::OkStatus();
+  }
+  virtual absl::Status Publish(const disagg::TransferReceipt&) {
+    return absl::OkStatus();
+  }
+  virtual void Cancel(const std::string&) {}
 
   /// \brief Queues one transfer.
   ///

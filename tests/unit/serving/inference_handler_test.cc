@@ -2,15 +2,16 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <future>
 #include <iomanip>
-#include <iterator>
 #include <limits>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -466,6 +467,23 @@ TEST(InferenceHandlerTest, RouteAllAnswersEveryMethod) {
   EXPECT_EQ(body.at("response").get<std::string>(), kFakeText);
 }
 
+TEST(InferenceHandlerTest, MissingContentTypeDoesNotImplyWebSocket) {
+  cinatra::http_parser parser;
+  constexpr std::string_view request =
+      "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n";
+  ASSERT_GT(parser.parse_request(request.data(), request.size(), 0), 0);
+
+  // Reproduce allocator reuse. Fresh zero-filled pages hide the upstream
+  // uninitialized flag read which occurs before the handler runs.
+  using Request = cinatra::coro_http_request;
+  alignas(Request) std::array<std::byte, sizeof(Request)> storage;
+  storage.fill(std::byte{0xa5});
+  auto* parsed = std::construct_at(reinterpret_cast<Request*>(storage.data()),
+                                   parser, nullptr);
+  EXPECT_EQ(parsed->get_content_type(), cinatra::content_type::unknown);
+  std::destroy_at(parsed);
+}
+
 TEST(InferenceHandlerTest, ExtensionMethodReachesInference) {
   FakeServer server(FakeServer::Options{.executor = FiveTokens()});
   asio::ip::tcp::iostream stream;
@@ -477,7 +495,9 @@ TEST(InferenceHandlerTest, ExtensionMethodReachesInference) {
             "Connection: close\r\nContent-Length: "
          << body.size() << "\r\n\r\n"
          << body << std::flush;
-  const std::string reply(std::istreambuf_iterator<char>{stream}, {});
+  std::ostringstream buffer;
+  buffer << stream.rdbuf();
+  const auto reply = std::move(buffer).str();
   EXPECT_TRUE(reply.starts_with("HTTP/1.1 200")) << reply;
   EXPECT_NE(reply.find("\r\nDate: "), std::string::npos) << reply;
   EXPECT_NE(reply.find(" GMT\r\n"), std::string::npos);
@@ -562,7 +582,9 @@ TEST(InferenceHandlerTest, ChunkedUploadAndConnectionCloseStream) {
     stream << std::hex << chunk.size() << "\r\n" << chunk << "\r\n";
   }
   stream << "0\r\n\r\n" << std::flush;
-  std::string reply(std::istreambuf_iterator<char>{stream}, {});
+  std::ostringstream buffer;
+  buffer << stream.rdbuf();
+  auto reply = std::move(buffer).str();
   EXPECT_TRUE(reply.starts_with("HTTP/1.1 200")) << reply;
   EXPECT_NE(reply.find("Transfer-Encoding: chunked"), std::string::npos)
       << reply;

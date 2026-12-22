@@ -2649,6 +2649,9 @@ The host batcher passes 47 scheduler tests and all 41 reference traces across si
 - [ ] M06-T03: Scheduler host benchmarks
 
 ### M07 — Serving (host-only)
+
+All five tasks have local host implementations. The [server checks](docs/DEVELOPING.md#host-http-server) compare 240 requests with the Rust service and replay 64 requests concurrently. Paired tests cover Qwen hybrid cache transfer, rejected destinations, disconnects and shutdown with outstanding requests. The fake transport uses same-host staging in `/dev/shm`. CI, performance review and the remaining §24.2 checks are pending.
+
 - [ ] M07-T01: Request/response schema and SSE
 - [ ] M07-T02: HTTP inference handler on yalantinglibs
 - [ ] M07-T03: Server bootstrap, CLI, model thread, graceful shutdown
@@ -2737,7 +2740,7 @@ The host batcher passes 47 scheduler tests and all 41 reference traces across si
 | M04 | In progress | 2026-12-20 | — | Tokenizer, streaming decode, chat and prompt rules verified locally. CI and final review pending. |
 | M05 | In progress | 2026-12-21 | — | All six host tasks verified locally. CI and final review pending. |
 | M06 | In progress | 2026-12-21 | — | Host tests, trace replay and C++ benchmarks verified locally. Reference timings and final review pending. |
-| M07 | In progress | 2026-12-21 | — | Schema, SSE and HTTP handler tested locally with FakeExecutor. Bootstrap, HTTP differential tests and paired execution remain open. |
+| M07 | In progress | 2026-12-21 | — | Host server, lifecycle, HTTP parity and paired execution verified locally. CI and final review pending. |
 | M08 | Not started | — | — | |
 | M09 | Not started | — | — | |
 | M10 | Not started | — | — | |

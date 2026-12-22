@@ -365,7 +365,10 @@ absl::StatusOr<std::optional<internal::PrefillTask>> Batcher::AcceptTask(
       absl::StatusOr<disagg::Destination> result =
           PrepareDecode(prepare->request_id, std::move(prepare->task),
                         std::move(*cache_slot));
-      prepare->reply.Send(std::move(result));
+      const bool reserved = result.ok();
+      if (!prepare->reply.Send(std::move(result)) && reserved) {
+        HandleControl(CancelDecodeCommand{prepare->request_id});
+      }
       return std::optional<internal::PrefillTask>(std::nullopt);
     } else {
       // Control commands were handled before admission.
@@ -695,6 +698,7 @@ void Batcher::HandleControl(BatcherCommand command) {
   // Batcher::handle_control (batcher.rs).
   if (auto* cancel = std::get_if<CancelDecodeCommand>(&command)) {
     if (disagg_.has_value()) {
+      disagg_->transfer_manager->Cancel(cancel->request_id);
       disagg_->decode_sessions.erase(cancel->request_id);
     }
     const std::string& request_id = cancel->request_id;
@@ -1145,41 +1149,60 @@ absl::StatusOr<disagg::Destination> Batcher::PrepareDecode(
     pages.push_back(std::move(*page));
   }
 
-  // build_decode_destination (disaggregated/kv_transfer.rs).
   disagg::Destination destination;
-  destination.prompt_token_count = prefill_tokens;
-  destination.prefill_token_count = prefill_tokens;
-  destination.prompt_token_digest = disagg::PromptTokenDigest(task.prompt);
-  destination.layout = layout;
-  destination.mooncake.endpoint = endpoint;
-  destination.mooncake.ranks.reserve(disagg_->kv_cache_arenas.size());
-  for (const engine::KvCacheArena& arena : disagg_->kv_cache_arenas) {
-    disagg::DestinationRank rank;
-    rank.rank = static_cast<std::uint32_t>(arena.rank);
-    rank.pages.reserve(pages.size());
-    for (std::size_t logical_page = 0; logical_page < pages.size();
-         ++logical_page) {
-      const std::optional<std::uint64_t> address =
-          arena.PageAddress(pages[logical_page].page());
-      if (!address.has_value()) {
-        return absl::FailedPreconditionError(
-            "decode cache page address is invalid");
-      }
-      if (pages[logical_page].page() >
-          std::numeric_limits<std::uint32_t>::max()) {
-        return absl::FailedPreconditionError("physical page does not fit u32");
-      }
-      disagg::DestinationPage page;
-      page.logical_page = static_cast<std::uint32_t>(logical_page);
-      page.physical_page =
-          static_cast<std::uint32_t>(pages[logical_page].page());
-      page.address = absl::StrCat("0x", absl::Hex(*address));
-      page.valid_tokens = static_cast<std::uint32_t>(
-          std::min(prefill_tokens - logical_page * engine::kTokensPerPage,
-                   engine::kTokensPerPage));
-      rank.pages.push_back(std::move(page));
+  if (layout.qwen) {
+    disagg::KvImport reservation{std::move(cache_slot), std::move(pages)};
+    OPENINFER_ASSIGN_OR_RETURN(
+        auto prepared,
+        disagg::PrepareDestination(*executor_, reservation, layout, task.prompt,
+                                   endpoint));
+    destination = std::move(prepared.destination);
+    cache_slot = std::move(reservation.slot);
+    pages = std::move(reservation.pages);
+    std::vector<std::size_t> physical;
+    for (const auto& page : pages) {
+      physical.push_back(page.page());
     }
-    destination.mooncake.ranks.push_back(std::move(rank));
+    OPENINFER_RETURN_IF_ERROR(disagg_->transfer_manager->Reserve(
+        request_id, destination, cache_slot.slot(), physical));
+  } else {
+    // build_decode_destination (disaggregated/kv_transfer.rs).
+
+    destination.prompt_token_count = prefill_tokens;
+    destination.prefill_token_count = prefill_tokens;
+    destination.prompt_token_digest = disagg::PromptTokenDigest(task.prompt);
+    destination.layout = layout;
+    destination.mooncake.endpoint = endpoint;
+    destination.mooncake.ranks.reserve(disagg_->kv_cache_arenas.size());
+    for (const engine::KvCacheArena& arena : disagg_->kv_cache_arenas) {
+      disagg::DestinationRank rank;
+      rank.rank = static_cast<std::uint32_t>(arena.rank);
+      rank.pages.reserve(pages.size());
+      for (std::size_t logical_page = 0; logical_page < pages.size();
+           ++logical_page) {
+        const std::optional<std::uint64_t> address =
+            arena.PageAddress(pages[logical_page].page());
+        if (!address.has_value()) {
+          return absl::FailedPreconditionError(
+              "decode cache page address is invalid");
+        }
+        if (pages[logical_page].page() >
+            std::numeric_limits<std::uint32_t>::max()) {
+          return absl::FailedPreconditionError(
+              "physical page does not fit u32");
+        }
+        disagg::DestinationPage page;
+        page.logical_page = static_cast<std::uint32_t>(logical_page);
+        page.physical_page =
+            static_cast<std::uint32_t>(pages[logical_page].page());
+        page.address = absl::StrCat("0x", absl::Hex(*address));
+        page.valid_tokens = static_cast<std::uint32_t>(
+            std::min(prefill_tokens - logical_page * engine::kTokensPerPage,
+                     engine::kTokensPerPage));
+        rank.pages.push_back(std::move(page));
+      }
+      destination.mooncake.ranks.push_back(std::move(rank));
+    }
   }
 
   internal::TaskParams params{
@@ -1360,7 +1383,8 @@ absl::Status Batcher::StartKvTransfer(
       }
       absl::StatusOr<std::vector<disagg::TransferPage>> planned =
           disagg::PlanTransfers(disagg_->kv_cache_arenas, source_pages,
-                                destination, disagg_->cache_layout);
+                                destination, disagg_->cache_layout,
+                                exported->second.params.cache_slot.slot());
       if (!planned.ok()) {
         error = planned.status();
       } else {
@@ -1429,6 +1453,10 @@ absl::Status Batcher::StartDecode(const std::string& request_id,
   // install_decode_cache, then commit_first_token. The session node is
   // extracted so a failed install leaves no half-installed decode.
   auto node = disagg_->decode_sessions.extract(request_id);
+  if (disagg_->cache_layout.qwen) {
+    OPENINFER_RETURN_IF_ERROR(disagg_->transfer_manager->Publish(receipt));
+    OPENINFER_RETURN_IF_ERROR(executor_->ValidateCacheImportVisibility());
+  }
   absl::Status installed = InstallDecodeCache(node.mapped());
   if (!installed.ok()) {
     return installed;
@@ -1443,6 +1471,11 @@ absl::Status Batcher::InstallDecodeCache(const internal::TaskParams& params) {
   pages.reserve(params.page_map.size());
   for (const engine::KvCachePage& page : params.page_map) {
     pages.push_back(page.page());
+  }
+  if (disagg_.has_value() && disagg_->cache_layout.qwen) {
+    return executor_->InstallCacheState(
+        params.cache_slot.slot(), pages,
+        disagg_->cache_layout.state.has_value());
   }
   return executor_->InstallCachePages(params.cache_slot.slot(), pages);
 }

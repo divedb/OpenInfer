@@ -19,12 +19,13 @@
 #include "openinfer/base/token_stream.h"
 #include "openinfer/chat/chat_template.h"
 #include "openinfer/chat/prompt.h"
+#include "openinfer/config/runtime_options.h"
 #include "openinfer/scheduler/command_queue.h"
+#include "openinfer/serving/coro_http.h"
 #include "openinfer/serving/response_format.h"
 #include "openinfer/serving/schema.h"
 #include "openinfer/tokenizer/hf_tokenizer.h"
 #include "openinfer/tokenizer/stream_decoder.h"
-#include "ylt/coro_http/coro_http_server.hpp"
 
 namespace openinfer::serving {
 
@@ -55,6 +56,9 @@ class InferenceHandler {
     std::shared_ptr<const chat::ChatTemplate> chat_template;
     /// The context window requests are checked against, if enforced.
     std::optional<std::size_t> max_context_window;
+    config::ExecutionRole role = config::ExecutionRole::kStandalone;
+    std::shared_ptr<scheduler::CommandQueue> control = nullptr;
+    bool bootstrap = false;
   };
 
   /// \brief Creates the handler.
@@ -103,6 +107,8 @@ class InferenceHandler {
  private:
   // RAII in-flight bookkeeping for the drain wait.
   class InFlightGuard;
+  async_simple::coro::Lazy<void> Dispatch(cinatra::coro_http_request& req,
+                                          cinatra::coro_http_response& resp);
 
   // The full streaming state machine of the reference's
   // InfireStreamingBody: token chunks per format, the empty-choice rule,

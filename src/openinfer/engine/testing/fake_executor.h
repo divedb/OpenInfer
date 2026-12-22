@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <memory>
 #include <optional>
 #include <span>
 #include <vector>
@@ -13,6 +14,7 @@
 #include "openinfer/engine/kv_page_manager.h"
 #include "openinfer/engine/model_executor.h"
 #include "openinfer/engine/testing/executor_internals.h"
+#include "openinfer/engine/testing/fake_cache.h"
 #include "openinfer/engine/tokens_per_page.h"
 
 namespace openinfer::engine::testing {
@@ -31,6 +33,9 @@ struct FakeExecutorOptions {
   std::uint32_t eos_token = 2;
   /// Samples per slot before the fake emits `eos_token`; zero never ends.
   std::size_t tokens_per_slot = 16;
+  std::size_t max_batch_tokens = kTokensPerPage;
+  std::size_t max_task_tokens = 1024 * kTokensPerPage;
+  std::shared_ptr<FakeCache> cache = nullptr;
 };
 
 /// \brief A deterministic executor for HTTP and integration tests.
@@ -67,9 +72,15 @@ class FakeExecutor final : public ModelExecutor {
     return token == options_.eos_token;
   }
 
-  std::size_t MaxTaskPages() const override { return 1024; }
-  std::size_t MaxTaskTokens() const override { return 1024 * kTokensPerPage; }
-  std::size_t MaxBatchSize() const override { return kTokensPerPage; }
+  std::size_t MaxTaskPages() const override {
+    return (MaxTaskTokens() - 1) / kTokensPerPage + 1;
+  }
+  std::size_t MaxTaskTokens() const override {
+    return options_.max_task_tokens;
+  }
+  std::size_t MaxBatchSize() const override {
+    return options_.max_batch_tokens;
+  }
   std::size_t PipelineDepth() const override { return options_.pipeline_depth; }
 
   std::optional<KvCacheSlot> ReserveSlot() override {
@@ -93,6 +104,14 @@ class FakeExecutor final : public ModelExecutor {
     return pages_.PagesAvailable();
   }
   std::size_t TotalPages() const override { return pages_.TotalPages(); }
+
+  absl::StatusOr<std::vector<KvCacheArena>> CacheArenas() const override;
+  absl::Status SynchronizeCacheWrites() const override;
+  absl::Status ValidateCacheImportVisibility() const override;
+  absl::Status InstallCacheState(std::uint16_t slot,
+                                 std::span<const std::size_t> pages,
+                                 bool state) override;
+  const FakeExecutorOptions& options() const { return options_; }
 
  private:
   // The n-th sample of a cache slot, honouring the per-slot limit.

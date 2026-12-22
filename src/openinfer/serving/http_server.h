@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -33,6 +34,9 @@ class HttpInferenceServer {
   /// \param handler  The inference handler every request goes through;
   ///                 must outlive `Stop`.
   HttpInferenceServer(Options options, InferenceHandler* handler);
+  using Handler = std::function<async_simple::coro::Lazy<void>(
+      cinatra::coro_http_request&, cinatra::coro_http_response&)>;
+  HttpInferenceServer(Options options, Handler handler);
 
   HttpInferenceServer(const HttpInferenceServer&) = delete;
   HttpInferenceServer& operator=(const HttpInferenceServer&) = delete;
@@ -54,9 +58,13 @@ class HttpInferenceServer {
   /// they drained (`InferenceHandler::WaitUntilIdle`).
   void Stop();
 
+  /// Stops new connections while active handlers continue to run.
+  void StopAccepting();
+  void CloseConnections();
+
  private:
   Options options_;
-  InferenceHandler* handler_;
+  Handler handler_;
   class Listener;
   std::unique_ptr<Listener> listener_;
 };

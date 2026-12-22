@@ -33,9 +33,11 @@ constexpr std::array<std::string_view, 9> kPeerSymbols = {{
 }  // namespace
 
 absl::StatusOr<KernelCompiler> KernelCompiler::Create(
-    std::string_view family, std::span<const KernelSpec> specs) {
+    std::string_view family, std::span<const KernelSpec> specs,
+    std::optional<cuda::NvrtcArch> arch) {
   KernelCompiler compiler;
   compiler.family_ = std::string(family);
+  compiler.arch_ = arch;
   for (const KernelSpec& spec : specs) {
     compiler.specs_.push_back(spec);
   }
@@ -59,7 +61,12 @@ KernelCompiler& KernelCompiler::operator=(KernelCompiler&& other) noexcept =
     default;
 KernelCompiler::~KernelCompiler() = default;
 
-absl::StatusOr<cuda::Program> KernelCompiler::Compile() const {
+absl::StatusOr<cuda::Program> KernelCompiler::Compile(
+    std::optional<cuda::NvrtcArch> device_arch) const {
+  if (arch_ && device_arch && arch_ != device_arch) {
+    return absl::InvalidArgumentError("NVRTC target does not match device");
+  }
+  const auto target = arch_ ? arch_ : device_arch;
   OPENINFER_ASSIGN_OR_RETURN(const KernelFamily loaded,
                              KernelFamily::Load(family_));
 
@@ -90,9 +97,19 @@ absl::StatusOr<cuda::Program> KernelCompiler::Compile() const {
       entry_source, std::span<const cuda::NvrtcHeader>(headers));
   OPENINFER_RETURN_IF_ERROR(builder.status());
 
+  std::optional<cuda::NvrtcArch> arch = loaded.arch();
+  if (target.has_value()) {
+    if (std::find(loaded.archs().begin(), loaded.archs().end(), *target) ==
+        loaded.archs().end()) {
+      return absl::InvalidArgumentError(
+          absl::StrCat("kernel family ", family_, " does not target ",
+                       cuda::NvrtcArchName(*target)));
+    }
+    arch = target;
+  }
+
   cuda::ProgBuilder&& pending = std::move(*builder);
-  if (const std::optional<cuda::NvrtcArch> arch = loaded.arch();
-      arch.has_value()) {
+  if (arch.has_value()) {
     pending = std::move(pending).Arch(*arch);
   }
   // The kernel sources include CCCL headers (cooperative_groups and

@@ -1,5 +1,6 @@
 #include "openinfer/runtime/cuda_kernels.h"
 
+#include <cmath>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -50,7 +51,12 @@ absl::Status ApplySpec(const cuda::Module& module,
 
 absl::StatusOr<CudaKernels> CudaKernels::Load(
     const kernels::jit::KernelCompiler& compiler, const cuda::Device& device) {
-  OPENINFER_ASSIGN_OR_RETURN(const cuda::Program program, compiler.Compile());
+  const int capability = static_cast<int>(
+      std::lround(device.attributes().compute_capability * 10.0F));
+  OPENINFER_ASSIGN_OR_RETURN(
+      const auto arch, cuda::NvrtcArchFor(capability / 10, capability % 10));
+  OPENINFER_ASSIGN_OR_RETURN(const cuda::Program program,
+                             compiler.Compile(arch));
 
   OPENINFER_ASSIGN_OR_RETURN(cuda::Module module, device.LoadProgram(program));
 

@@ -3,9 +3,10 @@
 // reference's (kernels/ops/inference.cu, infire @ the pinned fork
 // commit); the deviations are the family's own:
 //
-// - `rmsnorm` drops the `__cluster_dims__` attribute: the family only
-//   instantiates CLUSTER_SIZE=1, whose reduction path is the plain block
-//   reduce (`cluster_reduce_sum<T, 1>`).
+// - `rmsnorm`, `rmsnorm_reg` and `peer_reduce_rmsnorm` drop the
+//   `__cluster_dims__` attribute: the family only instantiates
+//   CLUSTER_SIZE=1, whose reduction path is the plain block reduce
+//   (`cluster_reduce_sum<T, 1>`).
 // - `merge_params` replaces the whole-grid cluster barrier with a
 //   single-block launch: rows and their predecessor slots stay in one
 //   block, where `__syncthreads()` provides the same ordering. The
@@ -24,8 +25,8 @@ namespace cg = cooperative_groups;
 // SM80 scheme: one block over the batch; the barrier keeps the
 // predecessor read separated from the result write.
 template <usize ALLOC_MAP_SIZE>
-__global__ void merge_params(PromptParams *__restrict__ params,
-                             const PromptParams *__restrict__ params_prev,
+__global__ void merge_params(PromptParams *params,
+                             const PromptParams *params_prev,
                              const PromptParams *__restrict__ params_in,
                              u32 *__restrict__ page_alloc_map,
                              const __grid_constant__ usize batch_size,
@@ -41,7 +42,8 @@ __global__ void merge_params(PromptParams *__restrict__ params,
   PromptParams current_params;
   if (active) {
     incoming_params = params_in[batch];
-    if (incoming_params.explicit_host_continuation == 1) {
+    if (incoming_params.new_prompt == 1 ||
+        incoming_params.explicit_host_continuation == 1) {
       // Host state is already complete and position-exact; do not read
       // the batch-global predecessor table, relay a global token, or
       // increment the position.
@@ -57,20 +59,15 @@ __global__ void merge_params(PromptParams *__restrict__ params,
   __syncthreads();
 
   if (active) {
-    if (incoming_params.new_prompt == 1 ||
-        incoming_params.explicit_host_continuation == 1)
-      params[batch] = incoming_params;
-    else
-      params[batch] = current_params;
+    params[batch] = current_params;
 
-    // Bounds-check the write: the map row must exist. (Defensive -- a
-    // corrupt PromptParams must never scribble the page table at a wild
-    // offset.)
+    // Continuations inherit the slot and advance the predecessor position.
+    // Only the new page id comes from the incoming row.
     if (incoming_params.page != -1 &&
-        (usize)incoming_params.cache_slot < max_tasks &&
-        incoming_params.position < ALLOC_MAP_SIZE * PAGE_TOKENS) {
-      page_alloc_map[ALLOC_MAP_SIZE * incoming_params.cache_slot +
-                     incoming_params.position / PAGE_TOKENS] =
+        (usize)current_params.cache_slot < max_tasks &&
+        current_params.position < ALLOC_MAP_SIZE * PAGE_TOKENS) {
+      page_alloc_map[ALLOC_MAP_SIZE * current_params.cache_slot +
+                     current_params.position / PAGE_TOKENS] =
           incoming_params.page;
     }
   }
@@ -361,6 +358,138 @@ __global__ __launch_bounds__(256, 4) void gemv_decode_bf16(
       acc += __shfl_xor_sync(0xffffffffu, acc, d);
     if (lane == 0) out[row * out_stride + o] = __float2bfloat16(acc);
   }
+}
+
+// Decode-sized RMSNorm variant: keep each thread's v*weight values in
+// registers across the reduction instead of round-tripping them through
+// shared memory.
+// Block dimensions: x - 256
+// Grid dimensions: x - batch size
+template <usize CLUSTER_SIZE, usize HIDDEN_SIZE>
+__global__ void rmsnorm_reg(bf16 *__restrict__ vout, const bf16 *__restrict__ v,
+                            const bf16 *__restrict__ weight,
+                            const __grid_constant__ f32 eps,
+                            const __grid_constant__ usize row_stride) {
+  static_assert(CLUSTER_SIZE == 1, "the SM80 family has no clusters");
+  static_assert(HIDDEN_SIZE % 8 == 0);
+  constexpr usize NVEC = HIDDEN_SIZE / 8;
+  constexpr usize ITEMS = (NVEC + 255) / 256;
+  static_assert(ITEMS <= 4, "register cache budget");
+
+  const usize x = threadIdx.x;
+  const usize batch = blockIdx.x;
+  const uint4 *v4 = reinterpret_cast<const uint4 *>(&v[batch * row_stride]);
+  const uint4 *w4 = reinterpret_cast<const uint4 *>(weight);
+  f32x2 vw[ITEMS][4];
+  f32 rms = 0.0f;
+#pragma unroll
+  for (usize it = 0; it < ITEMS; it++) {
+    const usize j = x + it * 256;
+    uint4 vv = make_uint4(0, 0, 0, 0);
+    uint4 ww = make_uint4(0, 0, 0, 0);
+    if (j < NVEC) {
+      vv = v4[j];
+      ww = w4[j];
+    }
+    const bf16x2 *vp = reinterpret_cast<const bf16x2 *>(&vv);
+    const bf16x2 *wp = reinterpret_cast<const bf16x2 *>(&ww);
+#pragma unroll
+    for (usize k = 0; k < 4; k++) {
+      const f32x2 vi = __bfloat1622float2(vp[k]);
+      const f32x2 wi = __bfloat1622float2(wp[k]);
+      vw[it][k] = make_float2(vi.x * wi.x, vi.y * wi.y);
+      rms += vi.x * vi.x + vi.y * vi.y;
+    }
+  }
+
+  rms = block_reduce_sum(rms);
+  const f32 scale = rsqrtf(rms / (f32)HIDDEN_SIZE + eps);
+  uint4 *out4 = reinterpret_cast<uint4 *>(&vout[batch * row_stride]);
+#pragma unroll
+  for (usize it = 0; it < ITEMS; it++) {
+    const usize j = x + it * 256;
+    if (j < NVEC) {
+      uint4 o;
+      bf16x2 *op = reinterpret_cast<bf16x2 *>(&o);
+#pragma unroll
+      for (usize k = 0; k < 4; k++) {
+        const f32x2 s = vw[it][k];
+        op[k] = __float22bfloat162_rn(make_float2(s.x * scale, s.y * scale));
+      }
+      out4[j] = o;
+    }
+  }
+}
+
+// Sums every peer's copy of the row, writes the sum to `reduced_state` and
+// its RMS norm to `vout`. A single rank passes its own buffer as the one
+// peer: the kernel then writes the residual and the normalised output.
+// Block dimensions: x - min(1024, HIDDEN_SIZE / 2)
+// Grid dimensions: x - 1, y - batch size
+template <usize CLUSTER_SIZE, usize HIDDEN_SIZE, usize PEER_COUNT>
+__global__ void peer_reduce_rmsnorm(bf16 *__restrict__ vout,
+                                    bf16 *__restrict__ reduced_state,
+                                    const u64 *__restrict__ peer_ptrs,
+                                    const bf16 *__restrict__ weight,
+                                    const __grid_constant__ f32 eps) {
+  static_assert(CLUSTER_SIZE == 1, "the SM80 family has no clusters");
+  __shared__ f32x2 peer_sum[HIDDEN_SIZE / 2];
+
+  f32 rms = 0.0;
+
+  usize x = blockIdx.x * blockDim.x + threadIdx.x;
+  usize batch = blockIdx.y;
+
+  for (usize offset = x * 2; offset < HIDDEN_SIZE;
+       offset += gridDim.x * blockDim.x * 2) {
+    f32 sx = 0.0f;
+    f32 sy = 0.0f;
+
+    for (usize peer = 0; peer < PEER_COUNT; ++peer) {
+      const bf16 *src = reinterpret_cast<const bf16 *>(peer_ptrs[peer]);
+      f32x2 vi =
+          __bfloat1622float2(*(bf16x2 *)&src[batch * HIDDEN_SIZE + offset]);
+      sx += vi.x;
+      sy += vi.y;
+    }
+
+    peer_sum[offset / 2] = make_float2(sx, sy);
+    rms += sx * sx + sy * sy;
+  }
+
+  rms = block_reduce_sum(rms);
+
+  f32 scale = rsqrtf(rms / (f32)HIDDEN_SIZE + eps);
+
+  for (usize offset = x * 2; offset < HIDDEN_SIZE;
+       offset += gridDim.x * blockDim.x * 2) {
+    usize batch_offset = batch * HIDDEN_SIZE + offset;
+    f32x2 s = peer_sum[offset / 2];
+    f32 sx = s.x;
+    f32 sy = s.y;
+
+    f32x2 wi = __bfloat1622float2(*(bf16x2 *)&weight[offset]);
+    *(bf16x2 *)&reduced_state[batch_offset] =
+        __float22bfloat162_rn(make_float2(sx, sy));
+    *(bf16x2 *)&vout[batch_offset] = __float22bfloat162_rn(
+        make_float2(sx * scale * wi.x, sy * scale * wi.y));
+  }
+}
+
+// Write each sampled token into its batch slot, both in the token buffer
+// and in the slot's parameters.
+__global__ void scatter_sampled_tokens(
+    PromptParams *__restrict__ params, u32 *tokens,
+    const u32 *sampled_tokens, const u32 *__restrict__ sample_slots,
+    const __grid_constant__ usize n) {
+  const usize i = blockIdx.x * blockDim.x + threadIdx.x;
+  if (i >= n)
+    return;
+
+  const usize slot = sample_slots[i];
+  const u32 token = sampled_tokens[i];
+  tokens[slot] = token;
+  params[slot].token = token;
 }
 
 #endif  // SM80_SHARED_CUH_

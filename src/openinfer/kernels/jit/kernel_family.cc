@@ -79,11 +79,19 @@ absl::StatusOr<KernelFamily> KernelFamily::Load(std::string_view name) {
       registered.emplace_back(embedded->name);
     }
 
-    std::optional<cuda::NvrtcArch> arch;
-    const auto archs = family.find("archs");
-    if (archs != family.end() && archs->is_array() && !archs->empty()) {
-      // The first spelling wins; the family's launchers target it.
-      arch = ArchFor(archs->front().get<std::string>());
+    std::vector<cuda::NvrtcArch> archs;
+    const auto listed = family.find("archs");
+    if (listed != family.end() && listed->is_array()) {
+      for (const nlohmann::json& spelling : *listed) {
+        const std::optional<cuda::NvrtcArch> arch =
+            ArchFor(spelling.get<std::string>());
+        if (!arch.has_value()) {
+          return absl::InternalError(
+              absl::StrCat("kernel family ", name, " lists unknown arch ",
+                           spelling.get<std::string>()));
+        }
+        archs.push_back(*arch);
+      }
     }
 
     std::size_t page_tokens = 64;
@@ -92,8 +100,8 @@ absl::StatusOr<KernelFamily> KernelFamily::Load(std::string_view name) {
       page_tokens = tokens->get<std::size_t>();
     }
 
-    return KernelFamily(entry->get<std::string>(), std::move(registered), arch,
-                        page_tokens);
+    return KernelFamily(entry->get<std::string>(), std::move(registered),
+                        std::move(archs), page_tokens);
   }
 
   return absl::NotFoundError(absl::StrCat("no kernel family named ", name));

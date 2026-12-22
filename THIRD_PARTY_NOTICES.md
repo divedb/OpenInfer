@@ -16,9 +16,14 @@ pinned commits and upgrade policy live in `third_party/VERSIONS.md`
 | Hugging Face `tokenizers` | Apache-2.0 | Tokenization and decoding through OpenInfer's C ABI |
 | Rust transitive dependencies, including `onig` | per crate | Source distributions and accompanying license files in `third_party/tokenizer-crates.tar.gz`, pinned by `src/openinfer/tokenizer/ffi/Cargo.lock` |
 
-The Rust reference `infire/` (Apache-2.0) is a build-time fixture generator
-only — reference code is never linked into OpenInfer binaries; its license is
-copied to `third_party/LICENSES/infire-Apache-2.0.txt` for completeness.
+OpenInfer embeds CUDA sources from the Apache-2.0 Infire fork at
+`43bb9ec89ecd09c9f4c64a6f7944fdb2b687374f`. The original CUDA entry point
+and headers under `kernels/ops/` and `kernels/arch/sm90a/` are used for
+comparisons. The files under `kernels/ops/sm90a/` split the dense kernels
+by operation. The portable implementations under `kernels/ops/sm80/`
+adapt reductions, cache access, attention and sampling for SM 8.x.
+The Rust crate itself generates fixtures at build time. See
+`third_party/LICENSES/infire-Apache-2.0.txt`.
 
 CMake, Ninja, the CUDA Toolkit, NCCL, OpenSSL and Mooncake are consumed as
 system/vendor packages at build or run time (roadmap Section 12.2) and are

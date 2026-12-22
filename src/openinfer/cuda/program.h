@@ -71,6 +71,8 @@ class Program {
   [[nodiscard]] std::optional<std::string_view> LoweredAlias(
       std::string_view name) const;
 
+  [[nodiscard]] const auto& lowered_names() const { return lowered_; }
+
   /// \brief Returns the build (warning) log of the compilation.
   [[nodiscard]] std::string_view log() const { return build_log_; }
 

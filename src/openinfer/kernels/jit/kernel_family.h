@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "absl/status/statusor.h"
@@ -38,8 +39,18 @@ class KernelFamily {
     return sources_;
   }
 
-  /// \brief Returns the NVRTC arch spelling the family targets.
-  [[nodiscard]] std::optional<cuda::NvrtcArch> arch() const { return arch_; }
+  /// \brief Returns the family's default NVRTC target: the first the
+  /// manifest lists.
+  [[nodiscard]] std::optional<cuda::NvrtcArch> arch() const {
+    return archs_.empty() ? std::nullopt
+                          : std::optional<cuda::NvrtcArch>(archs_.front());
+  }
+
+  /// \brief Returns every NVRTC target the family compiles for, default
+  /// first.
+  [[nodiscard]] const std::vector<cuda::NvrtcArch>& archs() const {
+    return archs_;
+  }
 
   /// \brief Returns the `PAGE_TOKENS` definition the family compiles
   /// with.
@@ -47,15 +58,15 @@ class KernelFamily {
 
  private:
   KernelFamily(std::string entry, std::vector<std::string> sources,
-               std::optional<cuda::NvrtcArch> arch, std::size_t page_tokens)
+               std::vector<cuda::NvrtcArch> archs, std::size_t page_tokens)
       : entry_(std::move(entry)),
         sources_(std::move(sources)),
-        arch_(arch),
+        archs_(std::move(archs)),
         page_tokens_(page_tokens) {}
 
   std::string entry_;
   std::vector<std::string> sources_;
-  std::optional<cuda::NvrtcArch> arch_;
+  std::vector<cuda::NvrtcArch> archs_;
   std::size_t page_tokens_ = 64;
 };
 

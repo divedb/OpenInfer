@@ -2,10 +2,12 @@
 
 #include <gtest/gtest.h>
 
+#include <fstream>
 #include <optional>
 #include <vector>
 
 #include "absl/status/statusor.h"
+#include "nlohmann/json.hpp"
 #include "openinfer/cuda/device.h"
 #include "openinfer/kernels/jit/embedded_sources.h"
 #include "openinfer/kernels/jit/kernel_family.h"
@@ -36,14 +38,18 @@ std::vector<KernelSpec> Specs(std::initializer_list<KernelSpec> specs) {
 TEST(KernelCompilerTest, RegistryCarriesTheManifestAndSources) {
   const std::optional<EmbeddedSource> manifest =
       FindEmbeddedSource("manifest.json");
-  ASSERT_TRUE(manifest.has_value());
+  if (!manifest) {
+    FAIL() << "missing manifest";
+  }
   EXPECT_GT(manifest->size, 0u);
 
   for (std::string_view name :
        {"sm80/entry.cu", "sm80/defs.cuh", "sm80/shared.cuh", "reduce.cuh",
         "inference.cu", "ptx.cuh", "fa3_exact.cuh"}) {
     const std::optional<EmbeddedSource> source = FindEmbeddedSource(name);
-    ASSERT_TRUE(source.has_value()) << name;
+    if (!source) {
+      FAIL() << name;
+    }
     EXPECT_GT(source->size, 0u) << name;
   }
   EXPECT_FALSE(FindEmbeddedSource("no_such.cuh").has_value());
@@ -54,7 +60,7 @@ TEST(KernelCompilerTest, FamilyLoadsFromTheManifest) {
   ASSERT_TRUE(sm80.ok()) << sm80.status();
   EXPECT_EQ(sm80->entry(), "sm80/entry.cu");
   ASSERT_TRUE(sm80->arch().has_value());
-  EXPECT_EQ(*sm80->arch(), cuda::NvrtcArch::kSm80);
+  EXPECT_EQ(sm80->arch(), cuda::NvrtcArch::kSm80);
 
   const absl::StatusOr<KernelFamily> reference =
       KernelFamily::Load("reference");
@@ -81,11 +87,28 @@ TEST(KernelCompilerTest, SpecsSortAndDeduplicate) {
 }
 
 TEST(KernelCompilerTest, CompilesTheSm80Family) {
-  OPENINFER_REQUIRE_GPU();
-
-  const RMSNormLauncher launcher(4096, 1e-5F);
-  const absl::StatusOr<KernelCompiler> compiler =
-      KernelCompiler::Create("sm80", Specs({launcher.Spec()}));
+  // Instantiate templates offline even when the test GPU is Hopper.
+  const std::vector<KernelSpec> specs{
+      RMSNormLauncher(4096, 1e-5F).Spec(),
+      MergeParamsLauncher(131072).Spec(),
+      SiluLauncher(14336).Spec(),
+      GemvDecodeLauncher().Spec(),
+      RopeLauncher(4096, 128, kernels::RopeStyle::kRegular,
+                   kernels::KqNormStyle{})
+          .Spec(),
+      {.name = "rmsnorm_reg<1,4096>"},
+      {.name = "peer_reduce_rmsnorm<1,4096,1>"},
+      {.name = "merge_params_prefill<2048>"},
+      {.name = "gather_embeddings<bf16,4096,128256,true>"},
+      {.name = "rope_scatter_fused<128,4096,1024,131072,false,bf16,"
+               "AttentionLayerConfig{0,1024,1}>"},
+      {.name = "paged_attention<32,8,128,131072,true,AttentionLayerConfig{0,"
+               "1024,1}>"},
+      {.name = "paged_attention<32,8,128,131072,false,AttentionLayerConfig{0,"
+               "1024,1}>"},
+      {.name = "sample<bf16,1,128256,128256>"},
+      {.name = "scatter_sampled_tokens"}};
+  const auto compiler = KernelCompiler::Create("sm80", specs);
   ASSERT_TRUE(compiler.ok()) << compiler.status();
 
   const absl::StatusOr<cuda::Program> program = compiler->Compile();
@@ -94,8 +117,7 @@ TEST(KernelCompilerTest, CompilesTheSm80Family) {
 }
 
 TEST(KernelCompilerTest, CompilesTheReferenceFamilyForSm90a) {
-  // The reference family targets Hopper: this machine loads no sm_90a
-  // cubin, but the compilation itself is the extraction check.
+  // Offline compilation also runs on hosts without a Hopper device.
   const RMSNormLauncher launcher(4096, 1e-5F);
   const absl::StatusOr<KernelCompiler> compiler =
       KernelCompiler::Create("reference", Specs({launcher.Spec()}));
@@ -130,6 +152,50 @@ TEST(KernelCompilerTest, LoadResolvesEveryRequestedName) {
         << spec.name << " did not resolve";
   }
   EXPECT_EQ(loaded->prefill_batch(), 1);
+}
+
+TEST(KernelCompilerTest, RejectsUnsupportedTargets) {
+  const auto compiler =
+      KernelCompiler::Create("reference", {}, cuda::NvrtcArch::kSm80);
+  ASSERT_TRUE(compiler.ok());
+  EXPECT_EQ(compiler->Compile().status().code(),
+            absl::StatusCode::kInvalidArgument);
+}
+
+TEST(KernelCompilerTest, RejectsExplicitTargetDifferentFromDevice) {
+  const auto compiler =
+      KernelCompiler::Create("sm80", {}, cuda::NvrtcArch::kSm80);
+  ASSERT_TRUE(compiler.ok());
+  EXPECT_EQ(compiler->Compile(cuda::NvrtcArch::kSm90a).status().code(),
+            absl::StatusCode::kInvalidArgument);
+}
+
+TEST(KernelCompilerTest, LoadsLlamaDenseReferenceSymbols) {
+  OPENINFER_REQUIRE_GPU();
+  if (cuda::testing::DeviceNvrtcArch() != cuda::NvrtcArch::kSm90a) {
+    GTEST_SKIP() << "requires Hopper";
+  }
+  std::ifstream file(OPENINFER_GOLDEN_DIR "/kernel_launch/llama3_dense.json");
+  ASSERT_TRUE(file);
+  const auto fixture = nlohmann::json::parse(file);
+  std::vector<KernelSpec> specs;
+  for (const auto& launch : fixture.at("launches")) {
+    KernelSpec spec;
+    spec.name = launch.at("kernel").get<std::string>();
+    if (!launch.at("smem").is_null()) {
+      spec.smem = launch.at("smem").get<std::size_t>();
+    }
+    specs.push_back(spec);
+  }
+  ASSERT_EQ(specs.size(), 18u);
+  const auto compiler = KernelCompiler::Create("reference", specs);
+  ASSERT_TRUE(compiler.ok()) << compiler.status();
+  const auto core = CudaContextCore::New(0).value();
+  const auto loaded = CudaKernels::Load(*compiler, core.device());
+  ASSERT_TRUE(loaded.ok()) << loaded.status();
+  for (const auto& spec : specs) {
+    EXPECT_TRUE(loaded->module().Get(spec.name).ok()) << spec.name;
+  }
 }
 
 TEST(KernelCompilerTest, UnknownFamilyFailsLoudly) {

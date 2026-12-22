@@ -2,24 +2,20 @@
 # structs, the peer-collective gate, and the NVRTC dispatch (source
 # embedding, manifest families, the kernel compiler). The launchers that
 # call the kernels live in the runtime module (they hold TensorViews).
-set(OPENINFER_KERNEL_SOURCES
-    ${CMAKE_SOURCE_DIR}/kernels/manifest.json
-    ${CMAKE_SOURCE_DIR}/kernels/ops/inference.cu
-    ${CMAKE_SOURCE_DIR}/kernels/ops/ptx.cuh
-    ${CMAKE_SOURCE_DIR}/kernels/ops/reduce.cuh
-    ${CMAKE_SOURCE_DIR}/kernels/ops/experts_continuation.cuh
-    ${CMAKE_SOURCE_DIR}/kernels/ops/tensor_tiles_common.cuh
-    ${CMAKE_SOURCE_DIR}/kernels/ops/barrier.cuh
-    ${CMAKE_SOURCE_DIR}/kernels/ops/tma_pipeline.cuh
-    ${CMAKE_SOURCE_DIR}/kernels/ops/fa3_primitives.cuh
-    ${CMAKE_SOURCE_DIR}/kernels/ops/fa3_exact.cuh
-    ${CMAKE_SOURCE_DIR}/kernels/ops/mla_decode.cuh
-    ${CMAKE_SOURCE_DIR}/kernels/ops/peer_allreduce.cuh
-    ${CMAKE_SOURCE_DIR}/kernels/ops/wgmma_acc.cuh
-    ${CMAKE_SOURCE_DIR}/kernels/ops/shared_memory_tile.cuh
-    ${CMAKE_SOURCE_DIR}/kernels/ops/sm80/entry.cu
-    ${CMAKE_SOURCE_DIR}/kernels/ops/sm80/defs.cuh
-    ${CMAKE_SOURCE_DIR}/kernels/ops/sm80/shared.cuh)
+set(_manifest "${CMAKE_SOURCE_DIR}/kernels/manifest.json")
+file(READ "${_manifest}" _json)
+string(JSON _count LENGTH "${_json}" families)
+math(EXPR _last "${_count} - 1")
+set(OPENINFER_KERNEL_SOURCES "${_manifest}")
+foreach(i RANGE ${_last})
+  string(JSON _count LENGTH "${_json}" families ${i} sources)
+  math(EXPR _end "${_count} - 1")
+  foreach(j RANGE ${_end})
+    string(JSON _file GET "${_json}" families ${i} sources ${j} file)
+    list(APPEND OPENINFER_KERNEL_SOURCES "${CMAKE_SOURCE_DIR}/kernels/${_file}")
+  endforeach()
+endforeach()
+list(REMOVE_DUPLICATES OPENINFER_KERNEL_SOURCES)
 
 openinfer_add_module_library(kernels jit/embedded_sources.cc
                              jit/kernel_compiler.cc jit/kernel_family.cc

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <optional>
 #include <random>
+#include <string_view>
 #include <vector>
 
 #include "absl/status/statusor.h"
@@ -33,10 +34,14 @@ std::vector<BFloat16> RandVec(std::size_t size) {
   return values;
 }
 
-class MatmulTest : public ::testing::Test {
+class MatmulTest : public ::testing::TestWithParam<const char*> {
  protected:
   void SetUp() override {
     OPENINFER_REQUIRE_GPU();
+    if (std::string_view(GetParam()) == "sm90a" &&
+        cuda::testing::DeviceNvrtcArch() != cuda::NvrtcArch::kSm90a) {
+      GTEST_SKIP() << "requires Hopper";
+    }
     core_ = CudaContextCore::New(0).value();
     stream_ = &core_.main_stream();
 
@@ -46,7 +51,8 @@ class MatmulTest : public ::testing::Test {
     kernels_.emplace(
         CudaKernels::Load(
             openinfer::kernels::jit::KernelCompiler::Create(
-                "sm80", std::vector<KernelSpec>{gemv.Spec(), rmsnorm.Spec()})
+                GetParam(),
+                std::vector<KernelSpec>{gemv.Spec(), rmsnorm.Spec()})
                 .value(),
             core_.device())
             .value());
@@ -57,7 +63,14 @@ class MatmulTest : public ::testing::Test {
   std::optional<CudaKernels> kernels_;
 };
 
-TEST_F(MatmulTest, SmallBatchTakesTheGemvPath) {
+INSTANTIATE_TEST_SUITE_P(Families, MatmulTest,
+                         ::testing::Values("sm80", "sm90a"),
+                         [](const auto& test_case) { return test_case.param; });
+
+TEST_P(MatmulTest, SmallBatchTakesTheGemvPath) {
+  if (!kernels_) {
+    FAIL() << "kernel setup failed";
+  }
   // batch <= 2, n <= 3072, k % 8 == 0, contiguous operands: the GEMV
   // kernel covers the product.
   constexpr std::size_t kBatch = 2;
@@ -93,7 +106,10 @@ TEST_F(MatmulTest, SmallBatchTakesTheGemvPath) {
   }
 }
 
-TEST_F(MatmulTest, LargeBatchTakesTheCublasltPath) {
+TEST_P(MatmulTest, LargeBatchTakesTheCublasltPath) {
+  if (!kernels_) {
+    FAIL() << "kernel setup failed";
+  }
   constexpr std::size_t kBatch = 64;
   constexpr std::size_t kN = 128;
   constexpr std::size_t kK = 512;
@@ -127,7 +143,10 @@ TEST_F(MatmulTest, LargeBatchTakesTheCublasltPath) {
   }
 }
 
-TEST_F(MatmulTest, AccumulateAddsIntoTheResult) {
+TEST_P(MatmulTest, AccumulateAddsIntoTheResult) {
+  if (!kernels_) {
+    FAIL() << "kernel setup failed";
+  }
   constexpr std::size_t kBatch = 64;
   constexpr std::size_t kN = 128;
   constexpr std::size_t kK = 512;

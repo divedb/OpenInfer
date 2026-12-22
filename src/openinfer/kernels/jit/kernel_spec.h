@@ -19,15 +19,15 @@ struct KernelSpec {
   std::string name;
 
   /// \brief The dynamic shared memory ceiling to raise the function to.
-  std::optional<std::size_t> smem;
+  std::optional<std::size_t> smem = std::nullopt;
 
   /// \brief The launch cluster size; above 8 also allows the
   /// non-portable cluster attribute.
-  std::optional<std::size_t> cluster_size;
+  std::optional<std::size_t> cluster_size = std::nullopt;
 
   /// \brief The prefill batch the family launches with; the compiler
   /// collects the value of the first launcher that names one.
-  std::optional<std::size_t> prefill_batch;
+  std::optional<std::size_t> prefill_batch = std::nullopt;
 };
 
 /// \brief The launcher contract: what the dispatch needs from one

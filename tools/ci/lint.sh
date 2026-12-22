@@ -9,6 +9,8 @@ echo '== clang-format (Google style, 80 cols) =='
 # shellcheck disable=SC2046
 clang-format-18 --dry-run --Werror $(git ls-files '*.cc' '*.h')
 
+bash tools/ci/check_kernel_sources.sh
+
 echo '== frozen reference =='
 status="$(git -C infire status --porcelain)"
 if [ "$status" != "?? TODO.md" ]; then

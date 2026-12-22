@@ -3,3 +3,6 @@
 // through a lowered name expression collected by the kernel compiler.
 #include "sm80/defs.cuh"
 #include "sm80/shared.cuh"
+#include "sm80/kv_cache.cuh"
+#include "sm80/attention.cuh"
+#include "sm80/sample.cuh"

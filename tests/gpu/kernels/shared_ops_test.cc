@@ -3,10 +3,12 @@
 #include <cmath>
 #include <cstdint>
 #include <random>
+#include <string_view>
 #include <vector>
 
 #include "absl/status/statusor.h"
 #include "openinfer/base/bfloat16.h"
+#include "openinfer/cuda/kernel_call.h"
 #include "openinfer/cuda/stream.h"
 #include "openinfer/kernels/device_abi.h"
 #include "openinfer/kernels/jit/kernel_compiler.h"
@@ -60,10 +62,14 @@ void CompareRelative(const std::vector<BFloat16>& expected,
   }
 }
 
-class SharedOpsTest : public ::testing::Test {
+class SharedOpsTest : public ::testing::TestWithParam<const char*> {
  protected:
   void SetUp() override {
     OPENINFER_REQUIRE_GPU();
+    if (std::string_view(GetParam()) == "sm90a" &&
+        cuda::testing::DeviceNvrtcArch() != cuda::NvrtcArch::kSm90a) {
+      GTEST_SKIP() << "requires Hopper";
+    }
     core_ = CudaContextCore::New(0).value();
     stream_ = &core_.main_stream();
   }
@@ -71,7 +77,7 @@ class SharedOpsTest : public ::testing::Test {
   [[nodiscard]] CudaKernels LoadKernels(
       std::initializer_list<KernelSpec> specs) const {
     return CudaKernels::Load(jit::KernelCompiler::Create(
-                                 "sm80", std::vector<KernelSpec>(specs))
+                                 GetParam(), std::vector<KernelSpec>(specs))
                                  .value(),
                              core_.device())
         .value();
@@ -81,7 +87,11 @@ class SharedOpsTest : public ::testing::Test {
   const cuda::Stream* stream_ = nullptr;
 };
 
-TEST_F(SharedOpsTest, RmsnormMatchesTheCpuOracle) {
+INSTANTIATE_TEST_SUITE_P(Families, SharedOpsTest,
+                         ::testing::Values("sm80", "sm90a"),
+                         [](const auto& test_case) { return test_case.param; });
+
+TEST_P(SharedOpsTest, RmsnormMatchesTheCpuOracle) {
   constexpr std::size_t kBatch = 64;
 
   const std::vector<BFloat16> hidden_state = RandVec(kHiddenSize * kBatch);
@@ -133,7 +143,7 @@ TEST_F(SharedOpsTest, RmsnormMatchesTheCpuOracle) {
       0.002F);
 }
 
-TEST_F(SharedOpsTest, SiluMatchesTheCpuOracle) {
+TEST_P(SharedOpsTest, SiluMatchesTheCpuOracle) {
   constexpr std::size_t kBatch = 64;
 
   const std::vector<BFloat16> gate = RandVec(kIntermediateSize * kBatch);
@@ -182,7 +192,7 @@ std::vector<float> TestRopeFrequencies() {
   return freq;
 }
 
-TEST_F(SharedOpsTest, RopeRotatesLikeTheCpuOracle) {
+TEST_P(SharedOpsTest, RopeRotatesLikeTheCpuOracle) {
   constexpr std::size_t kBatch = 16;
 
   const std::vector<BFloat16> state = RandVec(kHiddenSize * kBatch);
@@ -242,7 +252,7 @@ TEST_F(SharedOpsTest, RopeRotatesLikeTheCpuOracle) {
       0.002F);
 }
 
-TEST_F(SharedOpsTest, MergeParamsCarriesTheTable) {
+TEST_P(SharedOpsTest, MergeParamsCarriesTheTable) {
   constexpr std::size_t kBatch = 32;
   constexpr std::size_t kMaxTasks = 8;
   constexpr std::size_t kAllocMapSize = (kMaxPositionEmbeddings + 63) / 64;
@@ -316,7 +326,144 @@ TEST_F(SharedOpsTest, MergeParamsCarriesTheTable) {
   EXPECT_EQ(pages.data()[map_row * kAllocMapSize + map_col], 55);
 }
 
-TEST_F(SharedOpsTest, GemvMatchesTheCpuOracle) {
+TEST_P(SharedOpsTest, InPlaceContinuationUsesMergedSlotAndPosition) {
+  // Permute predecessors across warps in a ragged batch. Only the predecessor
+  // carries the cache slot and position for an ordinary continuation.
+  constexpr std::size_t kRows = 65;
+  const MergeParamsLauncher launcher(128);
+  const auto kernels = LoadKernels({launcher.Spec()});
+  std::vector<PromptParams> prev(kRows), incoming(kRows);
+  for (std::uint32_t i = 0; i < kRows; ++i) {
+    prev[i].token = 100 + i;
+    prev[i].position = 63;
+    prev[i].cache_slot = static_cast<std::uint16_t>(i);
+    incoming[i].slot = static_cast<std::uint16_t>((i + 32) % kRows);
+    incoming[i].page = -1;
+    incoming[i].token = 200 + i;
+  }
+  incoming[0].page = 42;
+  incoming[1].explicit_host_continuation = true;
+  incoming[1].position = 17;
+  incoming[1].slot = 65535;
+  const auto input =
+      TensorView<PromptParams>::load(*stream_, incoming, runtime::Shape{kRows})
+          .value();
+  for (bool relay : {false, true}) {
+    const auto table =
+        TensorView<PromptParams>::load(*stream_, prev, runtime::Shape{kRows})
+            .value();
+    const auto map =
+        TensorView<std::uint32_t>::calloc(*stream_, runtime::Shape{kRows, 2})
+            .value();
+    ASSERT_TRUE(
+        launcher
+            .Launch(kernels, *stream_, table, table, input, map, kRows, relay)
+            .ok());
+    const auto merged = table.to_page_locked(*stream_).value();
+    const auto pages = map.to_page_locked(*stream_).value();
+    for (std::size_t i = 0; i < kRows; ++i) {
+      const auto& row = merged.data()[i];
+      EXPECT_EQ(row.position, i == 1 ? 17u : 64u);
+      EXPECT_EQ(row.token, relay || i == 1 ? incoming[i].token
+                                           : prev[incoming[i].slot].token);
+      EXPECT_EQ(pages.data()[2 * i], 0u);
+      EXPECT_EQ(pages.data()[2 * i + 1], i == incoming[0].slot ? 42u : 0u);
+    }
+  }
+}
+
+TEST_P(SharedOpsTest, PrefillGatherAndSingleRankNorm) {
+  constexpr unsigned rows = 3, width = 4096;
+  constexpr auto merge = "merge_params_prefill<2>";
+  constexpr auto gather = "gather_embeddings<bf16,4096,4,true>";
+  constexpr auto reg = "rmsnorm_reg<1,4096>";
+  constexpr auto peer = "peer_reduce_rmsnorm<1,4096,1>";
+  const auto kernels = LoadKernels(
+      {{.name = merge}, {.name = gather}, {.name = reg}, {.name = peer}});
+  std::vector<PromptParams> input(rows);
+  input[0].token = 2;
+  input[0].page = 11;
+  input[1].token = 2;
+  input[1].position = 1;
+  input[1].page = -1;
+  input[2].token = 3;
+  input[2].cache_slot = 1;
+  input[2].position = 64;
+  input[2].page = 17;
+  const auto src =
+      TensorView<PromptParams>::load(*stream_, input, runtime::Shape{rows})
+          .value();
+  const auto table =
+      TensorView<PromptParams>::calloc(*stream_, runtime::Shape{rows}).value();
+  const auto map =
+      TensorView<std::uint32_t>::calloc(*stream_, runtime::Shape{2, 2}).value();
+  const auto counts =
+      TensorView<std::uint32_t>::calloc(*stream_, runtime::Shape{2, 4}).value();
+  const auto embedding = RandVec(4UL * width);
+  const auto weights = RandVec(width);
+  const auto emb =
+      TensorView<BFloat16>::load(*stream_, embedding, runtime::Shape{4, width})
+          .value();
+  const auto w =
+      TensorView<BFloat16>::load(*stream_, weights, runtime::Shape{width})
+          .value();
+  const auto allocate = [&] {
+    return TensorView<BFloat16>::calloc(*stream_, runtime::Shape{rows, width})
+        .value();
+  };
+  const auto state = allocate(), residual = allocate(), normalized = allocate(),
+             registered = allocate();
+  const std::vector<std::uint64_t> ptrs{state.device_ptr()};
+  const auto peers =
+      TensorView<std::uint64_t>::load(*stream_, ptrs, runtime::Shape{1})
+          .value();
+  ASSERT_TRUE(cuda::Gpu(kernels.module(), merge, table, src, map, rows, 2u)
+                  .BlockX(32)
+                  .CallIn(*stream_)
+                  .ok());
+  ASSERT_TRUE(cuda::Gpu(kernels.module(), gather, state, emb, table, counts)
+                  .GridX(rows)
+                  .BlockX(256)
+                  .CallIn(*stream_)
+                  .ok());
+  ASSERT_TRUE(
+      cuda::Gpu(kernels.module(), reg, registered, state, w, kRmsNormEps, width)
+          .GridX(rows)
+          .BlockX(256)
+          .CallIn(*stream_)
+          .ok());
+  ASSERT_TRUE(cuda::Gpu(kernels.module(), peer, normalized, residual, peers, w,
+                        kRmsNormEps)
+                  .GridY(rows)
+                  .BlockX(1024)
+                  .CallIn(*stream_)
+                  .ok());
+  const auto pages = map.to_page_locked(*stream_).value();
+  const auto freq = counts.to_page_locked(*stream_).value();
+  EXPECT_EQ(pages.data()[0], 11u);
+  EXPECT_EQ(pages.data()[3], 17u);
+  EXPECT_EQ(freq.data()[2], 2u);
+  EXPECT_EQ(freq.data()[7], 1u);
+  const auto reduced = residual.to_page_locked(*stream_).value();
+  const auto reg_out = registered.to_page_locked(*stream_).value();
+  const auto peer_out = normalized.to_page_locked(*stream_).value();
+  for (unsigned i = 0; i < rows; ++i) {
+    const auto* x = embedding.data() + std::size_t{input[i].token} * width;
+    float sum = 0;
+    for (unsigned j = 0; j < width; ++j) sum += x[j].ToFloat() * x[j].ToFloat();
+    const float rms = std::sqrt(sum / width + kRmsNormEps);
+    for (unsigned j = 0; j < width; ++j) {
+      const auto idx = i * width + j;
+      ASSERT_EQ(reduced.data()[idx].ToBits(), x[j].ToBits());
+      const float expected = x[j].ToFloat() * weights[j].ToFloat() / rms;
+      const float tol = 0.005F * std::abs(expected) + 0.002F;
+      ASSERT_NEAR(reg_out.data()[idx].ToFloat(), expected, tol);
+      ASSERT_NEAR(peer_out.data()[idx].ToFloat(), expected, tol);
+    }
+  }
+}
+
+TEST_P(SharedOpsTest, GemvMatchesTheCpuOracle) {
   constexpr std::size_t kRows = 2;
   constexpr std::size_t kN = 256;
   constexpr std::size_t kK = 1024;

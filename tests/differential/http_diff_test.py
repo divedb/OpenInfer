@@ -19,14 +19,37 @@ BUNDLE = ROOT / "tests/data/llama3-mock-bundle"
 CORPUS = ROOT / "tests/data/http_corpus.jsonl"
 
 
-def free_port():
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
+@contextlib.contextmanager
+def launch(command, *, reference=False, processes=None, prefill=False):
+    # RuntimeOptions rejects port zero. Reserve distinct candidates until
+    # just before spawning, then retry only a confirmed bind collision.
+    with contextlib.ExitStack() as stack:
+        for attempt in range(5):
+            args = list(command)
+            ports = {}
+            if "--fake-executor" in args:
+                with contextlib.ExitStack() as reservations:
+                    flags = ["--listen-port"]
+                    if prefill:
+                        flags.append("--prefill-port")
+                    for flag in flags:
+                        sock = reservations.enter_context(socket.socket())
+                        sock.bind(("127.0.0.1", 0))
+                        ports[flag] = sock.getsockname()[1]
+                        args.extend([flag, str(ports[flag])])
+            try:
+                port = stack.enter_context(_launch_once(args, reference, processes))
+                break
+            except RuntimeError as error:
+                if (attempt == 4 or "--fake-executor" not in args or
+                        not re.search(r"failed to listen on 127\.0\.0\.1:\d+: Address already in use",
+                                      str(error))):
+                    raise
+        yield (port, ports["--prefill-port"]) if prefill else port
 
 
 @contextlib.contextmanager
-def launch(command, *, reference=False, processes=None):
+def _launch_once(command, reference, processes):
     env = {k: v for k, v in os.environ.items() if not k.startswith("OPENINFER_")}
     with tempfile.TemporaryFile() as log:
         proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=log,
@@ -109,7 +132,7 @@ def main():
     with contextlib.ExitStack() as stack:
         actual = stack.enter_context(launch([
             args.server, "--model-path", BUNDLE, "--fake-executor",
-            "--listen-port", str(free_port()), "--max-context-window", "32"]))
+            "--max-context-window", "32"]))
         oracle = None
         if args.reference:
             oracle = stack.enter_context(launch([args.reference, BUNDLE], reference=True))

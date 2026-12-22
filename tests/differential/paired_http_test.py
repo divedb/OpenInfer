@@ -11,7 +11,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from http_diff_test import BUNDLE, exchange, free_port, launch
+from http_diff_test import BUNDLE, exchange, launch
 
 
 @contextlib.contextmanager
@@ -109,22 +109,24 @@ def main():
     args = parser.parse_args()
     with contextlib.ExitStack() as stack:
         model = stack.enter_context(tiny_bundle())
-        bootstrap = free_port()
 
         processes = {}
 
-        def start(role):
+        def start(role, bootstrap=None):
             args_for_role = [args.server, "--model-path", model, "--fake-executor",
-                             "--listen-port", str(free_port()), "--task-limit", "1",
+                             "--task-limit", "1",
                              "--shutdown-timeout", "1"]
             if role != "standalone":
                 args_for_role += ["--execution-role", role, "--mooncake-peer-name", role,
-                                  "--bootstrap-ip", "127.0.0.1", "--prefill-port", str(bootstrap)]
-            return stack.enter_context(launch(args_for_role, processes=processes))
+                                  "--bootstrap-ip", "127.0.0.1"]
+            if bootstrap is not None:
+                args_for_role.extend(["--prefill-port", str(bootstrap)])
+            return stack.enter_context(launch(
+                args_for_role, processes=processes, prefill=role == "prefill"))
 
         baseline = start("standalone")
-        prefill = start("prefill")
-        decode = start("decode")
+        prefill, bootstrap = start("prefill")
+        decode = start("decode", bootstrap)
         router = stack.enter_context(launch([
             args.router, "--listen-port", "0", "--prefill-port", str(bootstrap),
             "--prefill-url", f"http://127.0.0.1:{prefill}/v1/completions",

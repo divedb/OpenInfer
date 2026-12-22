@@ -8,7 +8,7 @@ import socket
 import tempfile
 from pathlib import Path
 
-from http_diff_test import BUNDLE, exchange, free_port, launch
+from http_diff_test import BUNDLE, exchange, launch
 
 
 def main():
@@ -22,8 +22,7 @@ def main():
         (model / "chat_template.jinja").write_text("hello")
         template = Path(temp) / "override.jinja"
         template.write_text("h")
-        command = [args.server, "--model-path", model, "--fake-executor",
-                   "--listen-port", str(free_port())]
+        command = [args.server, "--model-path", model, "--fake-executor"]
         chat = dict(method="POST", path="/v1/chat/completions", accept="application/json",
                     body=json.dumps(dict(messages=[dict(role="user", content="world")])))
         with launch(command) as port:

@@ -7,7 +7,7 @@ import multiprocessing
 import statistics
 import time
 
-from http_diff_test import BUNDLE, free_port, launch
+from http_diff_test import BUNDLE, launch
 
 
 def run_client(port, streaming, count):
@@ -56,7 +56,7 @@ def main():
     with multiprocessing.Pool(8) as pool, contextlib.ExitStack() as stack:
         cpp = stack.enter_context(launch([
             args.server, "--model-path", BUNDLE, "--fake-executor",
-            "--listen-port", str(free_port()), "--max-context-window", "32"]))
+            "--max-context-window", "32"]))
         rust = stack.enter_context(launch([args.reference, BUNDLE], reference=True))
         servers = [("OpenInfer", cpp), ("Rust", rust)]
         for _, port in servers:

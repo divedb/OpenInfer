@@ -136,20 +136,21 @@ absl::StatusOr<Device> Device::Get(int ordinal) {
       cuDeviceGetName(name.data(), static_cast<int>(name.size()), cu_device),
       "cuDeviceGetName"));
 
-  OPENINFER_ASSIGN_OR_RETURN(DeviceAttributes attributes,
-                             ReadDeviceAttributes(cu_device, std::string(name.data()), total_mem));
+  OPENINFER_ASSIGN_OR_RETURN(
+      DeviceAttributes attributes,
+      ReadDeviceAttributes(cu_device, std::string(name.data()), total_mem));
 
   CUcontext context = nullptr;
   OPENINFER_RETURN_IF_ERROR(
       internal::CuStatus(cuDevicePrimaryCtxRetain(&context, cu_device),
                          "cuDevicePrimaryCtxRetain"));
+  auto retained = std::make_shared<internal::Context>(context, cu_device);
   OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
       cuDevicePrimaryCtxSetFlags_v2(
           cu_device, static_cast<unsigned int>(CU_CTX_SCHED_BLOCKING_SYNC)),
       "cuDevicePrimaryCtxSetFlags"));
 
-  return Device(cu_device, std::move(attributes),
-                std::make_shared<internal::Context>(context, cu_device));
+  return Device(cu_device, std::move(attributes), std::move(retained));
 }
 
 Device::Device(Device&& other) noexcept
@@ -196,8 +197,17 @@ absl::StatusOr<std::pair<std::size_t, std::size_t>> Device::GetMem() const {
   return std::make_pair(free_bytes, total_bytes);
 }
 
+absl::StatusOr<CUGPUDirectRDMAWritesOrdering>
+Device::GpuDirectRdmaWritesOrdering() const {
+  OPENINFER_ASSIGN_OR_RETURN(
+      const int ordering,
+      DeviceAttributeInt(
+          cu_device_, CU_DEVICE_ATTRIBUTE_GPU_DIRECT_RDMA_WRITES_ORDERING,
+          "cuDeviceGetAttribute(GPU_DIRECT_RDMA_WRITES_ORDERING)"));
+  return static_cast<CUGPUDirectRDMAWritesOrdering>(ordering);
+}
+
 absl::StatusOr<Stream> Device::NewStream() const {
-  OPENINFER_RETURN_IF_ERROR(SetCurrent());
   return Stream::New(context_);
 }
 
@@ -259,7 +269,6 @@ absl::StatusOr<Event> Device::NewEventWithTiming() const {
 }
 
 absl::StatusOr<GraphCapture> Device::NewStreamCapture() const {
-  OPENINFER_RETURN_IF_ERROR(SetCurrent());
   OPENINFER_ASSIGN_OR_RETURN(Stream stream, Stream::New(context_));
   return GraphCapture(std::move(stream));
 }

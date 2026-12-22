@@ -42,7 +42,8 @@ class GraphCapture {
   /// \return The stream to issue the captured work on. A failure to begin
   ///         surfaces in `EndCapture`: the driver rejects ending a
   ///         capture that never began.
-  [[nodiscard]] const Stream& BeginCapture() const;
+  [[nodiscard]] const Stream& BeginCapture(
+      CUstreamCaptureMode mode = CU_STREAM_CAPTURE_MODE_THREAD_LOCAL) const;
 
   /// \brief Ends the capture and returns the captured graph.
   ///
@@ -245,10 +246,11 @@ inline absl::Status ExecutableGraph::Launch(const Stream& stream) const {
                             "cuGraphLaunch");
 }
 
-inline const Stream& GraphCapture::BeginCapture() const {
+inline const Stream& GraphCapture::BeginCapture(
+    CUstreamCaptureMode mode) const {
   // A capture-stream failure surfaces in EndCapture: the driver rejects
   // ending a capture that never began.
-  const absl::Status begin = capturing_stream_.BeginCapture();
+  const absl::Status begin = capturing_stream_.BeginCapture(mode);
   if (!begin.ok()) {
     LOG(ERROR) << begin;
   }
@@ -264,7 +266,7 @@ inline absl::StatusOr<CapturedGraph> Stream::EndCapture() const {
   OPENINFER_RETURN_IF_ERROR(context()->SetCurrent());
   CUgraph graph = nullptr;
   OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
-      cuStreamEndCapture(stream_, &graph), "cuStreamEndCapture"));
+      cuStreamEndCapture(handle(), &graph), "cuStreamEndCapture"));
   return CapturedGraph::FromRaw(graph, context());
 }
 

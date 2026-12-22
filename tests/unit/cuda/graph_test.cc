@@ -13,6 +13,39 @@
 namespace openinfer::cuda {
 namespace {
 
+TEST(GraphTest, CapturesPoolFreeOnTheAllocatingStream) {
+  OPENINFER_REQUIRE_GPU();
+  const auto device = Device::Get(0);
+  ASSERT_TRUE(device.ok()) << device.status();
+  for (auto mode :
+       {CU_STREAM_CAPTURE_MODE_GLOBAL, CU_STREAM_CAPTURE_MODE_RELAXED,
+        CU_STREAM_CAPTURE_MODE_THREAD_LOCAL}) {
+    auto capture = device->NewStreamCapture();
+    ASSERT_TRUE(capture.ok()) << capture.status();
+    const auto& stream = capture->BeginCapture(mode);
+    {
+      auto box = stream.Calloc<int>(16);
+      ASSERT_TRUE(box.ok()) << box.status();
+    }
+    auto graph = capture->EndCapture();
+    ASSERT_TRUE(graph.ok()) << graph.status();
+    std::size_t count = 0;
+    ASSERT_EQ(cuGraphGetNodes(graph->handle(), nullptr, &count), CUDA_SUCCESS);
+    std::vector<CUgraphNode> nodes(count);
+    ASSERT_EQ(cuGraphGetNodes(graph->handle(), nodes.data(), &count),
+              CUDA_SUCCESS);
+    int frees = 0;
+    for (auto node : nodes) {
+      CUgraphNodeType type{};
+      ASSERT_EQ(cuGraphNodeGetType(node, &type), CUDA_SUCCESS);
+      if (type == CU_GRAPH_NODE_TYPE_MEM_FREE) {
+        ++frees;
+      }
+    }
+    EXPECT_EQ(frees, 1);
+  }
+}
+
 TEST(GraphTest, CaptureMemsetAndReplay) {
   OPENINFER_REQUIRE_GPU();
 

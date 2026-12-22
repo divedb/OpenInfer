@@ -3,10 +3,13 @@
 
 #include <cuda.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "absl/status/status.h"
@@ -15,6 +18,7 @@
 #include "openinfer/base/status_macros.h"
 #include "openinfer/cuda/device.h"
 #include "openinfer/cuda/internal/error.h"
+#include "openinfer/cuda/internal/size.h"
 
 namespace openinfer::cuda {
 
@@ -27,21 +31,23 @@ namespace openinfer::cuda {
 /// mapping. This is the mechanism NCCL's NVLS path uses for low-latency
 /// allreduce fan-out.
 ///
-/// Requires `CU_DEVICE_ATTRIBUTE_MULTICAST_SUPPORTED` on every team
-/// member; `New` returns `nullopt` when the host cannot multicast, and
-/// the caller falls back to unicast peer writes.
+/// Requires at least two team members, each with
+/// `CU_DEVICE_ATTRIBUTE_MULTICAST_SUPPORTED`; `New` returns `nullopt` when
+/// the team cannot multicast, and the caller falls back to unicast peer
+/// writes. The driver rejects single-device teams even on multicast-capable
+/// hardware.
 class MulticastArena {
  public:
   /// \brief Allocates `size` bytes replicated across `devices`.
   ///
-  /// \param devices The multicast team; every member must support
-  ///                multicast.
+  /// \param devices The multicast team: two or more devices, every one
+  ///                supporting multicast.
   /// \param size    Buffer size in bytes; rounded up to the multicast
   ///                granularity.
   ///
-  /// \return The arena, `nullopt` when multicast is unavailable on this
-  ///         host, or `Internal` when a multicast step fails after the
-  ///         support check.
+  /// \return The arena, `nullopt` for a team of fewer than two devices or
+  ///         when multicast is unavailable on this host, or `Internal` when a
+  ///         multicast step fails after the support check.
   [[nodiscard]] static absl::StatusOr<std::optional<MulticastArena>> New(
       std::span<const Device> devices, std::size_t size);
 
@@ -49,119 +55,84 @@ class MulticastArena {
   MulticastArena& operator=(const MulticastArena&) = delete;
 
   /// \brief Takes over the arena; `other` is left empty.
-  MulticastArena(MulticastArena&& other) noexcept;
-  MulticastArena& operator=(MulticastArena&& other) noexcept;
+  MulticastArena(MulticastArena&& other) noexcept = default;
+  MulticastArena& operator=(MulticastArena&& other) noexcept = default;
 
   /// \brief Releases the multicast object, the physical allocations and
   /// every virtual address range.
-  ~MulticastArena();
+  ~MulticastArena() = default;
 
   /// \brief Returns the multicast virtual address: kernel writes through
   /// it land in every team member's memory.
-  [[nodiscard]] CUdeviceptr mc_ptr() const { return mc_va_; }
+  [[nodiscard]] CUdeviceptr mc_ptr() const {
+    return state_ ? state_->mc_va : 0;
+  }
 
   /// \brief Returns device `i`'s local virtual address for reads.
   [[nodiscard]] std::span<const CUdeviceptr> local_ptrs() const {
-    return std::span<const CUdeviceptr>(local_vas_);
+    return state_ ? std::span<const CUdeviceptr>(state_->local_vas)
+                  : std::span<const CUdeviceptr>();
   }
 
  private:
-  MulticastArena(CUdeviceptr mc_va, std::vector<CUdeviceptr> local_vas,
-                 std::size_t mapped_bytes,
-                 CUmemGenericAllocationHandle mc_handle,
-                 std::vector<CUmemGenericAllocationHandle> phys_handles)
-      : mc_va_(mc_va),
-        local_vas_(std::move(local_vas)),
-        mapped_bytes_(mapped_bytes),
-        mc_handle_(mc_handle),
-        phys_handles_(std::move(phys_handles)) {}
+  // Record each successful acquisition immediately. A reservation may exist
+  // without a mapping if the next driver call fails.
+  struct State {
+    explicit State(std::size_t bytes) : mapped_bytes(bytes) {}
+    State(const State&) = delete;
+    State& operator=(const State&) = delete;
+    ~State();
 
-  void Release();
+    std::size_t mapped_bytes;
+    CUmemGenericAllocationHandle mc_handle = 0;
+    CUdeviceptr mc_va = 0;
+    bool mc_mapped = false;
+    std::vector<CUmemGenericAllocationHandle> phys_handles;
+    std::vector<CUdevice> bound_devices;
+    std::vector<CUdeviceptr> local_vas;
+    std::size_t local_mapped = 0;
+  };
 
-  CUdeviceptr mc_va_ = 0;
-  std::vector<CUdeviceptr> local_vas_;
-  std::size_t mapped_bytes_ = 0;
-  CUmemGenericAllocationHandle mc_handle_ = 0;
-  std::vector<CUmemGenericAllocationHandle> phys_handles_;
+  explicit MulticastArena(std::unique_ptr<State> state)
+      : state_(std::move(state)) {}
+
+  std::unique_ptr<State> state_;
 };
 
-namespace internal {
-
-/// \brief Rounds `size` up to a multiple of `granularity`.
-[[nodiscard]] inline std::size_t RoundUpTo(std::size_t size,
-                                           std::size_t granularity) {
-  CHECK_GT(granularity, 0);
-  return ((size + granularity - 1) / granularity) * granularity;
-}
-
-}  // namespace internal
-
-inline MulticastArena::MulticastArena(MulticastArena&& other) noexcept
-    : mc_va_(std::exchange(other.mc_va_, 0)),
-      local_vas_(std::move(other.local_vas_)),
-      mapped_bytes_(std::exchange(other.mapped_bytes_, 0)),
-      mc_handle_(std::exchange(other.mc_handle_, 0)),
-      phys_handles_(std::move(other.phys_handles_)) {}
-
-inline MulticastArena& MulticastArena::operator=(
-    MulticastArena&& other) noexcept {
-  if (this != &other) {
-    Release();
-    mc_va_ = std::exchange(other.mc_va_, 0);
-    local_vas_ = std::move(other.local_vas_);
-    mapped_bytes_ = std::exchange(other.mapped_bytes_, 0);
-    mc_handle_ = std::exchange(other.mc_handle_, 0);
-    phys_handles_ = std::move(other.phys_handles_);
-  }
-  return *this;
-}
-
-inline MulticastArena::~MulticastArena() { Release(); }
-
-inline void MulticastArena::Release() {
-  for (CUmemGenericAllocationHandle phys : phys_handles_) {
-    const absl::Status release =
-        internal::CuStatus(cuMemRelease(phys), "cuMemRelease");
-    if (!release.ok()) {
-      LOG(ERROR) << release;
+inline MulticastArena::State::~State() {
+  const auto check = [](CUresult result, const char* operation) {
+    const auto status = internal::CuStatus(result, operation);
+    if (!status.ok()) {
+      LOG(ERROR) << status;
     }
-  }
-  phys_handles_.clear();
-  if (mc_handle_ != 0) {
-    const absl::Status release =
-        internal::CuStatus(cuMemRelease(mc_handle_), "cuMemRelease");
-    if (!release.ok()) {
-      LOG(ERROR) << release;
+  };
+  const auto release_va = [&](CUdeviceptr va, bool mapped) {
+    if (mapped) {
+      check(cuMemUnmap(va, mapped_bytes), "cuMemUnmap");
     }
-    mc_handle_ = 0;
+    check(cuMemAddressFree(va, mapped_bytes), "cuMemAddressFree");
+  };
+  if (mc_va != 0) {
+    release_va(mc_va, mc_mapped);
   }
-  if (mc_va_ != 0) {
-    const absl::Status free = internal::CuStatus(
-        cuMemAddressFree(mc_va_, mapped_bytes_), "cuMemAddressFree");
-    if (!free.ok()) {
-      LOG(ERROR) << free;
-    }
-    mc_va_ = 0;
+  for (std::size_t i = 0; i < local_vas.size(); ++i) {
+    release_va(local_vas[i], i < local_mapped);
   }
-  for (CUdeviceptr va : local_vas_) {
-    const absl::Status unmap =
-        internal::CuStatus(cuMemUnmap(va, mapped_bytes_), "cuMemUnmap");
-    if (!unmap.ok()) {
-      LOG(ERROR) << unmap;
-    }
-    const absl::Status free = internal::CuStatus(
-        cuMemAddressFree(va, mapped_bytes_), "cuMemAddressFree");
-    if (!free.ok()) {
-      LOG(ERROR) << free;
-    }
+  for (CUdevice device : bound_devices) {
+    check(cuMulticastUnbind(mc_handle, device, 0, mapped_bytes),
+          "cuMulticastUnbind");
   }
-  local_vas_.clear();
-  mapped_bytes_ = 0;
+  for (auto handle : phys_handles) {
+    check(cuMemRelease(handle), "cuMemRelease");
+  }
+  if (mc_handle != 0) {
+    check(cuMemRelease(mc_handle), "cuMemRelease");
+  }
 }
 
 inline absl::StatusOr<std::optional<MulticastArena>> MulticastArena::New(
     std::span<const Device> devices, std::size_t size) {
-  if (devices.empty()) {
+  if (devices.size() < 2) {
     return std::optional<MulticastArena>(std::nullopt);
   }
   for (const Device& device : devices) {
@@ -202,96 +173,50 @@ inline absl::StatusOr<std::optional<MulticastArena>> MulticastArena::New(
                                 CU_MULTICAST_GRANULARITY_RECOMMENDED),
       "cuMulticastGetGranularity"));
   const std::size_t granularity = std::max(dev_gran, mc_gran);
-  const std::size_t mapped_bytes = internal::RoundUpTo(size, granularity);
+  OPENINFER_ASSIGN_OR_RETURN(const std::size_t mapped_bytes,
+                             internal::RoundUpTo(size, granularity));
   mc_prop.size = mapped_bytes;
 
+  auto state = std::make_unique<State>(mapped_bytes);
+  state->phys_handles.reserve(devices.size());
+  state->bound_devices.reserve(devices.size());
+  state->local_vas.reserve(devices.size());
   CUmemGenericAllocationHandle mc_handle = 0;
   OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
       cuMulticastCreate(&mc_handle, &mc_prop), "cuMulticastCreate"));
-  absl::Status add_result = absl::OkStatus();
+  state->mc_handle = mc_handle;
   for (const Device& device : devices) {
     OPENINFER_RETURN_IF_ERROR(device.SetCurrent());
-    add_result =
+    OPENINFER_RETURN_IF_ERROR(
         internal::CuStatus(cuMulticastAddDevice(mc_handle, device.ordinal()),
-                           "cuMulticastAddDevice");
-    if (!add_result.ok()) {
-      const absl::Status release =
-          internal::CuStatus(cuMemRelease(mc_handle), "cuMemRelease");
-      if (!release.ok()) {
-        LOG(ERROR) << release;
-      }
-      return add_result;
-    }
+                           "cuMulticastAddDevice"));
   }
 
-  // Per-device physical allocation and local (read-side) mapping, bound
-  // into the team object at offset zero.
-  std::vector<CUmemGenericAllocationHandle> phys_handles;
-  std::vector<CUdeviceptr> local_vas;
-  phys_handles.reserve(devices.size());
-  local_vas.reserve(devices.size());
   for (const Device& device : devices) {
     OPENINFER_RETURN_IF_ERROR(device.SetCurrent());
     prop.location.id = device.ordinal();
     CUmemGenericAllocationHandle phys = 0;
     OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
         cuMemCreate(&phys, mapped_bytes, &prop, 0), "cuMemCreate"));
-    absl::Status bind = internal::CuStatus(
+    state->phys_handles.push_back(phys);
+    OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
         cuMulticastBindMem(mc_handle, 0, phys, 0, mapped_bytes, 0),
-        "cuMulticastBindMem");
-    if (!bind.ok()) {
-      const absl::Status release =
-          internal::CuStatus(cuMemRelease(phys), "cuMemRelease");
-      if (!release.ok()) {
-        LOG(ERROR) << release;
-      }
-      return bind;
-    }
+        "cuMulticastBindMem"));
+    state->bound_devices.push_back(device.ordinal());
+
     CUdeviceptr va = 0;
     OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
         cuMemAddressReserve(&va, mapped_bytes, granularity, 0, 0),
         "cuMemAddressReserve"));
-    absl::Status map =
-        internal::CuStatus(cuMemMap(va, mapped_bytes, 0, phys, 0), "cuMemMap");
-    if (!map.ok()) {
-      const absl::Status free = internal::CuStatus(
-          cuMemAddressFree(va, mapped_bytes), "cuMemAddressFree");
-      if (!free.ok()) {
-        LOG(ERROR) << free;
-      }
-      const absl::Status release =
-          internal::CuStatus(cuMemRelease(phys), "cuMemRelease");
-      if (!release.ok()) {
-        LOG(ERROR) << release;
-      }
-      return map;
-    }
+    state->local_vas.push_back(va);
+    OPENINFER_RETURN_IF_ERROR(
+        internal::CuStatus(cuMemMap(va, mapped_bytes, 0, phys, 0), "cuMemMap"));
+    ++state->local_mapped;
     CUmemAccessDesc desc = {};
-    desc.location.type = CU_MEM_LOCATION_TYPE_DEVICE;
-    desc.location.id = device.ordinal();
+    desc.location = prop.location;
     desc.flags = CU_MEM_ACCESS_FLAGS_PROT_READWRITE;
-    absl::Status access = internal::CuStatus(
-        cuMemSetAccess(va, mapped_bytes, &desc, 1), "cuMemSetAccess");
-    if (!access.ok()) {
-      const absl::Status unmap =
-          internal::CuStatus(cuMemUnmap(va, mapped_bytes), "cuMemUnmap");
-      if (!unmap.ok()) {
-        LOG(ERROR) << unmap;
-      }
-      const absl::Status free = internal::CuStatus(
-          cuMemAddressFree(va, mapped_bytes), "cuMemAddressFree");
-      if (!free.ok()) {
-        LOG(ERROR) << free;
-      }
-      const absl::Status release =
-          internal::CuStatus(cuMemRelease(phys), "cuMemRelease");
-      if (!release.ok()) {
-        LOG(ERROR) << release;
-      }
-      return access;
-    }
-    phys_handles.push_back(phys);
-    local_vas.push_back(va);
+    OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
+        cuMemSetAccess(va, mapped_bytes, &desc, 1), "cuMemSetAccess"));
   }
 
   // The multicast virtual address: multimem.st stores to this address
@@ -300,8 +225,10 @@ inline absl::StatusOr<std::optional<MulticastArena>> MulticastArena::New(
   OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
       cuMemAddressReserve(&mc_va, mapped_bytes, granularity, 0, 0),
       "cuMemAddressReserve"));
+  state->mc_va = mc_va;
   OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
       cuMemMap(mc_va, mapped_bytes, 0, mc_handle, 0), "cuMemMap"));
+  state->mc_mapped = true;
   for (const Device& device : devices) {
     OPENINFER_RETURN_IF_ERROR(device.SetCurrent());
     CUmemAccessDesc desc = {};
@@ -312,9 +239,7 @@ inline absl::StatusOr<std::optional<MulticastArena>> MulticastArena::New(
         cuMemSetAccess(mc_va, mapped_bytes, &desc, 1), "cuMemSetAccess"));
   }
 
-  return std::optional<MulticastArena>(
-      MulticastArena(mc_va, std::move(local_vas), mapped_bytes, mc_handle,
-                     std::move(phys_handles)));
+  return std::optional<MulticastArena>(MulticastArena(std::move(state)));
 }
 
 }  // namespace openinfer::cuda

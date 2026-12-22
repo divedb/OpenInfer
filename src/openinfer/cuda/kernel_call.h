@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -27,8 +28,9 @@ namespace openinfer::cuda {
 /// address of their device pointer. The argument must outlive the
 /// asynchronous launch.
 template <typename T>
-[[nodiscard]] void* KernelParam(T& value) {
-  return std::addressof(value);
+[[nodiscard]] void* KernelParam(const T& value) {
+  // The driver reads the argument through its unqualified void* API.
+  return const_cast<T*>(std::addressof(value));
 }
 
 template <typename T>
@@ -47,7 +49,7 @@ template <typename T>
 }
 
 template <typename T>
-[[nodiscard]] void* KernelParam(ManagedBuffer<T>& buffer) {
+[[nodiscard]] void* KernelParam(const ManagedBuffer<T>& buffer) {
   return buffer.kernel_param();
 }
 

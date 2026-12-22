@@ -29,6 +29,18 @@ enum class NvrtcArch {
 /// (`"sm_80"`, `"sm_90a"`, `"sm_100a"`).
 [[nodiscard]] std::string_view NvrtcArchName(NvrtcArch arch);
 
+/// \brief Returns the NVRTC target that runs on a device of compute
+/// capability `major.minor`.
+///
+/// Every 8.x device runs `sm_80` code; the architecture-specific `sm_90a`
+/// and `sm_100a` targets run only on 9.0 and 10.0 devices.
+///
+/// \param major The compute capability major version.
+/// \param minor The compute capability minor version.
+///
+/// \return The target, or `Unimplemented` for any other capability.
+[[nodiscard]] absl::StatusOr<NvrtcArch> NvrtcArchFor(int major, int minor);
+
 /// \brief The default NVRTC target when a builder names none.
 [[nodiscard]] constexpr NvrtcArch DefaultNvrtcArch() {
   return NvrtcArch::kSm90a;
@@ -116,6 +128,9 @@ class ProgBuilder {
   /// \param alias      The name the module function is filed under.
   [[nodiscard]] ProgBuilder&& LowerSymbol(std::string_view expression,
                                           std::string_view alias) &&;
+
+  /// \brief Returns the NVRTC option list `Compile` passes, in order.
+  [[nodiscard]] std::vector<std::string> CompileOptions() const;
 
   /// \brief Compiles the program.
   ///

@@ -3,16 +3,115 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <limits>
+#include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "openinfer/cuda/device.h"
 #include "openinfer/cuda/host_alloc.h"
+#include "openinfer/cuda/internal/size.h"
+#include "openinfer/cuda/mappable.h"
 #include "openinfer/cuda/stream.h"
 #include "test_support.h"
 
 namespace openinfer::cuda {
 namespace {
+
+constexpr std::size_t kMaxSize = std::numeric_limits<std::size_t>::max();
+constexpr std::size_t kOverflow = kMaxSize / sizeof(std::uint32_t) + 2;
+
+TEST(MemoryTest, RejectsOverflowBeforeAllocation) {
+  EXPECT_TRUE(absl::IsInvalidArgument(
+      PageLockedBuffer<std::uint32_t>::Alloc(kOverflow).status()));
+  EXPECT_TRUE(absl::IsInvalidArgument(
+      ManagedBuffer<std::uint32_t>::Alloc(kOverflow).status()));
+  EXPECT_TRUE(absl::IsInvalidArgument(
+      MappedBox<std::uint32_t>::Alloc(0, kOverflow).status()));
+  EXPECT_TRUE(
+      absl::IsInvalidArgument(internal::RoundUpTo(kMaxSize, 4096).status()));
+  EXPECT_TRUE(absl::IsInvalidArgument(internal::RoundUpTo(1, 0).status()));
+  EXPECT_EQ(internal::RoundUpTo(kMaxSize, 1).value(), kMaxSize);
+  EXPECT_EQ(internal::RoundUpTo(4097, 4096).value(), 8192);
+}
+
+TEST(MemoryTest, EmptyHostBuffersNeedNoContext) {
+  const auto pinned = PageLockedBuffer<int>::Zeroed(0);
+  ASSERT_TRUE(pinned.ok()) << pinned.status();
+  EXPECT_TRUE(pinned->data().empty());
+  const auto managed = ManagedBuffer<int>::Alloc(0);
+  ASSERT_TRUE(managed.ok()) << managed.status();
+  EXPECT_TRUE(managed->data().empty());
+}
+
+TEST(MemoryTest, StreamRejectsOverflowAndOutOfBoundsFills) {
+  OPENINFER_REQUIRE_GPU();
+  const auto device = Device::Get(0);
+  ASSERT_TRUE(device.ok()) << device.status();
+  const auto stream = device->NewStream();
+  ASSERT_TRUE(stream.ok()) << stream.status();
+  EXPECT_TRUE(absl::IsInvalidArgument(
+      stream->Calloc<std::uint32_t>(kOverflow).status()));
+  EXPECT_TRUE(absl::IsInvalidArgument(
+      stream->CallocDevice<std::uint32_t>(kOverflow).status()));
+  EXPECT_TRUE(absl::IsInvalidArgument(
+      stream->CallocMapped<std::uint32_t>(kOverflow).status()));
+  auto box = stream->Calloc<std::uint32_t>(2);
+  ASSERT_TRUE(box.ok()) << box.status();
+  EXPECT_TRUE(
+      absl::IsInvalidArgument(stream->Memset(*box, 1, kMaxSize, 1).status()));
+  EXPECT_TRUE(
+      absl::IsInvalidArgument(stream->Memset(*box, kMaxSize, 1, 1).status()));
+  EXPECT_EQ(stream->Memset(*box, 2, 0, 1).value(), 0);
+}
+
+TEST(MemoryTest, PoolAllocationKeepsStreamAliveAndRestoresCurrentContext) {
+  OPENINFER_REQUIRE_GPU();
+  const auto device = Device::Get(0);
+  ASSERT_TRUE(device.ok()) << device.status();
+  std::optional<DevBox<int>> allocation;
+  CUstream raw = nullptr;
+  {
+    const auto stream = device->NewStream();
+    ASSERT_TRUE(stream.ok()) << stream.status();
+    raw = stream->handle();
+    auto box = stream->Calloc<int>(16);
+    ASSERT_TRUE(box.ok()) << box.status();
+    allocation.emplace(*std::move(box));
+  }
+  unsigned int flags = 0;
+  ASSERT_EQ(cuStreamGetFlags(raw, &flags), CUDA_SUCCESS);
+  ASSERT_EQ(cuMemsetD8Async(allocation->device_ptr(), 1, sizeof(int), raw),
+            CUDA_SUCCESS);
+  ASSERT_EQ(cuCtxSetCurrent(nullptr), CUDA_SUCCESS);
+  allocation.reset();
+  CUcontext current = nullptr;
+  ASSERT_EQ(cuCtxGetCurrent(&current), CUDA_SUCCESS);
+  EXPECT_EQ(current, nullptr);
+  EXPECT_TRUE(device->Sync().ok());
+}
+
+TEST(MemoryTest, DroppingABoxRightAfterAsyncWorkIsSafe) {
+  OPENINFER_REQUIRE_GPU();
+
+  // The free is queued behind the box's pending fill on its allocating
+  // stream; freeing on an unrelated stream would let the pool reuse the
+  // memory under the running memset. A large box keeps the fill in flight.
+  for (int iteration = 0; iteration < 20; ++iteration) {
+    const absl::StatusOr<Device> device = Device::Get(0);
+    ASSERT_TRUE(device.ok()) << device.status();
+    const absl::StatusOr<Stream> stream = device->NewStream();
+    ASSERT_TRUE(stream.ok()) << stream.status();
+    {
+      const absl::StatusOr<DevBox<std::uint8_t>> box =
+          stream->Calloc<std::uint8_t>(std::size_t{256} << 20);
+      ASSERT_TRUE(box.ok()) << box.status();
+    }
+    ASSERT_TRUE(stream->Sync().ok()) << "iteration " << iteration;
+    ASSERT_TRUE(device->Sync().ok()) << "iteration " << iteration;
+  }
+}
 
 TEST(MemoryTest, AllocFromSliceRoundTrips) {
   OPENINFER_REQUIRE_GPU();

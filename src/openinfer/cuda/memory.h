@@ -15,6 +15,7 @@
 #include "openinfer/base/status_macros.h"
 #include "openinfer/cuda/internal/context.h"
 #include "openinfer/cuda/internal/error.h"
+#include "openinfer/cuda/internal/size.h"
 #include "openinfer/cuda/stream.h"
 
 namespace openinfer::cuda {
@@ -31,9 +32,9 @@ class DevSlice;
 /// `WithBacking(..., sync_backed)` — plain allocations are peer-mappable on
 /// hosts where pool memory is not, at the cost of synchronous alloc/free.
 ///
-/// The box keeps its context alive; dropping it frees the memory. Pool
-/// frees are issued on a fresh stream of the context, so a dropped box
-/// frees without waiting for any particular stream.
+/// Pool frees are queued on the allocating stream, which the box keeps alive.
+/// Before destroying a box used on other streams, synchronize those streams
+/// or make the allocating stream wait on their completion events.
 ///
 /// Thread safety: const access only; the destructor must not race any
 /// other use.
@@ -100,18 +101,18 @@ class DevBox {
 
  private:
   DevBox(CUdeviceptr dptr, std::size_t len, bool sync_backed,
-         std::shared_ptr<internal::Context> context)
+         std::shared_ptr<internal::StreamState> stream)
       : dptr_(dptr),
         len_(len),
         sync_backed_(sync_backed),
-        context_(std::move(context)) {}
+        stream_(std::move(stream)) {}
 
   void Free();
 
   CUdeviceptr dptr_ = 0;
   std::size_t len_ = 0;
   bool sync_backed_ = false;
-  std::shared_ptr<internal::Context> context_;
+  std::shared_ptr<internal::StreamState> stream_;
 };
 
 /// \brief A non-owning view of device memory starting at a device pointer.
@@ -181,15 +182,15 @@ absl::StatusOr<DevBox<T>> DevBox<T>::WithBacking(const Stream& stream,
                                                  std::size_t bytes,
                                                  bool sync_backed) {
   CUdeviceptr dptr = 0;
+  OPENINFER_RETURN_IF_ERROR(stream.context()->SetCurrent());
   if (sync_backed) {
-    OPENINFER_RETURN_IF_ERROR(stream.context()->SetCurrent());
     OPENINFER_RETURN_IF_ERROR(
         internal::CuStatus(cuMemAlloc_v2(&dptr, bytes), "cuMemAlloc"));
   } else {
     OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
         cuMemAllocAsync(&dptr, bytes, stream.handle()), "cuMemAllocAsync"));
   }
-  return DevBox<T>(dptr, bytes / sizeof(T), sync_backed, stream.context());
+  return DevBox<T>(dptr, bytes / sizeof(T), sync_backed, stream.state_);
 }
 
 template <typename T>
@@ -197,7 +198,7 @@ DevBox<T>::DevBox(DevBox&& other) noexcept
     : dptr_(std::exchange(other.dptr_, 0)),
       len_(std::exchange(other.len_, 0)),
       sync_backed_(std::exchange(other.sync_backed_, false)),
-      context_(std::move(other.context_)) {}
+      stream_(std::move(other.stream_)) {}
 
 template <typename T>
 DevBox<T>& DevBox<T>::operator=(DevBox&& other) noexcept {
@@ -206,7 +207,7 @@ DevBox<T>& DevBox<T>::operator=(DevBox&& other) noexcept {
     dptr_ = std::exchange(other.dptr_, 0);
     len_ = std::exchange(other.len_, 0);
     sync_backed_ = std::exchange(other.sync_backed_, false);
-    context_ = std::move(other.context_);
+    stream_ = std::move(other.stream_);
   }
   return *this;
 }
@@ -218,25 +219,17 @@ DevBox<T>::~DevBox() {
 
 template <typename T>
 void DevBox<T>::Free() {
-  if (dptr_ == 0 || context_ == nullptr) {
+  if (dptr_ == 0 || stream_ == nullptr) {
     return;
   }
-  // Free on a fresh stream of the context: the free is ordered on a
-  // stream with no other work, so the pool reclaims the allocation as
-  // soon as possible without synchronising the caller.
-  const absl::Status current = context_->SetCurrent();
+  auto current = ScopedContext::Push(stream_->context);
   if (!current.ok()) {
-    LOG(ERROR) << current;
-    return;
-  }
-  absl::StatusOr<Stream> stream = Stream::New(context_);
-  if (!stream.ok()) {
-    LOG(ERROR) << stream.status();
+    LOG(ERROR) << current.status();
     return;
   }
   const absl::Status free =
       sync_backed_ ? internal::CuStatus(cuMemFree_v2(dptr_), "cuMemFree")
-                   : internal::CuStatus(cuMemFreeAsync(dptr_, stream->handle()),
+                   : internal::CuStatus(cuMemFreeAsync(dptr_, stream_->stream),
                                         "cuMemFreeAsync");
   if (!free.ok()) {
     LOG(ERROR) << free;
@@ -318,21 +311,25 @@ absl::StatusOr<DevBox<T>> Stream::AllocFromSlice(
 
 template <typename T>
 absl::StatusOr<DevBox<T>> Stream::Calloc(std::size_t count) const {
-  OPENINFER_ASSIGN_OR_RETURN(
-      DevBox<T> box, DevBox<T>::WithBacking(*this, sizeof(T) * count, false));
-  OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
-      cuMemsetD8Async(box.device_ptr(), 0, sizeof(T) * count, handle()),
-      "cuMemsetD8Async"));
+  OPENINFER_ASSIGN_OR_RETURN(const std::size_t bytes,
+                             internal::CheckedBytes<T>(count));
+  OPENINFER_ASSIGN_OR_RETURN(DevBox<T> box,
+                             DevBox<T>::WithBacking(*this, bytes, false));
+  OPENINFER_RETURN_IF_ERROR(
+      internal::CuStatus(cuMemsetD8Async(box.device_ptr(), 0, bytes, handle()),
+                         "cuMemsetD8Async"));
   return box;
 }
 
 template <typename T>
 absl::StatusOr<DevBox<T>> Stream::CallocDevice(std::size_t count) const {
-  OPENINFER_ASSIGN_OR_RETURN(
-      DevBox<T> box, DevBox<T>::WithBacking(*this, sizeof(T) * count, true));
-  OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
-      cuMemsetD8Async(box.device_ptr(), 0, sizeof(T) * count, handle()),
-      "cuMemsetD8Async"));
+  OPENINFER_ASSIGN_OR_RETURN(const std::size_t bytes,
+                             internal::CheckedBytes<T>(count));
+  OPENINFER_ASSIGN_OR_RETURN(DevBox<T> box,
+                             DevBox<T>::WithBacking(*this, bytes, true));
+  OPENINFER_RETURN_IF_ERROR(
+      internal::CuStatus(cuMemsetD8Async(box.device_ptr(), 0, bytes, handle()),
+                         "cuMemsetD8Async"));
   return box;
 }
 

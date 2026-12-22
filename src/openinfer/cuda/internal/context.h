@@ -3,10 +3,13 @@
 
 #include <cuda.h>
 
+#include <memory>
 #include <utility>
 
 #include "absl/status/status.h"
+#include "absl/status/statusor.h"
 #include "openinfer/base/logging.h"
+#include "openinfer/base/status_macros.h"
 #include "openinfer/cuda/internal/error.h"
 
 namespace openinfer::cuda::internal {
@@ -57,5 +60,46 @@ class Context {
 };
 
 }  // namespace openinfer::cuda::internal
+
+namespace openinfer::cuda {
+
+/// \brief Restores the previous current context on scope exit.
+/// Destroy guards in reverse push order on the thread that pushed them.
+class ScopedContext {
+ public:
+  [[nodiscard]] static absl::StatusOr<ScopedContext> Push(
+      std::shared_ptr<internal::Context> context) {
+    if (!context) {
+      return absl::InvalidArgumentError("Missing CUDA context");
+    }
+    OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
+        cuCtxPushCurrent(context->handle()), "cuCtxPushCurrent"));
+    return ScopedContext(std::move(context));
+  }
+
+  ScopedContext(const ScopedContext&) = delete;
+  ScopedContext& operator=(const ScopedContext&) = delete;
+  ScopedContext(ScopedContext&&) noexcept = default;
+  ScopedContext& operator=(ScopedContext&&) = delete;
+
+  ~ScopedContext() {
+    if (context_) {
+      CUcontext popped = nullptr;
+      const auto status =
+          internal::CuStatus(cuCtxPopCurrent(&popped), "cuCtxPopCurrent");
+      if (!status.ok()) {
+        LOG(ERROR) << status;
+      }
+    }
+  }
+
+ private:
+  explicit ScopedContext(std::shared_ptr<internal::Context> context)
+      : context_(std::move(context)) {}
+
+  std::shared_ptr<internal::Context> context_;
+};
+
+}  // namespace openinfer::cuda
 
 #endif  // OPENINFER_CUDA_INTERNAL_CONTEXT_H_

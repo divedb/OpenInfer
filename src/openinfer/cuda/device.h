@@ -117,6 +117,15 @@ class Device {
   /// \brief Makes the device's context current on the calling thread.
   [[nodiscard]] absl::Status SetCurrent() const;
 
+  /// \brief Makes this device current until the returned guard is destroyed.
+  [[nodiscard]] absl::StatusOr<ScopedContext> PushContext() const {
+    return ScopedContext::Push(context_);
+  }
+
+  /// \brief Returns the scope of hardware ordering for GPUDirect RDMA writes.
+  [[nodiscard]] absl::StatusOr<CUGPUDirectRDMAWritesOrdering>
+  GpuDirectRdmaWritesOrdering() const;
+
   /// \brief Loads a compiled program in the device's context.
   ///
   /// Every function of the module is loaded eagerly; symbols that the

@@ -41,16 +41,41 @@ concept BoxLike = requires(const B b) {
 template <typename B, typename T>
 concept BoxOf = BoxLike<B> && std::same_as<typename B::value_type, T>;
 
+namespace internal {
+
+// Pool allocations retain the stream so their frees follow queued work.
+struct StreamState {
+  explicit StreamState(std::shared_ptr<Context> owner)
+      : context(std::move(owner)) {}
+  StreamState(const StreamState&) = delete;
+  StreamState& operator=(const StreamState&) = delete;
+
+  ~StreamState() {
+    if (stream != nullptr) {
+      const auto status = CuStatus(cuStreamDestroy(stream), "cuStreamDestroy");
+      if (!status.ok()) {
+        LOG(ERROR) << status;
+      }
+    }
+  }
+
+  std::shared_ptr<Context> context;
+  CUstream stream = nullptr;
+};
+
+}  // namespace internal
+
 /// \brief A CUDA stream with its owning context.
 ///
-/// All work-issuing methods enqueue asynchronously; `Sync` is the blocking
+/// All work-issuing methods bind the stream's context to the calling thread
+/// first, so a stream of any device can be used without a prior
+/// `Device::SetCurrent`, and enqueue asynchronously; `Sync` is the blocking
 /// escape hatch. Memory helpers that return a `DevBox` or `MappedBox` are
 /// declared here and defined in `openinfer/cuda/memory.h` and
 /// `openinfer/cuda/mappable.h`; include those headers to use them.
 ///
-/// Thread safety: a stream may be used from any thread that holds the
-/// current context, but work ordering is only guaranteed for operations
-/// issued in program order.
+/// Thread safety: a stream may be used from any thread, but work ordering
+/// is only guaranteed for operations issued in program order.
 class Stream {
  public:
   /// \brief Creates a non-blocking stream in the given context.
@@ -66,16 +91,18 @@ class Stream {
   Stream& operator=(const Stream&) = delete;
 
   /// \brief Takes over the stream handle; `other` is left empty.
-  Stream(Stream&& other) noexcept;
-  Stream& operator=(Stream&& other) noexcept;
-  ~Stream();
+  Stream(Stream&& other) noexcept = default;
+  Stream& operator=(Stream&& other) noexcept = default;
+  ~Stream() = default;
 
   /// \brief Returns the raw stream handle.
-  [[nodiscard]] CUstream handle() const { return stream_; }
+  [[nodiscard]] CUstream handle() const {
+    return state_ ? state_->stream : nullptr;
+  }
 
   /// \brief Returns the context this stream was created in.
   [[nodiscard]] const std::shared_ptr<internal::Context>& context() const {
-    return context_;
+    return state_->context;
   }
 
   /// \brief Waits for all outstanding work on the stream.
@@ -99,9 +126,9 @@ class Stream {
 
   /// \brief Begins capturing work issued to this stream.
   ///
-  /// Uses thread-local capture mode so independent captures on other
-  /// streams of the same thread do not interfere.
-  [[nodiscard]] absl::Status BeginCapture() const;
+  /// Defaults to thread-local capture, with global and relaxed modes available.
+  [[nodiscard]] absl::Status BeginCapture(
+      CUstreamCaptureMode mode = CU_STREAM_CAPTURE_MODE_THREAD_LOCAL) const;
 
   /// \brief Ends a capture started with `BeginCapture`.
   ///
@@ -165,8 +192,8 @@ class Stream {
       const B& dst, std::span<const T> src,
       std::optional<std::size_t> offset = std::nullopt) const;
 
-  /// \brief Fills `count` bytes of `value` at `dst` starting at `start`
-  /// elements.
+  /// \brief Fills `count` elements with the byte pattern `value` at `dst`
+  /// starting at `start` elements.
   template <typename T>
   [[nodiscard]] absl::StatusOr<std::size_t> Memset(DevBox<T>& dst,
                                                    std::size_t start,
@@ -204,100 +231,79 @@ class Stream {
                                     std::optional<std::size_t> limit) const;
 
  private:
-  explicit Stream(CUstream stream, std::shared_ptr<internal::Context> context)
-      : stream_(stream), context_(std::move(context)) {}
+  template <typename T>
+  friend class DevBox;
+  explicit Stream(std::shared_ptr<internal::StreamState> state)
+      : state_(std::move(state)) {}
 
-  void Destroy();
-
-  CUstream stream_ = nullptr;
-  std::shared_ptr<internal::Context> context_;
+  std::shared_ptr<internal::StreamState> state_;
 };
 
-inline Stream::Stream(Stream&& other) noexcept
-    : stream_(std::exchange(other.stream_, nullptr)),
-      context_(std::move(other.context_)) {}
-
-inline Stream& Stream::operator=(Stream&& other) noexcept {
-  if (this != &other) {
-    Destroy();
-    stream_ = std::exchange(other.stream_, nullptr);
-    context_ = std::move(other.context_);
-  }
-  return *this;
-}
-
-inline Stream::~Stream() { Destroy(); }
-
-inline void Stream::Destroy() {
-  // Destroying a stream with outstanding work returns immediately; the
-  // driver releases the stream's resources once the work completes.
-  if (stream_ != nullptr) {
-    const absl::Status destroy =
-        internal::CuStatus(cuStreamDestroy(stream_), "cuStreamDestroy");
-    if (!destroy.ok()) {
-      LOG(ERROR) << destroy;
-    }
-    stream_ = nullptr;
-  }
-}
-
 inline absl::Status Stream::Sync() const {
-  return internal::CuStatus(cuStreamSynchronize(stream_),
+  return internal::CuStatus(cuStreamSynchronize(handle()),
                             "cuStreamSynchronize");
 }
 
 inline absl::StatusOr<Stream> Stream::New(
     std::shared_ptr<internal::Context> context) {
-  CUstream stream = nullptr;
-  OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
-      cuStreamCreate(&stream, CU_STREAM_NON_BLOCKING), "cuStreamCreate"));
-  return Stream(stream, std::move(context));
+  if (!context) {
+    return absl::InvalidArgumentError("Missing CUDA context");
+  }
+  OPENINFER_RETURN_IF_ERROR(context->SetCurrent());
+  auto state = std::make_shared<internal::StreamState>(std::move(context));
+  OPENINFER_RETURN_IF_ERROR(
+      internal::CuStatus(cuStreamCreate(&state->stream, CU_STREAM_NON_BLOCKING),
+                         "cuStreamCreate"));
+  return Stream(std::move(state));
 }
 
 inline absl::StatusOr<bool> Stream::IsCapturing() const {
   CUstreamCaptureStatus status = CU_STREAM_CAPTURE_STATUS_NONE;
   absl::Status result = internal::CuStatus(
-      cuStreamIsCapturing(stream_, &status), "cuStreamIsCapturing");
+      cuStreamIsCapturing(handle(), &status), "cuStreamIsCapturing");
   if (!result.ok()) {
     return result;
   }
   return status == CU_STREAM_CAPTURE_STATUS_ACTIVE;
 }
 
-inline absl::Status Stream::BeginCapture() const {
+inline absl::Status Stream::BeginCapture(CUstreamCaptureMode mode) const {
   OPENINFER_RETURN_IF_ERROR(context()->SetCurrent());
-  return internal::CuStatus(
-      cuStreamBeginCapture_v2(stream_, CU_STREAM_CAPTURE_MODE_THREAD_LOCAL),
-      "cuStreamBeginCapture");
+  return internal::CuStatus(cuStreamBeginCapture_v2(handle(), mode),
+                            "cuStreamBeginCapture");
 }
 
 inline absl::Status Stream::LoadHostSlice(
     CUdeviceptr dst, std::span<const std::uint8_t> data) const {
+  OPENINFER_RETURN_IF_ERROR(context()->SetCurrent());
   return internal::CuStatus(
-      cuMemcpyHtoDAsync_v2(dst, data.data(), data.size(), stream_),
+      cuMemcpyHtoDAsync_v2(dst, data.data(), data.size(), handle()),
       "cuMemcpyHtoDAsync_v2");
 }
 
 inline absl::StatusOr<std::size_t> Stream::Memzero(CUdeviceptr dptr,
                                                    std::size_t count) const {
+  OPENINFER_RETURN_IF_ERROR(context()->SetCurrent());
   OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
-      cuMemsetD8Async(dptr, 0, count, stream_), "cuMemsetD8Async"));
+      cuMemsetD8Async(dptr, 0, count, handle()), "cuMemsetD8Async"));
   return count;
 }
 
 inline absl::StatusOr<std::size_t> Stream::MemsetD16(CUdeviceptr dptr,
                                                      std::uint16_t value,
                                                      std::size_t count) const {
+  OPENINFER_RETURN_IF_ERROR(context()->SetCurrent());
   OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
-      cuMemsetD16Async(dptr, value, count, stream_), "cuMemsetD16Async"));
+      cuMemsetD16Async(dptr, value, count, handle()), "cuMemsetD16Async"));
   return count;
 }
 
 template <typename T>
 absl::StatusOr<std::size_t> Stream::Memread(CUdeviceptr dptr,
                                             std::span<T> dst) const {
+  OPENINFER_RETURN_IF_ERROR(context()->SetCurrent());
   OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
-      cuMemcpyDtoHAsync_v2(dst.data(), dptr, dst.size_bytes(), stream_),
+      cuMemcpyDtoHAsync_v2(dst.data(), dptr, dst.size_bytes(), handle()),
       "cuMemcpyDtoHAsync_v2"));
   return dst.size();
 }
@@ -305,8 +311,9 @@ absl::StatusOr<std::size_t> Stream::Memread(CUdeviceptr dptr,
 template <typename T>
 absl::StatusOr<std::size_t> Stream::Memwrite(CUdeviceptr dptr,
                                              std::span<const T> src) const {
+  OPENINFER_RETURN_IF_ERROR(context()->SetCurrent());
   OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
-      cuMemcpyHtoDAsync_v2(dptr, src.data(), src.size_bytes(), stream_),
+      cuMemcpyHtoDAsync_v2(dptr, src.data(), src.size_bytes(), handle()),
       "cuMemcpyHtoDAsync_v2"));
   return src.size();
 }
@@ -318,10 +325,14 @@ absl::StatusOr<std::size_t> Stream::Write(
   const std::size_t element_offset = offset.value_or(0);
   const std::size_t count = std::min(
       dst.len() < element_offset ? 0 : dst.len() - element_offset, src.size());
+  if (count == 0) {
+    return 0;
+  }
+  OPENINFER_RETURN_IF_ERROR(context()->SetCurrent());
   const CUdeviceptr dst_ptr =
       dst.device_ptr() + static_cast<CUdeviceptr>(element_offset * sizeof(T));
   OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
-      cuMemcpyHtoDAsync_v2(dst_ptr, src.data(), count * sizeof(T), stream_),
+      cuMemcpyHtoDAsync_v2(dst_ptr, src.data(), count * sizeof(T), handle()),
       "cuMemcpyHtoDAsync_v2"));
   return count;
 }
@@ -330,10 +341,17 @@ template <typename T>
 absl::StatusOr<std::size_t> Stream::Memset(DevBox<T>& dst, std::size_t start,
                                            std::size_t count,
                                            std::uint8_t value) const {
+  if (start > dst.len() || count > dst.len() - start) {
+    return absl::InvalidArgumentError("Memset range exceeds device buffer");
+  }
+  if (count == 0) {
+    return 0;
+  }
+  OPENINFER_RETURN_IF_ERROR(context()->SetCurrent());
   const CUdeviceptr dst_ptr =
       dst.device_ptr() + static_cast<CUdeviceptr>(start * sizeof(T));
   OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
-      cuMemsetD8Async(dst_ptr, value, count * sizeof(T), stream_),
+      cuMemsetD8Async(dst_ptr, value, count * sizeof(T), handle()),
       "cuMemsetD8Async"));
   return count;
 }
@@ -345,7 +363,7 @@ absl::Status Stream::Memcpy(const S& src, const D& dst,
   OPENINFER_RETURN_IF_ERROR(context()->SetCurrent());
   const std::size_t count = std::min(limit.value_or(src.len()), src.len());
   return internal::CuStatus(cuMemcpyAsync(dst.device_ptr(), src.device_ptr(),
-                                          count * sizeof(T), stream_),
+                                          count * sizeof(T), handle()),
                             "cuMemcpyAsync");
 }
 

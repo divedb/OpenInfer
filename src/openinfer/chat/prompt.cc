@@ -1,6 +1,7 @@
 #include "openinfer/chat/prompt.h"
 
 #include <cstdint>
+#include <limits>
 #include <set>
 #include <string>
 #include <type_traits>
@@ -58,32 +59,16 @@ std::optional<std::string> JsonString(const Json& value) {
   return std::nullopt;
 }
 
-/// \brief A `usize`: an unsigned integer only.
-std::optional<std::size_t> JsonUsize(const Json& value) {
-  if (value.is_number_unsigned()) {
-    return static_cast<std::size_t>(value.get<std::uint64_t>());
-  }
-  return std::nullopt;
-}
-
-/// \brief A `u32`: an unsigned integer within range.
-std::optional<std::uint32_t> JsonU32(const Json& value) {
+template <typename UInt>
+std::optional<UInt> JsonUnsigned(const Json& value) {
   if (!value.is_number_unsigned()) {
     return std::nullopt;
   }
-  const std::uint64_t raw = value.get<std::uint64_t>();
-  if (raw > std::uint64_t{0xFFFFFFFF}) {
+  const auto raw = value.get<std::uint64_t>();
+  if (raw > std::numeric_limits<UInt>::max()) {
     return std::nullopt;
   }
-  return static_cast<std::uint32_t>(raw);
-}
-
-/// \brief A `u64`: an unsigned integer.
-std::optional<std::uint64_t> JsonU64(const Json& value) {
-  if (value.is_number_unsigned()) {
-    return value.get<std::uint64_t>();
-  }
-  return std::nullopt;
+  return static_cast<UInt>(raw);
 }
 
 /// \brief An `f32`: any JSON number, rounded like serde's `as f32` cast.
@@ -346,13 +331,21 @@ absl::Status ParseFloatControls(const Json& object, Prompt& out) {
 
 absl::Status ParseControls(const Json& object, Prompt& out) {
   OPENINFER_RETURN_IF_ERROR(
-      ReadControl(object, "stream", out.stream, JsonBool));
+      ReadControl(object, "request_id", out.request_id, JsonString));
   OPENINFER_RETURN_IF_ERROR(
-      ReadControl(object, "max_tokens", out.max_tokens, JsonUsize));
+      ReadControl(object, "prefill_host", out.prefill_host, JsonString));
+  OPENINFER_RETURN_IF_ERROR(ReadControl(
+      object, "prefill_port", out.prefill_port, JsonUnsigned<std::uint16_t>));
+  OPENINFER_RETURN_IF_ERROR(
+      ReadControl(object, "stream", out.stream, JsonBool));
+  OPENINFER_RETURN_IF_ERROR(ReadControl(object, "max_tokens", out.max_tokens,
+                                        JsonUnsigned<std::size_t>));
   OPENINFER_RETURN_IF_ERROR(
       ReadControl(object, "ignore_eos", out.ignore_eos, JsonBool));
-  OPENINFER_RETURN_IF_ERROR(ReadControl(object, "top_k", out.top_k, JsonU32));
-  OPENINFER_RETURN_IF_ERROR(ReadControl(object, "seed", out.seed, JsonU64));
+  OPENINFER_RETURN_IF_ERROR(
+      ReadControl(object, "top_k", out.top_k, JsonUnsigned<std::uint32_t>));
+  OPENINFER_RETURN_IF_ERROR(
+      ReadControl(object, "seed", out.seed, JsonUnsigned<std::uint64_t>));
   return ParseFloatControls(object, out);
 }
 
@@ -407,6 +400,21 @@ std::string PromptTokenizeError::DebugString() const {
       return absl::StrCat("Processing(\"", message_, "\")");
   }
   return {};
+}
+
+absl::Status Prompt::ValidateDisaggregation() const {
+  if (prefill_host.has_value() != prefill_port.has_value()) {
+    return absl::InvalidArgumentError(
+        "prefill_host and prefill_port must be provided together");
+  }
+  if (prefill_host && (!request_id || request_id->empty())) {
+    return absl::InvalidArgumentError(
+        "prefill fields require non-empty request_id");
+  }
+  if (prefill_host && prefill_host->empty()) {
+    return absl::InvalidArgumentError("prefill_host must not be empty");
+  }
+  return absl::OkStatus();
 }
 
 absl::StatusOr<Prompt> Prompt::Parse(

@@ -112,4 +112,58 @@ absl::StatusOr<std::size_t> FakeExecutor::Forward(
                           prev_result);
 }
 
+absl::StatusOr<std::vector<KvCacheArena>> FakeExecutor::CacheArenas() const {
+  if (!options_.cache) {
+    return ModelExecutor::CacheArenas();
+  }
+  return options_.cache->arenas;
+}
+
+absl::Status FakeExecutor::SynchronizeCacheWrites() const {
+  if (!options_.cache) {
+    return ModelExecutor::SynchronizeCacheWrites();
+  }
+  // A fake prefill always samples exactly once before export.
+  std::ranges::fill(options_.cache->bytes, 1);
+  return absl::OkStatus();
+}
+
+absl::Status FakeExecutor::ValidateCacheImportVisibility() const {
+  if (!options_.cache) {
+    return ModelExecutor::ValidateCacheImportVisibility();
+  }
+  return absl::OkStatus();
+}
+
+absl::Status FakeExecutor::InstallCacheState(std::uint16_t slot,
+                                             std::span<const std::size_t> pages,
+                                             bool state) {
+  if (!options_.cache || slot >= options_.cache->slots || pages.empty()) {
+    return absl::InvalidArgumentError("missing fake reservation");
+  }
+  for (const auto& rank : options_.cache->arenas) {
+    if (rank.page_bytes) {
+      for (auto page : pages) {
+        auto address = rank.PageAddress(page);
+        if (!address || options_.cache->bytes[*address] != 1) {
+          return absl::DataLossError("missing fake KV page");
+        }
+      }
+    }
+    if (state && rank.state_length) {
+      const auto stride = rank.state_length / options_.cache->slots;
+      auto address = rank.StateAddress(slot, stride);
+      if (!address || options_.cache->bytes[*address] != 1 ||
+          options_.cache->bytes[*address + stride - 1] != 1) {
+        return absl::DataLossError("missing fake hybrid state");
+      }
+    }
+  }
+  if (samples_per_slot_.size() <= slot) {
+    samples_per_slot_.resize(slot + 1);
+  }
+  samples_per_slot_[slot] = 1;
+  return absl::OkStatus();
+}
+
 }  // namespace openinfer::engine::testing

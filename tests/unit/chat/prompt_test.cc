@@ -72,6 +72,33 @@ TEST(PromptParseTest, BasicPrompt) {
 }
 
 // Ported from schema.rs::test::ignore_eos_defaults_false_and_parses_true.
+TEST(PromptParseTest, DisaggregationControls) {
+  auto paired = Prompt::Parse(
+      R"({"prompt":"test","request_id":"id","prefill_host":"host","prefill_port":65535})");
+  ASSERT_TRUE(paired.ok()) << paired.status();
+  EXPECT_EQ(paired->request_id, "id");
+  EXPECT_EQ(paired->prefill_host, "host");
+  EXPECT_EQ(paired->prefill_port, 65535);
+  EXPECT_TRUE(paired->ValidateDisaggregation().ok());
+
+  auto standalone = Prompt::Parse(
+      R"({"prompt":"test","request_id":null,"prefill_host":null,"prefill_port":null})");
+  ASSERT_TRUE(standalone.ok());
+  EXPECT_FALSE(standalone->request_id);
+  EXPECT_FALSE(standalone->prefill_host);
+  EXPECT_FALSE(standalone->prefill_port);
+  EXPECT_TRUE(standalone->ValidateDisaggregation().ok());
+
+  for (const auto* field :
+       {R"("request_id":1)", R"("prefill_host":false)",
+        R"("prefill_port":"80")", R"("prefill_port":1.5)",
+        R"("prefill_port":-1)", R"("prefill_port":65536)"}) {
+    EXPECT_FALSE(
+        Prompt::Parse(absl::StrCat(R"({"prompt":"test",)", field, "}")).ok())
+        << field;
+  }
+}
+
 TEST(PromptParseTest, IgnoreEosDefaultsFalseAndParsesTrue) {
   auto defaults = Prompt::Parse(R"({"prompt":"test"})");
   ASSERT_TRUE(defaults.ok()) << defaults.status();

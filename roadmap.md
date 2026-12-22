@@ -2649,6 +2649,20 @@ The host batcher passes 47 scheduler tests and all 41 reference traces across si
 - [ ] M06-T03: Scheduler host benchmarks
 
 ### M07 — Serving (host-only)
+
+All five tasks have local host implementations. The [server checks](docs/DEVELOPING.md#host-http-server) compare 240 requests with the Rust service and replay 64 requests concurrently. Paired tests cover Qwen hybrid cache transfer, rejected destinations, disconnects and shutdown with outstanding requests. The fake transport uses same-host staging in `/dev/shm`. All 56 CTest entries passed locally in each of six host presets. The three process tests passed eight consecutive runs under Clang Debug. CI, nonfatal clang-tidy findings and the remaining §24.2 checks are pending.
+
+The [host HTTP load test](docs/DEVELOPING.md#comparing-host-http-throughput) on 2026-12-22 used GCC Release and the Rust release harness with eight IO workers, TCP_NODELAY and the same five-token response. Each number is the median requests per second over five rounds of 500 requests per client. These measurements include client overhead.
+
+| Clients | Format | OpenInfer | Rust |
+| ---: | --- | ---: | ---: |
+| 1 | JSON | 3,164 | 3,490 |
+| 1 | SSE | 3,709 | 3,603 |
+| 8 | JSON | 15,370 | 19,835 |
+| 8 | SSE | 14,844 | 18,348 |
+
+The eight-client results fall short of §10.11. Profile scheduler wakeups and HTTP writes separately before closing the milestone. The single-client SSE result does not establish per-token cost.
+
 - [ ] M07-T01: Request/response schema and SSE
 - [ ] M07-T02: HTTP inference handler on yalantinglibs
 - [ ] M07-T03: Server bootstrap, CLI, model thread, graceful shutdown
@@ -2737,7 +2751,7 @@ The host batcher passes 47 scheduler tests and all 41 reference traces across si
 | M04 | In progress | 2026-12-20 | — | Tokenizer, streaming decode, chat and prompt rules verified locally. CI and final review pending. |
 | M05 | In progress | 2026-12-21 | — | All six host tasks verified locally. CI and final review pending. |
 | M06 | In progress | 2026-12-21 | — | Host tests, trace replay and C++ benchmarks verified locally. Reference timings and final review pending. |
-| M07 | Not started | — | — | |
+| M07 | In progress | 2026-12-21 | — | All five host tasks tested locally. Concurrent throughput remains below the Rust reference. CI and final review pending. |
 | M08 | Not started | — | — | |
 | M09 | Not started | — | — | |
 | M10 | Not started | — | — | |

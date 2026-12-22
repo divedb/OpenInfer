@@ -172,11 +172,15 @@ class ReplyReceiver {
 
   /// \brief Takes the reply without waiting.
   ///
+  /// \param close_if_empty Reject late replies atomically with the last poll.
   /// \return The channel's state and the reply when delivered.
-  [[nodiscard]] Result TryRecv() {
+  [[nodiscard]] Result TryRecv(bool close_if_empty = false) {
     absl::MutexLock lock(state_->mu);
     if (state_->result.has_value()) {
       return Result{Try::kValue, std::move(*state_->result)};
+    }
+    if (close_if_empty) {
+      state_->receiver_gone = true;
     }
     if (state_->sender_gone) {
       return Result{Try::kClosed,

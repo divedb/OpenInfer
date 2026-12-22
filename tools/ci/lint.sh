@@ -9,10 +9,12 @@ echo '== clang-format (Google style, 80 cols) =='
 # shellcheck disable=SC2046
 clang-format-18 --dry-run --Werror $(git ls-files '*.cc' '*.h')
 
+bash tools/ci/check_kernel_sources.sh
+
 echo '== frozen reference =='
 status="$(git -C infire status --porcelain)"
-if [ "$status" != "?? TODO.md" ]; then
-    echo "error: infire/ must sit at the pinned fork commit with only the pre-existing TODO.md untracked; got:" >&2
+if [ -n "$status" ] && [ "$status" != "?? TODO.md" ]; then
+    echo "error: infire/ must be clean or have only the pre-existing TODO.md untracked; got:" >&2
     echo "$status" >&2
     exit 1
 fi

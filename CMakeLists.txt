@@ -16,6 +16,7 @@ include(OpeninferModules)
 include(Sanitizers)
 include(CheckLayering)
 include(ThirdParty)
+include(EmbedFiles)
 include(Cuda)
 
 if(OPENINFER_BUILD_TESTS)

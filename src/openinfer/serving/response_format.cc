@@ -26,7 +26,7 @@ bool IsOpenAIChatSse(ResponseFormat format) {
 }
 
 ResponseFormat DetectResponseFormat(std::string_view path,
-                                     std::string_view accept) {
+                                    std::string_view accept) {
   if (path.ends_with("/v1/chat/completions")) {
     return ResponseFormat::kSseOpenAIChat;
   }

@@ -1,0 +1,86 @@
+{
+  "families": [
+    {
+      "name": "sm80",
+      "entry": "sm80/entry.cu",
+      "archs": [
+        "sm_80",
+        "sm_90a"
+      ],
+      "sources": [
+        {"file": "ops/sm80/entry.cu", "name": "sm80/entry.cu"},
+        {"file": "ops/sm80/defs.cuh", "name": "sm80/defs.cuh"},
+        {"file": "ops/sm80/shared.cuh", "name": "sm80/shared.cuh"},
+        {"file": "ops/sm80/kv_cache.cuh", "name": "sm80/kv_cache.cuh"},
+        {"file": "ops/sm80/attention.cuh", "name": "sm80/attention.cuh"},
+        {"file": "ops/sm80/sample.cuh", "name": "sm80/sample.cuh"},
+        {"file": "ops/reduce.cuh", "name": "reduce.cuh"}
+      ]
+    },
+    {
+      "name": "reference",
+      "entry": "inference.cu",
+      "archs": [
+        "sm_90a",
+        "sm_100a"
+      ],
+      "sources": [
+        {"file": "ops/inference.cu", "name": "inference.cu"},
+        {"file": "arch/sm90a/ptx.cuh", "name": "ptx.cuh"},
+        {"file": "ops/reduce.cuh", "name": "reduce.cuh"},
+        {"file": "ops/experts_continuation.cuh", "name": "experts_continuation.cuh"},
+        {"file": "arch/sm90a/tensor_tiles_common.cuh", "name": "tensor_tiles_common.cuh"},
+        {"file": "arch/sm90a/barrier.cuh", "name": "barrier.cuh"},
+        {"file": "arch/sm90a/tma_pipeline.cuh", "name": "tma_pipeline.cuh"},
+        {"file": "arch/sm90a/fa3_primitives.cuh", "name": "fa3_primitives.cuh"},
+        {"file": "ops/fa3_exact.cuh", "name": "fa3_exact.cuh"},
+        {"file": "ops/mla_decode.cuh", "name": "mla_decode.cuh"},
+        {"file": "arch/sm90a/peer_allreduce.cuh", "name": "peer_allreduce.cuh"},
+        {"file": "arch/sm90a/wgmma_acc.cuh", "name": "wgmma_acc.cuh"},
+        {"file": "arch/sm90a/shared_memory_tile.cuh", "name": "shared_memory_tile.cuh"}
+      ]
+    },
+    {
+      "name": "sm90a",
+      "entry": "sm90a/entry.cu",
+      "archs": [
+        "sm_90a"
+      ],
+      "sources": [
+        {"file": "ops/sm90a/entry.cu", "name": "sm90a/entry.cu"},
+        {"file": "ops/sm90a/defs.cuh", "name": "sm90a/defs.cuh"},
+        {"file": "ops/sm90a/dense.cuh", "name": "sm90a/dense.cuh"},
+        {"file": "ops/sm90a/attention.cuh", "name": "sm90a/attention.cuh"},
+        {"file": "ops/sm90a/rope.cuh", "name": "sm90a/rope.cuh"},
+        {"file": "ops/sm90a/scatter.cuh", "name": "sm90a/scatter.cuh"},
+        {"file": "ops/sm90a/sample.cuh", "name": "sm90a/sample.cuh"},
+        {"file": "ops/sm90a/sample_test.cuh", "name": "sm90a/sample_test.cuh"},
+        {"file": "arch/sm90a/ptx.cuh", "name": "ptx.cuh"},
+        {"file": "ops/reduce.cuh", "name": "reduce.cuh"},
+        {"file": "arch/sm90a/tensor_tiles_common.cuh", "name": "tensor_tiles_common.cuh"},
+        {"file": "arch/sm90a/barrier.cuh", "name": "barrier.cuh"},
+        {"file": "arch/sm90a/tma_pipeline.cuh", "name": "tma_pipeline.cuh"},
+        {"file": "arch/sm90a/fa3_primitives.cuh", "name": "fa3_primitives.cuh"},
+        {"file": "arch/sm90a/peer_allreduce.cuh", "name": "peer_allreduce.cuh"},
+        {"file": "arch/sm90a/wgmma_acc.cuh", "name": "wgmma_acc.cuh"},
+        {"file": "arch/sm90a/shared_memory_tile.cuh", "name": "shared_memory_tile.cuh"}
+      ]
+    },
+    {
+      "name": "qwen",
+      "entry": "qwen/entry.cu",
+      "archs": ["sm_80", "sm_90a"],
+      "sources": [
+        {"file": "ops/qwen/entry.cu", "name": "qwen/entry.cu"},
+        {"file": "ops/sm80/defs.cuh", "name": "sm80/defs.cuh"},
+        {"file": "ops/sm80/shared.cuh", "name": "sm80/shared.cuh"},
+        {"file": "ops/sm80/kv_cache.cuh", "name": "sm80/kv_cache.cuh"},
+        {"file": "ops/sm80/attention.cuh", "name": "sm80/attention.cuh"},
+        {"file": "ops/qwen/attention.cuh", "name": "qwen/attention.cuh"},
+        {"file": "ops/qwen/delta.cuh", "name": "qwen/delta.cuh"},
+        {"file": "ops/qwen/moe.cuh", "name": "qwen/moe.cuh"},
+        {"file": "ops/reduce.cuh", "name": "reduce.cuh"}
+      ]
+    }
+  ]
+}

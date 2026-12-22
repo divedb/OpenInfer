@@ -23,8 +23,7 @@ enum class ResponseFormat {
 ///
 /// \param format The response format.
 /// \return "text/event-stream" for the SSE formats, "text/plain" for raw.
-[[nodiscard]] std::string_view ResponseFormatContentType(
-    ResponseFormat format);
+[[nodiscard]] std::string_view ResponseFormatContentType(ResponseFormat format);
 
 /// \brief Reports whether the format is SSE.
 [[nodiscard]] bool IsSse(ResponseFormat format);

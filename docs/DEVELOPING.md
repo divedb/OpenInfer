@@ -92,9 +92,12 @@ tests (§14.3). The presets set `OPENINFER_SANITIZER`; the flags live in
 at startup with "unexpected memory mapping" / `DEADLYSIGNAL`. The fix is a
 one-time `sudo sysctl vm.mmap_rnd_bits=28` (reverts on reboot unless written
 to `/etc/sysctl.d/`). CUDA builds use ASAN only — the driver produces TSAN
-false positives. The third-party coro_http smoke test also skips under TSAN:
-yalantinglibs' coroutine runtime reports races in its own shutdown path
-(roadmap M01-T03 note; the M07-T02 spike re-evaluates).
+false positives. The standalone third-party coro_http smoke test still
+skips under TSAN. The M07 HTTP handler tests run under TSAN, including
+the disconnect, admission and concurrent client cases. The handler uses
+Abseil to generate the HTTP Date header because the pinned cinatra and
+easylog versions call `gmtime` and `localtime` on separate threads and
+those functions can share a static buffer.
 
 ## ccache
 
@@ -172,6 +175,82 @@ require the same checkpoint, rank topology and layer mapping at both ends.
 The decoder retains its slot and pages until the transfer finishes or
 is cancelled. It installs the state only after all writes and the visibility
 fence succeed.
+
+## Host HTTP server
+
+The host executable uses a deterministic test executor. Start it from the
+repository root with the mock bundle and send requests to port 3000.
+
+```sh
+cmake --preset host-gcc-debug -DOPENINFER_WERROR=ON
+cmake --build --preset host-gcc-debug
+build/host-gcc-debug/apps/openinfer_server \
+  --model-path tests/data/llama3-mock-bundle --fake-executor
+```
+
+`--chat-template FILE` takes precedence over the bundle template. The mock
+mode accepts a missing BOS token and falls back to the first message when
+the bundle has no template. SIGINT and SIGTERM stop admission and drain
+in-flight requests for up to `--shutdown-timeout` seconds (default 30).
+
+The Python 3 tests bind loopback ports. The paired test starts a standalone
+server, a prefill worker, a decode worker and `openinfer_server_router`.
+It uses a tiny Qwen hybrid config, `--execution-role prefill` or
+`--execution-role decode`, a distinct `--mooncake-peer-name` per worker
+and a shared bootstrap port. The test transport needs write access to
+`/dev/shm` on one Linux host. It stages cache data in a private file per
+reservation and accepts only IPv4 loopback destinations for bootstrap.
+It exercises no GPU or RDMA hardware.
+
+The pinned Cinatra reads `is_websocket_` before dispatch on requests with
+no Content-Type. UBSan caught an uninitialized read after connection reuse.
+`cmake/ThirdParty.cmake` initializes that flag in a build-local copy of the
+Cinatra headers. Recheck the workaround on upgrades with the
+`MissingContentTypeDoesNotImplyWebSocket` regression test.
+
+```sh
+ctest --test-dir build/host-gcc-debug --output-on-failure \
+  -R 'serving_|http_diff_test|paired_http_test|server_shutdown_test'
+```
+
+The default differential run replays `tests/data/http_corpus.jsonl`.
+To check the fixtures and C++ responses against a live Rust service, use
+the [harness](../reference/harness/README.md) build environment with the
+locked dependencies cached and the CUDA link libraries available.
+
+```sh
+CARGO_TARGET_DIR="$PWD/build/http-reference" cargo build \
+  --manifest-path reference/harness/Cargo.toml --release --locked --offline \
+  --bin http-reference
+python3 tests/differential/http_diff_test.py \
+  --server build/host-gcc-debug/apps/openinfer_server \
+  --reference build/http-reference/release/http-reference
+```
+
+Set the CMake cache entry `OPENINFER_HTTP_REFERENCE` to the absolute path
+of that binary to repeat the live comparison in CTest. The driver compares
+status, content type and body, stripping only the random SSE padding field.
+Use `--record` with a live reference to refresh the committed responses
+after reviewing a deliberate corpus or reference change.
+
+### Comparing host HTTP throughput
+
+Run the live correctness check first. Use a Release build for timing and
+stop competing builds and tests before comparing rates.
+
+```sh
+cmake --preset host-gcc-release -DOPENINFER_WERROR=ON
+cmake --build --preset host-gcc-release --target openinfer_server
+python3 -B tests/differential/http_load.py \
+  --server build/host-gcc-release/apps/openinfer_server \
+  --reference build/http-reference/release/http-reference
+```
+
+The driver measures five-token responses on persistent HTTP/1.1 connections
+with one and eight client processes. Each rate is the median of five rounds
+of 500 requests per client, alternating server order. Both servers use eight
+IO threads and TCP_NODELAY. These end-to-end rates include the client and
+loopback stack. They do not isolate per-token serialization cost.
 
 ## Repository rules
 

@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -30,7 +31,7 @@ template <typename T>
 [[nodiscard]] void* KernelParam(const T& value) {
   // Scalars: the driver reads the value at this address. Buffer and view
   // types overload this with their device-pointer address.
-  return const_cast<T*>(&value);
+  return const_cast<T*>(std::addressof(value));
 }
 
 template <typename T>
@@ -46,11 +47,6 @@ template <typename T>
 template <typename T>
 [[nodiscard]] void* KernelParam(const MappedBox<T>& box) {
   return box.kernel_param();
-}
-
-template <typename T>
-[[nodiscard]] void* KernelParam(ManagedBuffer<T>& buffer) {
-  return buffer.kernel_param();
 }
 
 template <typename T>

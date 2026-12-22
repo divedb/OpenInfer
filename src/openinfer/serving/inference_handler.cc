@@ -1,7 +1,10 @@
 #include "openinfer/serving/inference_handler.h"
 
+#include <asio/bind_cancellation_slot.hpp>
+#include <asio/cancellation_signal.hpp>
 #include <limits>
 
+#include "absl/cleanup/cleanup.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "absl/status/status.h"
@@ -9,6 +12,7 @@
 #include "nlohmann/json.hpp"
 #include "openinfer/chat/tool_calls.h"
 #include "openinfer/scheduler/task.h"
+#include "openinfer/serving/pd_handler.h"
 #include "openinfer/serving/sse.h"
 
 namespace openinfer::serving {
@@ -34,8 +38,8 @@ std::string_view PathOf(std::string_view url) {
 }
 
 // One plain-text error response: status, `text/plain`, body.
-void ReplyText(cinatra::coro_http_response& resp,
-               cinatra::status_type status, std::string_view body) {
+void ReplyText(cinatra::coro_http_response& resp, cinatra::status_type status,
+               std::string_view body) {
   resp.set_status(status);
   resp.add_header("content-type", "text/plain");
   resp.set_content(std::string(body));
@@ -52,14 +56,27 @@ void ReplyInternalError(cinatra::coro_http_response& resp) {
             "Internal server error\n");
 }
 
-// One SSE event written as one chunk. The framing is ours, not
-// `write_chunked`, because the library formats the chunk size through a
-// static buffer shared by every IO thread.
-async_simple::coro::Lazy<bool> WriteChunk(
-    cinatra::coro_http_connection* conn, std::string_view event) {
-  const std::string chunk =
-      absl::StrCat(absl::Hex(event.size()), "\r\n", event, "\r\n");
-  co_return co_await conn->write_data(chunk);
+// reply() and write_data() close a Connection: close socket after each
+// write. Keep it open until the final chunk of the response instead.
+template <class Buffers>
+async_simple::coro::Lazy<bool> WriteStream(cinatra::coro_http_connection* conn,
+                                           Buffers buffers) {
+  const auto [error, written] = co_await conn->async_write(buffers);
+  if (error) {
+    conn->close();
+    co_return false;
+  }
+  co_return true;
+}
+
+// Keep one HTTP chunk per SSE frame. Adjacent frames already available
+// in the token queue can share a write without waiting for future tokens.
+bool AppendChunk(std::string& output, absl::StatusOr<std::string> event) {
+  if (!event.ok()) {
+    return false;
+  }
+  absl::StrAppend(&output, absl::Hex(event->size()), "\r\n", *event, "\r\n");
+  return true;
 }
 
 // The OpenAI token chunk of one decoded piece of text.
@@ -111,9 +128,7 @@ void InferenceHandler::SetAcceptingRequests(bool accepting) {
   accepting_.store(accepting);
 }
 
-bool InferenceHandler::IsAcceptingRequests() const {
-  return accepting_.load();
-}
+bool InferenceHandler::IsAcceptingRequests() const { return accepting_.load(); }
 
 std::size_t InferenceHandler::ActiveRequests() const {
   absl::MutexLock lock(mu_);
@@ -132,6 +147,20 @@ bool InferenceHandler::IsIdleUnlocked() const { return active_ == 0; }
 async_simple::coro::Lazy<void> InferenceHandler::HandleRequest(
     cinatra::coro_http_request& req, cinatra::coro_http_response& resp) {
   InFlightGuard in_flight(this);
+  co_await Dispatch(req, resp);
+  // Include the buffered write in the shutdown drain.
+  if (!resp.get_delay()) {
+    resp.set_delay(true);
+    co_await req.get_conn()->reply();
+  }
+}
+
+async_simple::coro::Lazy<void> InferenceHandler::Dispatch(
+    cinatra::coro_http_request& req, cinatra::coro_http_response& resp) {
+  // Cinatra's gmtime shares storage with the logger's localtime.
+  resp.need_date_head(false);
+  resp.add_header("Date", absl::FormatTime("%a, %d %b %Y %H:%M:%S GMT",
+                                           absl::Now(), absl::UTCTimeZone()));
 
   if (!accepting_.load()) {
     // Shutdown gate: in-flight requests drain, new ones fail fast.
@@ -143,8 +172,55 @@ async_simple::coro::Lazy<void> InferenceHandler::HandleRequest(
   const std::string request_id = RequestIdOf(req);
   const ResponseFormat format = DetectResponseFormat(
       PathOf(req.get_url()), req.get_header_value("Accept"));
-  const std::string body(req.get_body());
+  std::string body;
+  if (req.is_chunked()) {
+    while (true) {
+      const auto chunk = co_await req.get_conn()->read_chunked();
+      if (chunk.ec) {
+        resp.set_delay(true);
+        req.get_conn()->close();
+        co_return;
+      }
+      if (chunk.eof) {
+        break;
+      }
+      body.append(chunk.data);
+    }
+  } else {
+    body.assign(req.get_body());
+  }
 
+  auto stream = base::TokenStream::Create();
+  // A buffered response may wait a long time before its first write.
+  // Watch for EOF on the same IO executor, without consuming any bytes
+  // belonging to the next request on a persistent connection.
+  auto receiver =
+      std::make_shared<base::TokenStream::Receiver>(std::move(stream.second));
+  auto* conn = req.get_conn();
+  asio::cancellation_signal cancel;
+  conn->tcp_socket().async_wait(
+      asio::ip::tcp::socket::wait_read,
+      asio::bind_cancellation_slot(
+          cancel.slot(),
+          [conn, weak = std::weak_ptr(receiver)](std::error_code ec) {
+            auto live = weak.lock();
+            if (!live || ec == asio::error::operation_aborted) {
+              return;
+            }
+            if (!ec && conn->tcp_socket().available(ec) > 0) {
+              return;
+            }
+            live->Close();
+            conn->close();
+          }));
+  const absl::Cleanup stop_watching = [&cancel] {
+    cancel.emit(asio::cancellation_type::terminal);
+  };
+
+  if (options_.bootstrap) {
+    co_await AttachDestination(req, resp, body, *options_.control);
+    co_return;
+  }
   const auto prompt =
       chat::Prompt::Parse(body, options_.chat_template->model_type());
   if (!prompt.ok()) {
@@ -154,12 +230,25 @@ async_simple::coro::Lazy<void> InferenceHandler::HandleRequest(
     co_return;
   }
 
-  const auto outcome = prompt->Tokenize(*options_.chat_template,
-                                        *options_.raw_tokenizer,
-                                        options_.max_context_window);
+  const auto validation = prompt->ValidateDisaggregation();
+  if (!validation.ok()) {
+    ReplyText(resp, cinatra::status_type::bad_request,
+              absl::StrCat(validation.message(), "\n"));
+    co_return;
+  }
+  if (prompt->prefill_host && options_.role != config::ExecutionRole::kDecode) {
+    // A standalone executor cannot attach a remote prefill destination.
+    ReplyText(resp, cinatra::status_type::bad_request,
+              "prefill fields require a decode server\n");
+    co_return;
+  }
+
+  auto outcome =
+      prompt->Tokenize(*options_.chat_template, *options_.raw_tokenizer,
+                       options_.max_context_window);
   Usage usage;
   std::vector<std::uint32_t> encoded;
-  if (const auto* ids = std::get_if<std::vector<std::uint32_t>>(&outcome)) {
+  if (auto* ids = std::get_if<std::vector<std::uint32_t>>(&outcome)) {
     usage.prompt_tokens = ids->size();
     encoded = std::move(*ids);
   } else {
@@ -169,16 +258,17 @@ async_simple::coro::Lazy<void> InferenceHandler::HandleRequest(
       case chat::PromptTokenizeErrorKind::kMaxTokensZero: {
         // The client-facing validation errors answer before admission,
         // for streaming and buffered requests alike.
-        ReplyText(resp, cinatra::status_type::bad_request,
-                  absl::StrCat(*error.ClientMessage(), "\n"));
+        ReplyText(
+            resp, cinatra::status_type::bad_request,
+            absl::StrCat(error.ClientMessage().value_or("Bad request"), "\n"));
         co_return;
       }
       case chat::PromptTokenizeErrorKind::kExceededContextWindow: {
         // The reference answers the usage body with the detected
         // format's content type and no trailing newline.
         usage.prompt_tokens = error.prompt_len();
-        const PromptResponse overflow{.response = "", .usage = usage,
-                                      .tool_calls = {}};
+        const PromptResponse overflow{
+            .response = "", .usage = usage, .tool_calls = {}};
         const auto serialized = Serialize(overflow);
         if (!serialized.ok()) {
           LOG(ERROR) << "Error serving inference request (" << request_id
@@ -210,11 +300,11 @@ async_simple::coro::Lazy<void> InferenceHandler::HandleRequest(
     expect_tool_calls = !chat->tools.empty();
   }
 
-  auto stream = base::TokenStream::Create();
   scheduler::InferenceTask task{
       .prompt = std::move(encoded),
       .temperature = prompt->temperature,
-      .top_k = prompt->top_k.value_or(std::numeric_limits<std::uint32_t>::max()),
+      .top_k =
+          prompt->top_k.value_or(std::numeric_limits<std::uint32_t>::max()),
       .top_p = prompt->top_p.value_or(1.0F),
       .presence_penalty = prompt->presence_penalty,
       .repetition_penalty = prompt->repetition_penalty,
@@ -225,8 +315,28 @@ async_simple::coro::Lazy<void> InferenceHandler::HandleRequest(
       .ignore_eos = prompt->ignore_eos,
   };
 
-  const absl::Status sent =
-      co_await admission_->Send(scheduler::GenerateCommand{std::move(task)});
+  if (options_.role == config::ExecutionRole::kPrefill) {
+    const std::string id = prompt->request_id.value_or("");
+    co_await AdmitPrefill(id, std::move(task), *admission_, resp);
+    co_return;
+  }
+  absl::Status sent;
+  if (prompt->prefill_host) {
+    sent = co_await AdmitDecode(*prompt, std::move(task), *admission_,
+                                *options_.control, *conn);
+    if (!sent.ok()) {
+      ReplyText(resp, cinatra::status_type::internal_server_error,
+                absl::StrCat(sent.message(), "\n"));
+      co_return;
+    }
+  } else {
+    sent =
+        co_await admission_->Send(scheduler::GenerateCommand{std::move(task)});
+  }
+  if (!conn->tcp_socket().is_open()) {
+    resp.set_delay(true);
+    co_return;
+  }
   if (!sent.ok()) {
     LOG(ERROR) << "Error serving inference request (" << request_id
                << "): " << sent;
@@ -239,17 +349,20 @@ async_simple::coro::Lazy<void> InferenceHandler::HandleRequest(
     // legacy frames, exactly as the reference does.
     const ResponseFormat streaming_format =
         IsSse(format) ? format : ResponseFormat::kSseCloudflare;
-    co_await StreamResponse(streaming_format, std::move(stream.second),
-                            usage, resp, request_id);
+    co_await StreamResponse(streaming_format, *receiver, usage, resp,
+                            request_id);
+    if (cinatra::iequal0(req.get_header_value("connection"), "close")) {
+      req.get_conn()->close();
+    }
     co_return;
   }
 
-  co_await BufferedResponse(std::move(stream.second), usage,
-                            expect_tool_calls, resp, request_id);
+  co_await BufferedResponse(*receiver, usage, expect_tool_calls, resp,
+                            request_id);
 }
 
 async_simple::coro::Lazy<void> InferenceHandler::StreamResponse(
-    ResponseFormat format, base::TokenStream::Receiver receiver, Usage usage,
+    ResponseFormat format, base::TokenStream::Receiver& receiver, Usage usage,
     cinatra::coro_http_response& resp, const std::string& request_id) {
   auto* conn = resp.get_conn();
   tokenizer::StreamDecoder decoder;
@@ -259,15 +372,33 @@ async_simple::coro::Lazy<void> InferenceHandler::StreamResponse(
   resp.set_status(cinatra::status_type::ok);
   resp.add_header("content-type",
                   std::string(ResponseFormatContentType(format)));
-  if (!(co_await conn->begin_chunked())) {
+  resp.set_format_type(cinatra::format_type::chunked);
+  std::vector<asio::const_buffer> headers;
+  resp.to_buffers(headers);
+  if (!(co_await WriteStream(conn, std::move(headers)))) {
     receiver.Close();
     co_return;
   }
 
-  while (true) {
-    const std::optional<std::uint32_t> token = co_await receiver.Next();
-    if (!token.has_value()) {
+  std::string chunks;
+  constexpr std::size_t kMaxWrite = 16'384;
+  while (conn->tcp_socket().is_open()) {
+    auto token = receiver.TryNext();
+    if (!token && receiver.IsFinished()) {
       break;
+    }
+    if (!chunks.empty() && (!token || chunks.size() >= kMaxWrite)) {
+      if (!(co_await WriteStream(conn, asio::buffer(chunks)))) {
+        receiver.Close();
+        co_return;
+      }
+      chunks.clear();
+    }
+    if (!token) {
+      token = co_await receiver.Next();
+      if (!token || !conn->tcp_socket().is_open()) {
+        break;
+      }
     }
     usage.completion_tokens += 1;
     usage.total_tokens = usage.prompt_tokens + usage.completion_tokens;
@@ -275,8 +406,7 @@ async_simple::coro::Lazy<void> InferenceHandler::StreamResponse(
     if (!decoded.ok()) {
       // The reference fails the body and hyper aborts the connection.
       LOG(ERROR) << "Error serving inference request (" << request_id
-                 << "): response token decoding failed: "
-                 << decoded.status();
+                 << "): response token decoding failed: " << decoded.status();
       receiver.Close();
       conn->close();
       co_return;
@@ -284,57 +414,48 @@ async_simple::coro::Lazy<void> InferenceHandler::StreamResponse(
 
     if (IsOpenAISse(format)) {
       openai_choice_emitted = true;
-      const auto event = sse::Event(
-          OpenAITokenChunk(IsOpenAIChatSse(format),
-                           decoded->value_or("")));
-      if (!event.ok() || !(co_await WriteChunk(conn, *event))) {
+      if (!AppendChunk(chunks,
+                       sse::Event(OpenAITokenChunk(IsOpenAIChatSse(format),
+                                                   decoded->value_or(""))))) {
         receiver.Close();
         co_return;
       }
-    } else if (decoded->has_value()) {
-      const auto event =
-          sse::Event(Json{{"response", std::move(**decoded)}});
-      if (!event.ok() || !(co_await WriteChunk(conn, *event))) {
+    } else if (const auto& piece = *decoded; piece.has_value()) {
+      if (!AppendChunk(chunks, sse::Event(Json{{"response", *piece}}))) {
         receiver.Close();
         co_return;
       }
     }
-    // A token that completed no text emits nothing; the stream continues.
   }
 
-  // OpenAI consumers expect one choices chunk, even for an empty
-  // completion.
-  if (IsOpenAISse(format) && !openai_choice_emitted) {
-    const auto event =
-        sse::Event(OpenAITokenChunk(IsOpenAIChatSse(format), ""));
-    if (!event.ok() || !(co_await WriteChunk(conn, *event))) {
-      receiver.Close();
-      co_return;
-    }
-  }
-
-  {
-    const auto event = sse::Event(Json{{"usage", ToJson(usage)}});
-    if (!event.ok() || !(co_await WriteChunk(conn, *event))) {
-      receiver.Close();
-      co_return;
-    }
-  }
-  if (!(co_await WriteChunk(conn, sse::Done()))) {
-    receiver.Close();
+  if (!conn->tcp_socket().is_open()) {
     co_return;
   }
-  // The terminating empty chunk ends the chunked body.
-  co_await conn->write_data("0\r\n\r\n");
+  // OpenAI consumers expect one choices chunk even for an empty completion.
+  if (IsOpenAISse(format) && !openai_choice_emitted &&
+      !AppendChunk(chunks,
+                   sse::Event(OpenAITokenChunk(IsOpenAIChatSse(format), "")))) {
+    co_return;
+  }
+  if (!AppendChunk(chunks, sse::Event(Json{{"usage", ToJson(usage)}})) ||
+      !AppendChunk(chunks, sse::Done())) {
+    co_return;
+  }
+  chunks.append("0\r\n\r\n");
+  co_await WriteStream(conn, asio::buffer(chunks));
 }
 
 async_simple::coro::Lazy<void> InferenceHandler::BufferedResponse(
-    base::TokenStream::Receiver receiver, Usage usage, bool expect_tool_calls,
+    base::TokenStream::Receiver& receiver, Usage usage, bool expect_tool_calls,
     cinatra::coro_http_response& resp, const std::string& request_id) {
   tokenizer::StreamDecoder decoder;
   std::string response;
   while (true) {
     const std::optional<std::uint32_t> token = co_await receiver.Next();
+    if (!resp.get_conn()->tcp_socket().is_open()) {
+      resp.set_delay(true);
+      co_return;
+    }
     if (!token.has_value()) {
       break;
     }
@@ -345,8 +466,8 @@ async_simple::coro::Lazy<void> InferenceHandler::BufferedResponse(
       ReplyInternalError(resp);
       co_return;
     }
-    if (decoded->has_value()) {
-      response += **decoded;
+    if (const auto& piece = *decoded; piece.has_value()) {
+      response += *piece;
     }
     usage.completion_tokens += 1;
   }
@@ -354,11 +475,12 @@ async_simple::coro::Lazy<void> InferenceHandler::BufferedResponse(
 
   std::vector<ToolCall> tool_calls;
   if (expect_tool_calls) {
-    tool_calls = chat::ExtractToolCalls(options_.chat_template->model_type(),
-                                        response);
+    tool_calls =
+        chat::ExtractToolCalls(options_.chat_template->model_type(), response);
   }
 
-  const PromptResponse body{.response = std::move(response), .usage = usage,
+  const PromptResponse body{.response = std::move(response),
+                            .usage = usage,
                             .tool_calls = std::move(tool_calls)};
   const auto serialized = Serialize(body);
   if (!serialized.ok()) {

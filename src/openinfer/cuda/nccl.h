@@ -21,6 +21,21 @@
 
 namespace openinfer::cuda {
 
+namespace internal {
+
+[[nodiscard]] inline absl::Status ValidateGatherCapacity(std::size_t send_count,
+                                                         std::size_t recv_count,
+                                                         int ranks) {
+  // Division avoids overflow even for untrusted buffer lengths.
+  if (ranks <= 0 || send_count > recv_count / static_cast<std::size_t>(ranks)) {
+    return absl::InvalidArgumentError(
+        "gather receive buffer must fit all ranks");
+  }
+  return absl::OkStatus();
+}
+
+}  // namespace internal
+
 class Device;
 class NcclComm;
 
@@ -141,10 +156,12 @@ class NcclComm {
     OPENINFER_RETURN_IF_ERROR(internal::NcclStatus(
         ncclCommUserRank(comm_, &rank), "ncclCommUserRank"));
 
-    CHECK_LT(root_rank, comm_size) << "root rank out of range";
+    if (root_rank < 0 || root_rank >= comm_size) {
+      return absl::InvalidArgumentError("root rank out of range");
+    }
     if (rank == root_rank) {
-      CHECK_EQ(recv.count, send.count * static_cast<std::size_t>(comm_size))
-          << "gather receive buffer must fit all ranks";
+      OPENINFER_RETURN_IF_ERROR(
+          internal::ValidateGatherCapacity(send.count, recv.count, comm_size));
     }
 
     return internal::NcclStatus(
@@ -156,16 +173,17 @@ class NcclComm {
 
   /// \brief Gathers every rank's `send` into every rank's `recv`.
   ///
-  /// `recv` must hold a multiple of `send.count`.
+  /// `recv` must hold one contribution per rank of at least `send.count`.
   template <typename T>
   [[nodiscard]] absl::Status AllGather(NcclBuffer send, NcclBuffer recv,
                                        const Stream& stream) const {
     OPENINFER_RETURN_IF_ERROR(stream.context()->SetCurrent());
 
-    if (send.count > 0) {
-      CHECK_EQ(recv.count % send.count, 0)
-          << "all_gather receive buffer must be a multiple of send size";
-    }
+    int comm_size = 0;
+    OPENINFER_RETURN_IF_ERROR(internal::NcclStatus(
+        ncclCommCount(comm_, &comm_size), "ncclCommCount"));
+    OPENINFER_RETURN_IF_ERROR(
+        internal::ValidateGatherCapacity(send.count, recv.count, comm_size));
 
     return internal::NcclStatus(
         ncclAllGather(internal::ConstVoidPtr(send.dptr),

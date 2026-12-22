@@ -16,6 +16,7 @@
 #include "openinfer/cuda/device.h"
 #include "openinfer/cuda/internal/context.h"
 #include "openinfer/cuda/internal/error.h"
+#include "openinfer/cuda/internal/size.h"
 #include "openinfer/cuda/stream.h"
 
 namespace openinfer::cuda {
@@ -130,12 +131,14 @@ namespace internal {
 template <typename T>
 absl::StatusOr<MappedBox<T>> MappedBox<T>::Alloc(int device_ordinal,
                                                  std::size_t count) {
+  OPENINFER_ASSIGN_OR_RETURN(const std::size_t bytes,
+                             internal::CheckedBytes<T>(count));
   const CUmemAllocationProp prop =
       internal::DeviceAllocationProp(device_ordinal);
   OPENINFER_ASSIGN_OR_RETURN(std::size_t granularity,
                              internal::AllocationGranularity(prop));
-  const std::size_t mapped_bytes =
-      ((sizeof(T) * count) + granularity - 1) / granularity * granularity;
+  OPENINFER_ASSIGN_OR_RETURN(const std::size_t mapped_bytes,
+                             internal::RoundUpTo(bytes, granularity));
 
   CUdeviceptr reserved_ptr = 0;
   OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
@@ -263,6 +266,7 @@ absl::StatusOr<MappedBox<T>> Stream::AllocMappedFromSlice(
   OPENINFER_ASSIGN_OR_RETURN(
       MappedBox<T> box,
       MappedBox<T>::Alloc(context()->device(), values.size()));
+  OPENINFER_RETURN_IF_ERROR(context()->SetCurrent());
   OPENINFER_RETURN_IF_ERROR(
       internal::CuStatus(cuMemcpyHtoDAsync_v2(box.device_ptr(), values.data(),
                                               values.size_bytes(), handle()),
@@ -274,8 +278,9 @@ template <typename T>
 absl::StatusOr<MappedBox<T>> Stream::CallocMapped(std::size_t count) const {
   OPENINFER_ASSIGN_OR_RETURN(MappedBox<T> box,
                              MappedBox<T>::Alloc(context()->device(), count));
+  OPENINFER_RETURN_IF_ERROR(context()->SetCurrent());
   OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
-      cuMemsetD8Async(box.device_ptr(), 0, sizeof(T) * count, handle()),
+      cuMemsetD8Async(box.device_ptr(), 0, sizeof(T) * box.len(), handle()),
       "cuMemsetD8Async"));
   return box;
 }

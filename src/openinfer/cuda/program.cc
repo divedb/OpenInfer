@@ -2,9 +2,12 @@
 
 #include <nvrtc.h>
 
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "absl/status/status.h"
+#include "absl/strings/str_cat.h"
 #include "openinfer/base/logging.h"
 #include "openinfer/base/status_macros.h"
 #include "openinfer/cuda/internal/error.h"
@@ -19,8 +22,6 @@ namespace {
 // element, so pointers taken mid-append dangle on reallocation).
 struct NvrtcOptions {
   std::vector<std::string> storage;
-
-  void Add(std::string option) { storage.push_back(std::move(option)); }
 
   [[nodiscard]] std::vector<const char*> pointers() const {
     std::vector<const char*> result;
@@ -65,6 +66,20 @@ std::string_view NvrtcArchName(NvrtcArch arch) {
       return "sm_100a";
   }
   return "sm_90a";
+}
+
+absl::StatusOr<NvrtcArch> NvrtcArchFor(int major, int minor) {
+  if (major == 8) {
+    return NvrtcArch::kSm80;
+  }
+  if (major == 9 && minor == 0) {
+    return NvrtcArch::kSm90a;
+  }
+  if (major == 10 && minor == 0) {
+    return NvrtcArch::kSm100a;
+  }
+  return absl::UnimplementedError(absl::StrCat(
+      "no NVRTC target for compute capability ", major, ".", minor));
 }
 
 Program::Program(std::vector<char> cubin,
@@ -178,6 +193,39 @@ ProgBuilder&& ProgBuilder::LowerSymbol(std::string_view expression,
   return std::move(*this);
 }
 
+std::vector<std::string> ProgBuilder::CompileOptions() const {
+  std::vector<std::string> options;
+  options.push_back(
+      std::string("-arch=") +
+      std::string(NvrtcArchName(arch_.value_or(DefaultNvrtcArch()))));
+  for (const std::string& include : includes_) {
+    // One entry may carry several ':'-separated directories.
+    std::size_t start = 0;
+    while (start <= include.size()) {
+      const std::size_t end = include.find(':', start);
+      const std::string dir = include.substr(
+          start, end == std::string::npos ? std::string::npos : end - start);
+      if (!dir.empty()) {
+        options.push_back("-I=" + dir);
+      }
+      if (end == std::string::npos) {
+        break;
+      }
+      start = end + 1;
+    }
+  }
+  for (const std::string& define : defines_) {
+    options.push_back("--define-macro=" + define);
+  }
+  options.emplace_back("-lineinfo");
+  options.emplace_back("-minimal");
+  options.emplace_back("--use_fast_math");
+  options.emplace_back("--split-compile=64");
+  options.emplace_back("--std=c++20");
+
+  return options;
+}
+
 absl::StatusOr<Program> ProgBuilder::Compile() && {
   // Advise NVRTC which name expressions need lowering before compilation.
   for (const auto& [alias, expression] : lowered_) {
@@ -187,33 +235,7 @@ absl::StatusOr<Program> ProgBuilder::Compile() && {
   }
 
   NvrtcOptions options;
-  options.Add(std::string("-arch=") +
-              std::string(NvrtcArchName(arch_.value_or(DefaultNvrtcArch()))));
-  for (const std::string& include : includes_) {
-    // One entry may carry several ':'-separated directories.
-    std::size_t start = 0;
-    while (start <= include.size()) {
-      const std::size_t end = include.find(':', start);
-      const std::string dir = include.substr(
-          start, end == std::string::npos ? std::string::npos : end - start);
-      if (!dir.empty()) {
-        options.Add("-I=" + dir);
-      }
-      if (end == std::string::npos) {
-        break;
-      }
-      start = end + 1;
-    }
-  }
-  for (const std::string& define : defines_) {
-    options.Add("--define-macro=" + define);
-  }
-  options.Add("-lineinfo");
-  options.Add("-minimal");
-  options.Add("--use_fast_math");
-  options.Add("--split-compile=64");
-  options.Add("--std=c++20");
-
+  options.storage = CompileOptions();
   const std::vector<const char*> option_pointers = options.pointers();
   const nvrtcResult build =
       nvrtcCompileProgram(program_, static_cast<int>(option_pointers.size()),

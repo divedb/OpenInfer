@@ -58,6 +58,19 @@ struct TokenTry {
   std::uint32_t token = 0;
 };
 
+TEST(ReplyReceiverTest, FinalPollRejectsLateReservationsOrTakesPendingReply) {
+  auto [late, abandoned] = MakeReply<int>();
+  EXPECT_EQ(abandoned.TryRecv(true).kind, ReplyReceiver<int>::Try::kEmpty);
+  EXPECT_TRUE(late.IsClosed());
+  EXPECT_FALSE(late.Send(1));
+
+  auto [ready, delivered] = MakeReply<int>();
+  ASSERT_TRUE(ready.Send(2));
+  auto result = delivered.TryRecv(true);
+  ASSERT_TRUE(result.value.ok());
+  EXPECT_EQ(*result.value, 2);
+}
+
 TokenTry TryRecv(base::TokenStream::Receiver& receiver) {
   if (std::optional<std::uint32_t> token = receiver.TryNext()) {
     return TokenTry{TryState::kValue, *token};

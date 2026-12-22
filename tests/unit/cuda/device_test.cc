@@ -12,6 +12,44 @@
 namespace openinfer::cuda {
 namespace {
 
+TEST(DeviceTest, ScopedContextRestoresPreviousBinding) {
+  OPENINFER_REQUIRE_GPU();
+  const auto device = Device::Get(0);
+  ASSERT_TRUE(device.ok()) << device.status();
+  ASSERT_EQ(cuCtxSetCurrent(nullptr), CUDA_SUCCESS);
+  CUcontext current = nullptr;
+  {
+    auto outer = device->PushContext();
+    ASSERT_TRUE(outer.ok()) << outer.status();
+    const ScopedContext moved = *std::move(outer);
+    CUcontext expected = nullptr;
+    ASSERT_EQ(cuCtxGetCurrent(&expected), CUDA_SUCCESS);
+    ASSERT_NE(expected, nullptr);
+    {
+      const auto inner = device->PushContext();
+      ASSERT_TRUE(inner.ok()) << inner.status();
+    }
+    ASSERT_EQ(cuCtxGetCurrent(&current), CUDA_SUCCESS);
+    EXPECT_EQ(current, expected);
+  }
+  ASSERT_EQ(cuCtxGetCurrent(&current), CUDA_SUCCESS);
+  EXPECT_EQ(current, nullptr);
+}
+
+TEST(DeviceTest, GpuDirectRdmaOrderingMatchesDriver) {
+  OPENINFER_REQUIRE_GPU();
+  const auto device = Device::Get(0);
+  ASSERT_TRUE(device.ok()) << device.status();
+  int expected = 0;
+  ASSERT_EQ(cuDeviceGetAttribute(
+                &expected, CU_DEVICE_ATTRIBUTE_GPU_DIRECT_RDMA_WRITES_ORDERING,
+                device->ordinal()),
+            CUDA_SUCCESS);
+  const auto ordering = device->GpuDirectRdmaWritesOrdering();
+  ASSERT_TRUE(ordering.ok()) << ordering.status();
+  EXPECT_EQ(static_cast<int>(*ordering), expected);
+}
+
 TEST(DeviceTest, CudaVersionIsAtLeastThirteen) {
   OPENINFER_REQUIRE_GPU();
 
@@ -97,24 +135,39 @@ TEST(DeviceTest, SyncCompletes) {
   ASSERT_TRUE(device->Sync().ok());
 }
 
-TEST(DeviceTest, PeerAttributesAgainstItself) {
+TEST(DeviceTest, PeerAttributesRejectTheSameDevice) {
   OPENINFER_REQUIRE_GPU();
 
   const absl::StatusOr<Device> device = Device::Get(0);
   ASSERT_TRUE(device.ok()) << device.status();
 
-  // The driver rejects peer queries with the same device on both sides;
-  // a second device would make the pair valid.
+  // The driver rejects peer queries with the same device on both sides.
   const absl::StatusOr<PeerAccessAttributes> attributes =
       device->PeerAccessAttributesFor(*device);
-  if (Device::Count().value_or(0) < 2) {
-    ASSERT_FALSE(attributes.ok());
-    EXPECT_NE(attributes.status().message().find("cuDeviceGetP2PAttribute"),
-              std::string::npos);
-    GTEST_SKIP() << "peer attributes need a second device";
-  }
+  ASSERT_FALSE(attributes.ok());
+  EXPECT_NE(attributes.status().message().find("cuDeviceGetP2PAttribute"),
+            std::string::npos);
+}
+
+TEST(DeviceTest, PeerAttributesBetweenTwoDevices) {
+  OPENINFER_REQUIRE_GPUS(2);
+
+  const absl::StatusOr<Device> first = Device::Get(0);
+  ASSERT_TRUE(first.ok()) << first.status();
+  const absl::StatusOr<Device> second = Device::Get(1);
+  ASSERT_TRUE(second.ok()) << second.status();
+
+  const absl::StatusOr<bool> can_access = first->CanAccessPeer(*second);
+  ASSERT_TRUE(can_access.ok()) << can_access.status();
+  const absl::StatusOr<PeerAccessAttributes> attributes =
+      first->PeerAccessAttributesFor(*second);
   ASSERT_TRUE(attributes.ok()) << attributes.status();
-  EXPECT_TRUE(attributes->is_supported);
+  EXPECT_EQ(attributes->is_supported, *can_access);
+  if (!*can_access) {
+    GTEST_SKIP() << "devices 0 and 1 cannot peer";
+  }
+  EXPECT_TRUE(first->EnablePeerAccess(*second).ok());
+  EXPECT_TRUE(second->EnablePeerAccess(*first).ok());
 }
 
 TEST(DeviceTest, DeviceKeepsUsableAcrossMoves) {

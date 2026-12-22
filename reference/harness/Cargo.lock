@@ -789,6 +789,8 @@ dependencies = [
  "chrono",
  "clap",
  "half",
+ "hyper",
+ "hyper-util",
  "infire",
  "infire-model-bundle",
  "infire-server",

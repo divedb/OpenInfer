@@ -14,6 +14,7 @@
 #include "openinfer/base/logging.h"
 #include "openinfer/base/status_macros.h"
 #include "openinfer/cuda/internal/error.h"
+#include "openinfer/cuda/internal/size.h"
 #include "openinfer/cuda/memory.h"
 #include "openinfer/cuda/stream.h"
 
@@ -134,9 +135,14 @@ class ManagedBuffer {
 template <typename T>
 absl::StatusOr<PageLockedBuffer<T>> PageLockedBuffer<T>::Alloc(
     std::size_t count) {
+  OPENINFER_ASSIGN_OR_RETURN(const std::size_t bytes,
+                             internal::CheckedBytes<T>(count));
+  if (count == 0) {
+    return PageLockedBuffer<T>(nullptr, 0);
+  }
   void* ptr = nullptr;
   OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
-      cuMemHostAlloc(&ptr, sizeof(T) * count,
+      cuMemHostAlloc(&ptr, bytes,
                      static_cast<unsigned int>(CU_MEMHOSTALLOC_PORTABLE)),
       "cuMemHostAlloc"));
   return PageLockedBuffer<T>(static_cast<T*>(ptr), count);
@@ -185,9 +191,14 @@ void PageLockedBuffer<T>::Free() {
 
 template <typename T>
 absl::StatusOr<ManagedBuffer<T>> ManagedBuffer<T>::Alloc(std::size_t count) {
+  OPENINFER_ASSIGN_OR_RETURN(const std::size_t bytes,
+                             internal::CheckedBytes<T>(count));
+  if (count == 0) {
+    return ManagedBuffer<T>(nullptr, 0);
+  }
   CUdeviceptr dptr = 0;
   OPENINFER_RETURN_IF_ERROR(internal::CuStatus(
-      cuMemAllocManaged(&dptr, sizeof(T) * count,
+      cuMemAllocManaged(&dptr, bytes,
                         static_cast<unsigned int>(CU_MEM_ATTACH_GLOBAL)),
       "cuMemAllocManaged"));
   return ManagedBuffer<T>(reinterpret_cast<T*>(dptr), count);

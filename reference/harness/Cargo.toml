@@ -4,6 +4,7 @@ members = ["."]
 
 [package]
 name = "infire-harness"
+default-run = "infire-harness"
 version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
@@ -11,6 +12,8 @@ publish = false
 description = "Golden-fixture harness for the C++ rewrite. Drives the frozen Rust reference through its public API only."
 
 [dependencies]
+hyper = { version = "=1.6.0", default-features = false, features = ["server", "http1"] }
+hyper-util = { version = "=0.1.14", default-features = false, features = ["tokio"] }
 # Reference crates (path dependencies into the frozen workspace; never modified).
 infire = { path = "../../infire/infire" }
 infire-model-bundle = { path = "../../infire/infire-model-bundle" }
@@ -26,7 +29,7 @@ rand_core = "=0.9.3"
 tokenizers = { version = "=0.21.2", default-features = false, features = ["onig"] }
 minijinja = { version = "=2.14.0", features = ["loader", "builtins", "json"] }
 chrono = { version = "=0.4.41", default-features = false, features = ["clock"] }
-tokio = { version = "=1.46.0", default-features = false, features = ["rt", "sync"] }
+tokio = { version = "=1.46.0", default-features = false, features = ["macros", "net", "rt-multi-thread", "sync"] }
 half = { version = "=2.6.0", default-features = false }
 safetensors = "=0.6.0"
 sha2 = "=0.11.0"

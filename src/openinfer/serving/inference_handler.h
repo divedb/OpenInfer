@@ -19,12 +19,13 @@
 #include "openinfer/base/token_stream.h"
 #include "openinfer/chat/chat_template.h"
 #include "openinfer/chat/prompt.h"
+#include "openinfer/config/runtime_options.h"
+#include "openinfer/scheduler/command_queue.h"
+#include "openinfer/serving/coro_http.h"
 #include "openinfer/serving/response_format.h"
 #include "openinfer/serving/schema.h"
-#include "openinfer/scheduler/command_queue.h"
 #include "openinfer/tokenizer/hf_tokenizer.h"
 #include "openinfer/tokenizer/stream_decoder.h"
-#include "ylt/coro_http/coro_http_server.hpp"
 
 namespace openinfer::serving {
 
@@ -38,10 +39,8 @@ namespace openinfer::serving {
 /// a handler whose send parks for capacity keeps its connection waiting,
 /// never rejecting (FR-S9).
 ///
-/// Cancellation (FR-S10): a client that disconnects mid-stream makes the
-/// next event write fail; the handler then drops the response receiver,
-/// which closes the token stream, and the scheduler removes the task at
-/// its next visit.
+/// A disconnect while waiting for tokens or writing events closes the
+/// response receiver. The scheduler removes the task on its next visit.
 ///
 /// Thread safety: `HandleRequest` runs on the HTTP server's IO threads,
 /// one coroutine per request; the shared state below is guarded.
@@ -57,6 +56,9 @@ class InferenceHandler {
     std::shared_ptr<const chat::ChatTemplate> chat_template;
     /// The context window requests are checked against, if enforced.
     std::optional<std::size_t> max_context_window;
+    config::ExecutionRole role = config::ExecutionRole::kStandalone;
+    std::shared_ptr<scheduler::CommandQueue> control = nullptr;
+    bool bootstrap = false;
   };
 
   /// \brief Creates the handler.
@@ -97,7 +99,7 @@ class InferenceHandler {
   /// backpressure, then stream the tokens as SSE or accumulate them into
   /// the JSON response. Errors map to the reference's status codes.
   ///
-  /// \param req  The request (body already read).
+  /// \param req  The request, possibly with a chunked body.
   /// \param resp The response to fill or stream through.
   async_simple::coro::Lazy<void> HandleRequest(
       cinatra::coro_http_request& req, cinatra::coro_http_response& resp);
@@ -105,23 +107,23 @@ class InferenceHandler {
  private:
   // RAII in-flight bookkeeping for the drain wait.
   class InFlightGuard;
+  async_simple::coro::Lazy<void> Dispatch(cinatra::coro_http_request& req,
+                                          cinatra::coro_http_response& resp);
 
   // The full streaming state machine of the reference's
   // InfireStreamingBody: token chunks per format, the empty-choice rule,
   // the usage chunk and [DONE].
   async_simple::coro::Lazy<void> StreamResponse(
-      ResponseFormat format, base::TokenStream::Receiver receiver,
-      Usage usage, cinatra::coro_http_response& resp,
-      const std::string& request_id);
+      ResponseFormat format, base::TokenStream::Receiver& receiver, Usage usage,
+      cinatra::coro_http_response& resp, const std::string& request_id);
 
   // The buffered accumulation of a non-streaming request.
   async_simple::coro::Lazy<void> BufferedResponse(
-      base::TokenStream::Receiver receiver, Usage usage,
+      base::TokenStream::Receiver& receiver, Usage usage,
       bool expect_tool_calls, cinatra::coro_http_response& resp,
       const std::string& request_id);
 
-  [[nodiscard]] bool IsIdleUnlocked() const
-      ABSL_SHARED_LOCKS_REQUIRED(mu_);
+  [[nodiscard]] bool IsIdleUnlocked() const ABSL_SHARED_LOCKS_REQUIRED(mu_);
 
   Options options_;
   std::shared_ptr<scheduler::CommandQueue> admission_;

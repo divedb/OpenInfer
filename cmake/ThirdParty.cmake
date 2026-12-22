@@ -47,9 +47,33 @@ target_link_libraries(openinfer_minja INTERFACE nlohmann_json::nlohmann_json)
 # project itself, and coro_http has no compiled sources — src/coro_http holds
 # only examples. The serving spike re-evaluates a compiled setup.
 find_package(Threads REQUIRED)
+# Cinatra 0.3.0 reads an uninitialized WebSocket flag before dispatch when
+# Content-Type is absent. Its public API can only set the flag to true.
+# Keep the pinned checkout pristine. Mirror the sibling headers together
+# because Cinatra mixes relative includes with <cinatra/...> includes.
+set(cinatra_src "${THIRD_PARTY_DIR}/yalantinglibs/include/ylt/thirdparty/cinatra")
+set(cinatra_include "${CMAKE_CURRENT_BINARY_DIR}/generated/coro_http")
+file(GLOB cinatra_headers "${cinatra_src}/*.hpp" "${cinatra_src}/*.h")
+foreach(header IN LISTS cinatra_headers)
+  get_filename_component(name "${header}" NAME)
+  set(output "${cinatra_include}/cinatra/${name}")
+  if(name STREQUAL "coro_http_request.hpp")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${header}")
+    file(READ "${header}" request)
+    if(NOT request MATCHES "bool is_websocket_;")
+      message(FATAL_ERROR "Recheck the Cinatra WebSocket initializer workaround")
+    endif()
+    string(REPLACE "bool is_websocket_;" "bool is_websocket_ = false;" request "${request}")
+    file(CONFIGURE OUTPUT "${output}" CONTENT "${request}" @ONLY)
+  else()
+    configure_file("${header}" "${output}" COPYONLY)
+  endif()
+endforeach()
+
 add_library(openinfer_coro_http INTERFACE)
 add_library(openinfer::coro_http ALIAS openinfer_coro_http)
 target_include_directories(openinfer_coro_http SYSTEM INTERFACE
+                           "${cinatra_include}"
                            "${THIRD_PARTY_DIR}/yalantinglibs/include"
                            "${THIRD_PARTY_DIR}/yalantinglibs/include/ylt/thirdparty")
 target_compile_features(openinfer_coro_http INTERFACE cxx_std_20)
@@ -61,6 +85,7 @@ target_link_libraries(openinfer_coro_http INTERFACE Threads::Threads)
 add_library(openinfer_async_simple INTERFACE)
 add_library(openinfer::async_simple ALIAS openinfer_async_simple)
 target_include_directories(openinfer_async_simple SYSTEM INTERFACE
+                           "${cinatra_include}"
                            "${THIRD_PARTY_DIR}/yalantinglibs/include/ylt/thirdparty")
 target_compile_features(openinfer_async_simple INTERFACE cxx_std_20)
 

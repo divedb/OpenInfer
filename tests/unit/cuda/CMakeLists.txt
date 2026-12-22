@@ -10,6 +10,7 @@ openinfer_add_unit_test(graph_test openinfer_cuda)
 openinfer_add_unit_test(tensor_map_test openinfer_cuda)
 openinfer_add_unit_test(cublas_lt_test openinfer_cuda)
 openinfer_add_unit_test(nvtx_test openinfer_cuda)
+openinfer_add_unit_test(multi_gpu_test openinfer_cuda)
 if(NCCL_FOUND)
   openinfer_add_unit_test(nccl_test openinfer_cuda)
 endif()
@@ -21,7 +22,7 @@ file(WRITE "${CMAKE_BINARY_DIR}/cuda_lsan_suppressions.txt" "leak:libcuda\n")
 set_tests_properties(
     cuda_device_test cuda_stream_event_test cuda_memory_test cuda_vmm_test
     cuda_multicast_test cuda_program_module_test cuda_graph_test
-    cuda_tensor_map_test cuda_cublas_lt_test cuda_nvtx_test
+    cuda_tensor_map_test cuda_cublas_lt_test cuda_nvtx_test cuda_multi_gpu_test
     PROPERTIES ENVIRONMENT
                "LSAN_OPTIONS=suppressions=${CMAKE_BINARY_DIR}/cuda_lsan_suppressions.txt")
 if(NCCL_FOUND)

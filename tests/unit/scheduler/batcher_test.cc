@@ -463,9 +463,7 @@ TEST(PdDirectBatchingTest, UsesFullPromptLengthAcrossChunks) {
 
   internal::PrefillTask& continuing = prefill_tasks[1];
   continuing.params.pos += static_cast<std::uint32_t>(kTokensPerPage);
-  continuing.prompt.erase(
-      continuing.prompt.begin(),
-      continuing.prompt.begin() + static_cast<std::ptrdiff_t>(kTokensPerPage));
+  continuing.consumed += kTokensPerPage;
   EXPECT_TRUE(continuing.ShortDirectExport());
 }
 
@@ -739,7 +737,7 @@ TEST(ImportedFirstTokenTest, UsesExplicitTokenStep) {
   EXPECT_EQ(TryRecv(stream.second).token, 9);
   const internal::PrefillTask& task =
       BatcherAccess::PrefillTasks(*batcher.batcher).front();
-  EXPECT_EQ(task.prompt, (std::deque<std::uint32_t>{9}));
+  EXPECT_EQ(task.prompt, (std::vector<std::uint32_t>{9}));
   EXPECT_EQ(task.params.pos, 2);
   EXPECT_EQ(task.params.processed_tokens, (std::vector<std::uint32_t>{7, 8}));
   for (const internal::Pipe& stage : BatcherAccess::Pipe(*batcher.batcher)) {
@@ -781,7 +779,7 @@ TEST(ControlMessagesTest, PassWaitingAdmissionsWhenAllCacheSlotsAreHeld) {
   auto admitted = BatcherAccess::AcceptTask(*batcher.batcher, queue);
   ASSERT_TRUE(admitted.ok());
   ASSERT_TRUE(admitted->has_value());
-  EXPECT_EQ(Required(*admitted).prompt, (std::deque<std::uint32_t>{7}));
+  EXPECT_EQ(Required(*admitted).prompt, (std::vector<std::uint32_t>{7}));
 }
 
 TEST(FullCacheSlotsTest, LeaveStandaloneRequestsInBoundedChannel) {
@@ -803,7 +801,7 @@ TEST(FullCacheSlotsTest, LeaveStandaloneRequestsInBoundedChannel) {
   auto next = BatcherAccess::AcceptTask(*batcher.batcher, queue);
   ASSERT_TRUE(next.ok());
   ASSERT_TRUE(next->has_value());
-  EXPECT_EQ(Required(*next).prompt, (std::deque<std::uint32_t>{7}));
+  EXPECT_EQ(Required(*next).prompt, (std::vector<std::uint32_t>{7}));
 }
 
 TEST(DeferredAdmissionsTest, KeepSenderBackpressureAndControlCapacity) {
@@ -862,7 +860,7 @@ TEST(DeferredAdmissionsTest, KeepSenderBackpressureAndControlCapacity) {
   auto first = BatcherAccess::AcceptTask(*batcher.batcher, queue);
   ASSERT_TRUE(first.ok());
   ASSERT_TRUE(first->has_value());
-  EXPECT_EQ(Required(*first).prompt, (std::deque<std::uint32_t>{10}));
+  EXPECT_EQ(Required(*first).prompt, (std::vector<std::uint32_t>{10}));
 }
 
 TEST(CommandQueueTest, AsyncSendAndCloseWakeAnIdleBatcher) {
@@ -929,7 +927,7 @@ TEST(IdleBatcherWakesTest, ForControlBeforeNextAdmission) {
   auto admitted = BatcherAccess::AcceptTask(*batcher.batcher, admissions);
   ASSERT_TRUE(admitted.ok());
   ASSERT_TRUE(admitted->has_value());
-  EXPECT_EQ(Required(*admitted).prompt, (std::deque<std::uint32_t>{7}));
+  EXPECT_EQ(Required(*admitted).prompt, (std::vector<std::uint32_t>{7}));
   producer.join();
   EXPECT_TRUE(handled.load());
 }
@@ -1079,7 +1077,7 @@ TEST(ChunkedPrefillTest, KeepsDecodePageFloorUntilContinuationFinishes) {
     const internal::PrefillTask& waiting =
         BatcherAccess::PrefillTasks(*batcher.batcher).front();
     EXPECT_EQ(waiting.params.pos, kTokensPerPage);
-    EXPECT_EQ(waiting.prompt.size(), kTokensPerPage);
+    EXPECT_EQ(waiting.RemainingPrompt().size(), kTokensPerPage);
   }
 
   held_page.reset();
@@ -1394,7 +1392,7 @@ TEST(PartialPrefillAndDecodeSwapsTest, ResetBeforeExactReplay) {
     BatcherAccess::PrefillTasks(*batcher.batcher).pop_front();
     replay.emplace(std::move(task));
   }
-  while (!Required(replay).prompt.empty()) {
+  while (!Required(replay).RemainingPrompt().empty()) {
     BatcherAccess::Batch(*batcher.batcher).clear();
     auto next = BatcherAccess::AppendPrefillTokens(
         *batcher.batcher, std::move(Required(replay)), 0, kTokensPerPage, 0);
@@ -1459,24 +1457,33 @@ TEST(PartialPrefillAndDecodeSwapsTest, ResetBeforeExactReplay) {
       uninterrupted);
 }
 
+void QueueMixedLifetimes(CommandQueue& queue,
+                         std::vector<base::TokenStream::Receiver>& responses) {
+  for (std::uint32_t i = 0; i < 4; ++i) {
+    auto [request, receiver] = RequestWithReceiver(i, i == 0 || i == 3 ? 3 : 1);
+    responses.push_back(std::move(receiver));
+    ASSERT_TRUE(queue.TrySend(GenerateCommand{std::move(request)}).ok());
+  }
+}
+
+void CheckMixedLifetimes(std::vector<base::TokenStream::Receiver>& responses) {
+  for (std::size_t i = 0; i < responses.size(); ++i) {
+    EXPECT_EQ(TryRecv(responses[i]).token, GeneratedToken(0, i));
+    EXPECT_EQ(responses[i].IsFinished(), i == 1 || i == 2);
+  }
+}
+
 TEST(BatcherRetirementTest, AdjacentFinishesPreserveBothLiveNeighbors) {
   auto mock = MockExecutor::Create(1);
   auto batcher =
       FinishMock(std::move(mock.first), mock.second, BatcherOptions{});
   CommandQueue queue(4);
   std::vector<base::TokenStream::Receiver> responses;
-  for (std::uint32_t i = 0; i < 4; ++i) {
-    auto [request, receiver] = RequestWithReceiver(i, i == 0 || i == 3 ? 3 : 1);
-    responses.push_back(std::move(receiver));
-    ASSERT_TRUE(queue.TrySend(GenerateCommand{std::move(request)}).ok());
-  }
+  ASSERT_NO_FATAL_FAILURE(QueueMixedLifetimes(queue, responses));
   ASSERT_TRUE(BatcherAccess::Forward(*batcher.batcher, queue).ok());
   ASSERT_TRUE(BatcherAccess::Forward(*batcher.batcher, queue).ok());
   EXPECT_EQ(BatcherAccess::Total(*batcher.batcher), 2U);
-  for (std::size_t i = 0; i < responses.size(); ++i) {
-    EXPECT_EQ(TryRecv(responses[i]).token, GeneratedToken(0, i));
-    EXPECT_EQ(responses[i].IsFinished(), i == 1 || i == 2);
-  }
+  CheckMixedLifetimes(responses);
   const auto& tasks = BatcherAccess::Pipe(*batcher.batcher)[0].decode_tasks;
   ASSERT_EQ(tasks.size(), 2U);
   EXPECT_EQ(tasks[0].params.processed_tokens.front(), 0U);
@@ -1507,7 +1514,7 @@ TEST(BatcherDropsTest, EmptyAndZeroTokenRequestsBeforePrefill) {
   auto accepted = BatcherAccess::AcceptTask(*batcher.batcher, queue);
   ASSERT_TRUE(accepted.ok());
   ASSERT_TRUE(accepted->has_value());
-  EXPECT_EQ(Required(*accepted).prompt, (std::deque<std::uint32_t>{3}));
+  EXPECT_EQ(Required(*accepted).prompt, (std::vector<std::uint32_t>{3}));
   EXPECT_EQ(TryRecv(empty_stream.second).state, TryState::kDisconnected);
   EXPECT_EQ(TryRecv(zero_stream.second).state, TryState::kDisconnected);
 

@@ -71,18 +71,18 @@ engine::ContinuationState TaskParams::ContinuationState(
 PrefillTask TaskParams::IntoReplayPrefill() && {
   std::vector<std::uint32_t> processed = std::move(processed_tokens);
   PrefillTask task{
-      .prompt = std::deque<std::uint32_t>(processed.begin(), processed.end()),
+      .prompt = std::move(processed),
       .params = std::move(*this),
       .pending_kv_export = std::nullopt,
   };
-  task.params.replay_tokens_left = processed.size();
+  task.params.replay_tokens_left = task.prompt.size();
   task.params.pos = 0;
   // Rebuilding the full history consumes one draw per input row. Rewind
   // the same request stream so recomputation cannot advance future draws.
   task.params.rng.SetWordPos(0);
   task.params.page_map.clear();
   task.params.processed_tokens = {};
-  task.params.processed_tokens.reserve(processed.size());
+  task.params.processed_tokens.reserve(task.prompt.size());
   return task;
 }
 
@@ -92,10 +92,11 @@ void PrefillTask::ResetForReplay() {
   params.rng.SetWordPos(0);
   // The replay prompt is the already-processed history followed by the
   // unprocessed tail.
-  std::deque<std::uint32_t> replayed(params.processed_tokens.begin(),
-                                     params.processed_tokens.end());
-  replayed.insert(replayed.end(), prompt.begin(), prompt.end());
-  prompt = std::move(replayed);
+  const auto tail = RemainingPrompt();
+  params.processed_tokens.insert(params.processed_tokens.end(), tail.begin(),
+                                 tail.end());
+  prompt.swap(params.processed_tokens);
+  consumed = 0;
   params.processed_tokens.clear();
   params.page_map.clear();
 }
@@ -444,8 +445,7 @@ absl::StatusOr<std::optional<internal::PrefillTask>> Batcher::AcceptTask(
     };
     params.processed_tokens.reserve(task->prompt.size() * 2);
     internal::PrefillTask prefill{
-        .prompt =
-            std::deque<std::uint32_t>(task->prompt.begin(), task->prompt.end()),
+        .prompt = std::move(task->prompt),
         .params = std::move(params),
         .pending_kv_export = std::nullopt,
     };
@@ -484,7 +484,7 @@ Batcher::AppendPrefillTokens(internal::PrefillTask task,
                              std::size_t current_batch, std::size_t max_tokens,
                              std::uint64_t generation) {
   // Batcher::append_prefill_tokens (batcher.rs).
-  if (task.prompt.empty()) {
+  if (task.RemainingPrompt().empty()) {
     // Defensive backstop for internal and test callers that bypass
     // AcceptTask: dropping the invalid task instead of placing it back
     // on the prefill queue forever.
@@ -493,11 +493,11 @@ Batcher::AppendPrefillTokens(internal::PrefillTask task,
 
   std::size_t available = max_tokens;
   std::vector<engine::TokenRow> prefill_batch;
-  prefill_batch.reserve(std::min(available, task.prompt.size()));
+  prefill_batch.reserve(std::min(available, task.RemainingPrompt().size()));
 
   while (available > 0) {
     const std::uint32_t position = task.params.pos;
-    const bool is_last = task.prompt.size() == 1;
+    const bool is_last = task.RemainingPrompt().size() == 1;
 
     std::optional<std::size_t> new_page;
 
@@ -505,7 +505,7 @@ Batcher::AppendPrefillTokens(internal::PrefillTask task,
         task.params.page_map.size() <=
             static_cast<std::size_t>(position) / engine::kTokensPerPage) {
       if (available < engine::kTokensPerPage &&
-          available < task.prompt.size()) {
+          available < task.RemainingPrompt().size()) {
         // The prefiller can only deal with whole pages, so unless there
         // is room for an entire page, do not bother at all.
         break;
@@ -523,8 +523,8 @@ Batcher::AppendPrefillTokens(internal::PrefillTask task,
 
     --available;
 
-    const std::uint32_t token = task.prompt.front();
-    task.prompt.pop_front();
+    const std::uint32_t token = task.RemainingPrompt().front();
+    ++task.consumed;
     task.params.pos += 1;
 
     task.params.processed_tokens.push_back(token);
@@ -897,14 +897,15 @@ absl::Status Batcher::Forward(CommandQueue& admission) {
     }
 
     std::size_t min_pages_required = 0;
-    if (task.prompt.size() == 1 &&
+    if (task.RemainingPrompt().size() == 1 &&
         task.params.page_map.size() >
             static_cast<std::size_t>(task.params.pos) /
                 engine::kTokensPerPage) {
       min_pages_required = 0;
     } else {
-      min_pages_required = executor_->PagesRequired(
-          static_cast<std::size_t>(task.params.pos), task.prompt.size());
+      min_pages_required =
+          executor_->PagesRequired(static_cast<std::size_t>(task.params.pos),
+                                   task.RemainingPrompt().size());
     }
     if (executor_->TotalPages() < min_pages_required) {
       // Not enough pages exist to run this task, drop it.
@@ -1072,8 +1073,7 @@ absl::StatusOr<std::optional<internal::PrefillTask>> Batcher::AdmitPrefill(
   };
   params.processed_tokens.reserve(task.prompt.size());
   internal::PrefillTask prefill{
-      .prompt =
-          std::deque<std::uint32_t>(task.prompt.begin(), task.prompt.end()),
+      .prompt = std::move(task.prompt),
       .params = std::move(params),
       .pending_kv_export =
           internal::PendingKvExport{request_id, std::move(reply), std::nullopt},
@@ -1169,6 +1169,7 @@ absl::StatusOr<disagg::Destination> Batcher::PrepareDecode(
     cache_slot = std::move(reservation.slot);
     pages = std::move(reservation.pages);
     std::vector<std::size_t> physical;
+    physical.reserve(pages.size());
     for (const auto& page : pages) {
       physical.push_back(page.page());
     }
@@ -1502,7 +1503,7 @@ void Batcher::CommitFirstToken(internal::TaskParams params,
   }
 
   internal::PrefillTask prefill{
-      .prompt = std::deque<std::uint32_t>{first_token},
+      .prompt = {first_token},
       .params = std::move(params),
       .pending_kv_export = std::nullopt,
   };

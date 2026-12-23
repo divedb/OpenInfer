@@ -183,9 +183,10 @@ fn main() {
         for sample in &mut trials {
             *sample = window(active, incoming, penalties);
         }
+        let samples_ns = trials.map(|time| time.as_secs_f64() * 1e9 / STEPS as f64);
         trials.sort();
         println!(
-            "active={active} incoming={incoming} penalties={penalties} median_ns={:.1}",
+            "active={active} incoming={incoming} penalties={penalties} median_ns={:.1} samples_ns={samples_ns:?}",
             trials[2].as_secs_f64() * 1e9 / STEPS as f64
         );
     }

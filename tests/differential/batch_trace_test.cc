@@ -757,22 +757,24 @@ void UseUninterruptedDraws(const json& scenario, std::vector<json>& steps) {
   }
   std::map<std::size_t, json> draws;
   std::size_t changed = 0;
+  const auto compare_batch = [&](json& batch) {
+    for (auto& row : batch) {
+      auto& draw = row.at("rand");
+      const auto position = row.at("position").get<std::size_t>();
+      const auto [it, inserted] = draws.emplace(position, draw);
+      if (!inserted && draw != it->second) {
+        draw = it->second;
+        ++changed;
+      }
+    }
+  };
   for (auto& step : steps) {
     if (step.at("action") != "forward") {
       continue;
     }
     for (auto& call : step.at("calls")) {
-      if (!call.contains("batch")) {
-        continue;
-      }
-      for (auto& row : call.at("batch")) {
-        auto& draw = row.at("rand");
-        const auto position = row.at("position").get<std::size_t>();
-        const auto [it, inserted] = draws.emplace(position, draw);
-        if (!inserted && draw != it->second) {
-          draw = it->second;
-          ++changed;
-        }
+      if (call.contains("batch")) {
+        compare_batch(call.at("batch"));
       }
     }
   }

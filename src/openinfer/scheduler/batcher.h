@@ -151,11 +151,18 @@ struct PendingKvExport {
 
 /// \brief A prompt-feeding task.
 struct PrefillTask {
-  /// The unprocessed prompt tail; popped from the front.
-  std::deque<std::uint32_t> prompt;
+  /// Own the admitted vector across chunks. Moving a task between queues
+  /// only transfers its buffer. PD may start at a nonzero cache position.
+  std::vector<std::uint32_t> prompt;
+  std::size_t consumed = 0;
   TaskParams params;
   /// Set for disaggregated prefills awaiting their export.
   std::optional<PendingKvExport> pending_kv_export;
+
+  /// \brief The prompt suffix still to be submitted.
+  [[nodiscard]] std::span<const std::uint32_t> RemainingPrompt() const {
+    return std::span(prompt).subspan(consumed);
+  }
 
   /// \brief Resets a partially prefilled task for recompute replay.
   void ResetForReplay();
@@ -166,7 +173,7 @@ struct PrefillTask {
   ///         FP8 FA3 minimum context.
   [[nodiscard]] bool ShortDirectExport() const {
     return pending_kv_export.has_value() &&
-           static_cast<std::size_t>(params.pos) + prompt.size() <
+           static_cast<std::size_t>(params.pos) + RemainingPrompt().size() <
                kFp8Fa3MinContext;
   }
 };

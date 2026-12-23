@@ -1,0 +1,5 @@
+# GoogleTest expands each assertion into a switch and a conditional. Count
+# control flow in the fixtures and numerical oracles, excluding macro internals.
+InheritParentConfig: true
+CheckOptions:
+  readability-function-cognitive-complexity.IgnoreMacros: true

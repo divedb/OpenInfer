@@ -27,9 +27,11 @@ if git submodule status | grep -qE '^[+-U]'; then
 fi
 
 echo '== clang-tidy =='
-cmake --preset host-clang-debug >/dev/null
+# A configure-only tree has no Ninja-generated .modmap response files.
+# The project uses headers, so clang-tidy can read a database without module scans.
+cmake --preset host-clang-debug -B build/lint -DCMAKE_CXX_SCAN_FOR_MODULES=OFF >/dev/null
 # shellcheck disable=SC2046
-clang-tidy-18 -p build/host-clang-debug \
+clang-tidy-18 -p build/lint \
     $(git ls-files '*.cc')
 
 echo 'lint: OK'

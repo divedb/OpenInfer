@@ -26,6 +26,31 @@ std::optional<cuda::NvrtcArch> ArchFor(std::string_view spelling) {
   return std::nullopt;
 }
 
+absl::StatusOr<std::vector<cuda::NvrtcArch>> LoadArchitectures(
+    const nlohmann::json& family, std::string_view name) {
+  const auto listed = family.find("archs");
+  if (listed == family.end() || !listed->is_array() || listed->empty()) {
+    return absl::InternalError(
+        absl::StrCat("kernel family ", name, " has no target architectures"));
+  }
+
+  std::vector<cuda::NvrtcArch> archs;
+  for (const auto& spelling : *listed) {
+    if (!spelling.is_string()) {
+      return absl::InternalError(absl::StrCat(
+          "kernel family ", name, " has a non-string architecture"));
+    }
+    const auto& target = spelling.get_ref<const std::string&>();
+    const auto arch = ArchFor(target);
+    if (!arch) {
+      return absl::InternalError(
+          absl::StrCat("kernel family ", name, " lists unknown arch ", target));
+    }
+    archs.push_back(*arch);
+  }
+  return archs;
+}
+
 }  // namespace
 
 absl::StatusOr<KernelFamily> KernelFamily::Load(std::string_view name) {
@@ -79,20 +104,7 @@ absl::StatusOr<KernelFamily> KernelFamily::Load(std::string_view name) {
       registered.emplace_back(embedded->name);
     }
 
-    std::vector<cuda::NvrtcArch> archs;
-    const auto listed = family.find("archs");
-    if (listed != family.end() && listed->is_array()) {
-      for (const nlohmann::json& spelling : *listed) {
-        const std::optional<cuda::NvrtcArch> arch =
-            ArchFor(spelling.get<std::string>());
-        if (!arch.has_value()) {
-          return absl::InternalError(absl::StrCat("kernel family ", name,
-                                                  " lists unknown arch ",
-                                                  spelling.get<std::string>()));
-        }
-        archs.push_back(*arch);
-      }
-    }
+    OPENINFER_ASSIGN_OR_RETURN(auto archs, LoadArchitectures(family, name));
 
     std::size_t page_tokens = 64;
     const auto tokens = family.find("page_tokens");

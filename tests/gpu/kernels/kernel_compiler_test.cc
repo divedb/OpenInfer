@@ -32,7 +32,7 @@ using openinfer::runtime::CudaContextCore;
 using openinfer::runtime::CudaKernels;
 
 std::vector<KernelSpec> Specs(std::initializer_list<KernelSpec> specs) {
-  return std::vector<KernelSpec>(specs);
+  return specs;
 }
 
 TEST(KernelCompilerTest, RegistryCarriesTheManifestAndSources) {
@@ -41,16 +41,16 @@ TEST(KernelCompilerTest, RegistryCarriesTheManifestAndSources) {
   if (!manifest) {
     FAIL() << "missing manifest";
   }
-  EXPECT_GT(manifest->size, 0u);
+  EXPECT_GT(manifest->size, 0U);
 
-  for (std::string_view name :
+  for (std::string_view const name :
        {"sm80/entry.cu", "sm80/defs.cuh", "sm80/shared.cuh", "reduce.cuh",
         "inference.cu", "ptx.cuh", "fa3_exact.cuh"}) {
     const std::optional<EmbeddedSource> source = FindEmbeddedSource(name);
     if (!source) {
       FAIL() << name;
     }
-    EXPECT_GT(source->size, 0u) << name;
+    EXPECT_GT(source->size, 0U) << name;
   }
   EXPECT_FALSE(FindEmbeddedSource("no_such.cuh").has_value());
 }
@@ -129,7 +129,9 @@ TEST(KernelCompilerTest, CompilesTheReferenceFamilyForSm90a) {
 }
 
 TEST(KernelCompilerTest, LoadResolvesEveryRequestedName) {
-  OPENINFER_REQUIRE_GPU();
+  if (!cuda::testing::GpuAvailable()) {
+    GTEST_SKIP() << "no CUDA device available";
+  }
 
   const CudaContextCore core = CudaContextCore::New(0).value();
   const RMSNormLauncher rmsnorm(4096, 1e-5F);
@@ -171,7 +173,9 @@ TEST(KernelCompilerTest, RejectsExplicitTargetDifferentFromDevice) {
 }
 
 TEST(KernelCompilerTest, LoadsLlamaDenseReferenceSymbols) {
-  OPENINFER_REQUIRE_GPU();
+  if (!cuda::testing::GpuAvailable()) {
+    GTEST_SKIP() << "no CUDA device available";
+  }
   if (cuda::testing::DeviceNvrtcArch() != cuda::NvrtcArch::kSm90a) {
     GTEST_SKIP() << "requires Hopper";
   }
@@ -187,7 +191,7 @@ TEST(KernelCompilerTest, LoadsLlamaDenseReferenceSymbols) {
     }
     specs.push_back(spec);
   }
-  ASSERT_EQ(specs.size(), 18u);
+  ASSERT_EQ(specs.size(), 18U);
   const auto compiler = KernelCompiler::Create("reference", specs);
   ASSERT_TRUE(compiler.ok()) << compiler.status();
   const auto core = CudaContextCore::New(0).value();

@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdint>
 #include <random>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -37,6 +38,8 @@ constexpr std::size_t kMaxPositionEmbeddings = 8192;
 constexpr float kRmsNormEps = 1e-5F;
 
 std::vector<BFloat16> RandVec(std::size_t size) {
+  // Fixed seed for reproducible CPU/GPU comparisons.
+  // NOLINTNEXTLINE(cert-msc32-c,cert-msc51-cpp)
   std::mt19937 rng(42);
   std::uniform_real_distribution<float> distribution(-8.5F, 8.5F);
   std::vector<BFloat16> values(size);
@@ -65,13 +68,14 @@ void CompareRelative(const std::vector<BFloat16>& expected,
 class SharedOpsTest : public ::testing::TestWithParam<const char*> {
  protected:
   void SetUp() override {
-    OPENINFER_REQUIRE_GPU();
+    if (!cuda::testing::GpuAvailable()) {
+      GTEST_SKIP() << "no CUDA device available";
+    }
     if (std::string_view(GetParam()) == "sm90a" &&
         cuda::testing::DeviceNvrtcArch() != cuda::NvrtcArch::kSm90a) {
       GTEST_SKIP() << "requires Hopper";
     }
     core_ = CudaContextCore::New(0).value();
-    stream_ = &core_.main_stream();
   }
 
   [[nodiscard]] CudaKernels LoadKernels(
@@ -83,8 +87,12 @@ class SharedOpsTest : public ::testing::TestWithParam<const char*> {
         .value();
   }
 
+  [[nodiscard]] const cuda::Stream& stream() const {
+    return core_.main_stream();
+  }
+
+ private:
   CudaContextCore core_;
-  const cuda::Stream* stream_ = nullptr;
 };
 
 INSTANTIATE_TEST_SUITE_P(Families, SharedOpsTest,
@@ -101,24 +109,24 @@ TEST_P(SharedOpsTest, RmsnormMatchesTheCpuOracle) {
   const CudaKernels kernels = LoadKernels({launcher.Spec()});
 
   const TensorView<BFloat16> state =
-      TensorView<BFloat16>::load(*stream_, hidden_state,
+      TensorView<BFloat16>::load(stream(), hidden_state,
                                  runtime::Shape{kBatch, kHiddenSize})
           .value();
   const TensorView<BFloat16> temp_hs =
-      TensorView<BFloat16>::calloc(*stream_,
+      TensorView<BFloat16>::calloc(stream(),
                                    runtime::Shape{kBatch, kHiddenSize})
           .value();
   const TensorView<BFloat16> weight_view =
-      TensorView<BFloat16>::load(*stream_, weights, runtime::Shape{kHiddenSize})
+      TensorView<BFloat16>::load(stream(), weights, runtime::Shape{kHiddenSize})
           .value();
-  ASSERT_TRUE(stream_->Sync().ok());
+  ASSERT_TRUE(stream().Sync().ok());
 
   ASSERT_TRUE(
-      launcher.Launch(kernels, *stream_, temp_hs, state, weight_view, kBatch)
+      launcher.Launch(kernels, stream(), temp_hs, state, weight_view, kBatch)
           .ok());
 
-  const auto result = temp_hs.to_page_locked(*stream_).value();
-  ASSERT_TRUE(stream_->Sync().ok());
+  const auto result = temp_hs.to_page_locked(stream()).value();
+  ASSERT_TRUE(stream().Sync().ok());
 
   // The CPU oracle, in f32 like the reference's.
   std::vector<BFloat16> expected(kHiddenSize * kBatch);
@@ -153,20 +161,20 @@ TEST_P(SharedOpsTest, SiluMatchesTheCpuOracle) {
   const CudaKernels kernels = LoadKernels({launcher.Spec()});
 
   const TensorView<BFloat16> gate_view =
-      TensorView<BFloat16>::load(*stream_, gate,
+      TensorView<BFloat16>::load(stream(), gate,
                                  runtime::Shape{kBatch, kIntermediateSize})
           .value();
   const TensorView<BFloat16> up_view =
-      TensorView<BFloat16>::load(*stream_, up,
+      TensorView<BFloat16>::load(stream(), up,
                                  runtime::Shape{kBatch, kIntermediateSize})
           .value();
-  ASSERT_TRUE(stream_->Sync().ok());
+  ASSERT_TRUE(stream().Sync().ok());
 
   ASSERT_TRUE(
-      launcher.Launch(kernels, *stream_, gate_view, up_view, kBatch).ok());
+      launcher.Launch(kernels, stream(), gate_view, up_view, kBatch).ok());
 
-  const auto result = gate_view.to_page_locked(*stream_).value();
-  ASSERT_TRUE(stream_->Sync().ok());
+  const auto result = gate_view.to_page_locked(stream()).value();
+  ASSERT_TRUE(stream().Sync().ok());
 
   std::vector<BFloat16> expected(gate.size());
   for (std::size_t i = 0; i < gate.size(); ++i) {
@@ -209,29 +217,29 @@ TEST_P(SharedOpsTest, RopeRotatesLikeTheCpuOracle) {
   const CudaKernels kernels = LoadKernels({launcher.Spec()});
 
   const TensorView<BFloat16> state_view =
-      TensorView<BFloat16>::load(*stream_, state,
+      TensorView<BFloat16>::load(stream(), state,
                                  runtime::Shape{kBatch, kHiddenSize})
           .value();
   const TensorView<float> freq_view =
-      TensorView<float>::load(*stream_, freq, runtime::Shape{kHeadDim / 2})
+      TensorView<float>::load(stream(), freq, runtime::Shape{kHeadDim / 2})
           .value();
   const TensorView<PromptParams> params_view =
-      TensorView<PromptParams>::load(*stream_, params, runtime::Shape{kBatch})
+      TensorView<PromptParams>::load(stream(), params, runtime::Shape{kBatch})
           .value();
-  ASSERT_TRUE(stream_->Sync().ok());
+  ASSERT_TRUE(stream().Sync().ok());
 
   ASSERT_TRUE(
       launcher
-          .Launch(kernels, *stream_, state_view, freq_view, params_view, kBatch)
+          .Launch(kernels, stream(), state_view, freq_view, params_view, kBatch)
           .ok());
 
-  const auto result = state_view.to_page_locked(*stream_).value();
-  ASSERT_TRUE(stream_->Sync().ok());
+  const auto result = state_view.to_page_locked(stream()).value();
+  ASSERT_TRUE(stream().Sync().ok());
 
   // The CPU oracle: per head, per pair, the complex rotation.
   std::vector<BFloat16> expected = state;
   for (std::size_t row = 0; row < kBatch; ++row) {
-    const float position = static_cast<float>(params[row].position);
+    const auto position = static_cast<float>(params[row].position);
     for (std::size_t head = 0; head < kHiddenSize / kHeadDim; ++head) {
       for (std::size_t pair = 0; pair < kHeadDim / 2; ++pair) {
         const float w = freq[pair] * position;
@@ -284,31 +292,31 @@ TEST_P(SharedOpsTest, MergeParamsCarriesTheTable) {
   const CudaKernels kernels = LoadKernels({launcher.Spec()});
 
   const TensorView<PromptParams> params_view =
-      TensorView<PromptParams>::calloc(*stream_, runtime::Shape{kBatch})
+      TensorView<PromptParams>::calloc(stream(), runtime::Shape{kBatch})
           .value();
   const TensorView<PromptParams> prev_view =
-      TensorView<PromptParams>::load(*stream_, params_prev,
+      TensorView<PromptParams>::load(stream(), params_prev,
                                      runtime::Shape{kBatch})
           .value();
   const TensorView<PromptParams> in_view =
-      TensorView<PromptParams>::load(*stream_, params_in,
+      TensorView<PromptParams>::load(stream(), params_in,
                                      runtime::Shape{kBatch})
           .value();
   const TensorView<std::uint32_t> alloc_map =
       TensorView<std::uint32_t>::calloc(
-          *stream_, runtime::Shape{kMaxTasks, kAllocMapSize})
+          stream(), runtime::Shape{kMaxTasks, kAllocMapSize})
           .value();
-  ASSERT_TRUE(stream_->Sync().ok());
+  ASSERT_TRUE(stream().Sync().ok());
 
   ASSERT_TRUE(launcher
-                  .Launch(kernels, *stream_, params_view, prev_view, in_view,
+                  .Launch(kernels, stream(), params_view, prev_view, in_view,
                           alloc_map, kBatch, false)
                   .ok());
-  ASSERT_TRUE(stream_->Sync().ok());
+  ASSERT_TRUE(stream().Sync().ok());
 
-  const auto merged = params_view.to_page_locked(*stream_).value();
-  const auto pages = alloc_map.to_page_locked(*stream_).value();
-  ASSERT_TRUE(stream_->Sync().ok());
+  const auto merged = params_view.to_page_locked(stream()).value();
+  const auto pages = alloc_map.to_page_locked(stream()).value();
+  ASSERT_TRUE(stream().Sync().ok());
 
   for (std::size_t i = 0; i < kBatch; ++i) {
     const PromptParams& row = merged.data()[i];
@@ -332,7 +340,8 @@ TEST_P(SharedOpsTest, InPlaceContinuationUsesMergedSlotAndPosition) {
   constexpr std::size_t kRows = 65;
   const MergeParamsLauncher launcher(128);
   const auto kernels = LoadKernels({launcher.Spec()});
-  std::vector<PromptParams> prev(kRows), incoming(kRows);
+  std::vector<PromptParams> prev(kRows);
+  std::vector<PromptParams> incoming(kRows);
   for (std::uint32_t i = 0; i < kRows; ++i) {
     prev[i].token = 100 + i;
     prev[i].position = 63;
@@ -346,34 +355,35 @@ TEST_P(SharedOpsTest, InPlaceContinuationUsesMergedSlotAndPosition) {
   incoming[1].position = 17;
   incoming[1].slot = 65535;
   const auto input =
-      TensorView<PromptParams>::load(*stream_, incoming, runtime::Shape{kRows})
+      TensorView<PromptParams>::load(stream(), incoming, runtime::Shape{kRows})
           .value();
-  for (bool relay : {false, true}) {
+  for (bool const relay : {false, true}) {
     const auto table =
-        TensorView<PromptParams>::load(*stream_, prev, runtime::Shape{kRows})
+        TensorView<PromptParams>::load(stream(), prev, runtime::Shape{kRows})
             .value();
     const auto map =
-        TensorView<std::uint32_t>::calloc(*stream_, runtime::Shape{kRows, 2})
+        TensorView<std::uint32_t>::calloc(stream(), runtime::Shape{kRows, 2})
             .value();
     ASSERT_TRUE(
         launcher
-            .Launch(kernels, *stream_, table, table, input, map, kRows, relay)
+            .Launch(kernels, stream(), table, table, input, map, kRows, relay)
             .ok());
-    const auto merged = table.to_page_locked(*stream_).value();
-    const auto pages = map.to_page_locked(*stream_).value();
+    const auto merged = table.to_page_locked(stream()).value();
+    const auto pages = map.to_page_locked(stream()).value();
     for (std::size_t i = 0; i < kRows; ++i) {
       const auto& row = merged.data()[i];
-      EXPECT_EQ(row.position, i == 1 ? 17u : 64u);
+      EXPECT_EQ(row.position, i == 1 ? 17U : 64U);
       EXPECT_EQ(row.token, relay || i == 1 ? incoming[i].token
                                            : prev[incoming[i].slot].token);
-      EXPECT_EQ(pages.data()[2 * i], 0u);
-      EXPECT_EQ(pages.data()[2 * i + 1], i == incoming[0].slot ? 42u : 0u);
+      EXPECT_EQ(pages.data()[2 * i], 0U);
+      EXPECT_EQ(pages.data()[2 * i + 1], i == incoming[0].slot ? 42U : 0U);
     }
   }
 }
 
 TEST_P(SharedOpsTest, PrefillGatherAndSingleRankNorm) {
-  constexpr unsigned rows = 3, width = 4096;
+  constexpr unsigned rows = 3;
+  constexpr unsigned width = 4096;
   constexpr auto merge = "merge_params_prefill<2>";
   constexpr auto gather = "gather_embeddings<bf16,4096,4,true>";
   constexpr auto reg = "rmsnorm_reg<1,4096>";
@@ -391,66 +401,71 @@ TEST_P(SharedOpsTest, PrefillGatherAndSingleRankNorm) {
   input[2].position = 64;
   input[2].page = 17;
   const auto src =
-      TensorView<PromptParams>::load(*stream_, input, runtime::Shape{rows})
+      TensorView<PromptParams>::load(stream(), input, runtime::Shape{rows})
           .value();
   const auto table =
-      TensorView<PromptParams>::calloc(*stream_, runtime::Shape{rows}).value();
+      TensorView<PromptParams>::calloc(stream(), runtime::Shape{rows}).value();
   const auto map =
-      TensorView<std::uint32_t>::calloc(*stream_, runtime::Shape{2, 2}).value();
+      TensorView<std::uint32_t>::calloc(stream(), runtime::Shape{2, 2}).value();
   const auto counts =
-      TensorView<std::uint32_t>::calloc(*stream_, runtime::Shape{2, 4}).value();
+      TensorView<std::uint32_t>::calloc(stream(), runtime::Shape{2, 4}).value();
   const auto embedding = RandVec(4UL * width);
   const auto weights = RandVec(width);
   const auto emb =
-      TensorView<BFloat16>::load(*stream_, embedding, runtime::Shape{4, width})
+      TensorView<BFloat16>::load(stream(), embedding, runtime::Shape{4, width})
           .value();
   const auto w =
-      TensorView<BFloat16>::load(*stream_, weights, runtime::Shape{width})
+      TensorView<BFloat16>::load(stream(), weights, runtime::Shape{width})
           .value();
   const auto allocate = [&] {
-    return TensorView<BFloat16>::calloc(*stream_, runtime::Shape{rows, width})
+    return TensorView<BFloat16>::calloc(stream(), runtime::Shape{rows, width})
         .value();
   };
-  const auto state = allocate(), residual = allocate(), normalized = allocate(),
-             registered = allocate();
+  const auto state = allocate();
+  const auto residual = allocate();
+  const auto normalized = allocate();
+  const auto registered = allocate();
   const std::vector<std::uint64_t> ptrs{state.device_ptr()};
   const auto peers =
-      TensorView<std::uint64_t>::load(*stream_, ptrs, runtime::Shape{1})
+      TensorView<std::uint64_t>::load(stream(), ptrs, runtime::Shape{1})
           .value();
-  ASSERT_TRUE(cuda::Gpu(kernels.module(), merge, table, src, map, rows, 2u)
+  ASSERT_TRUE(cuda::Gpu(kernels.module(), merge, table, src, map, rows, 2U)
                   .BlockX(32)
-                  .CallIn(*stream_)
+                  .CallIn(stream())
                   .ok());
   ASSERT_TRUE(cuda::Gpu(kernels.module(), gather, state, emb, table, counts)
                   .GridX(rows)
                   .BlockX(256)
-                  .CallIn(*stream_)
+                  .CallIn(stream())
                   .ok());
   ASSERT_TRUE(
       cuda::Gpu(kernels.module(), reg, registered, state, w, kRmsNormEps, width)
           .GridX(rows)
           .BlockX(256)
-          .CallIn(*stream_)
+          .CallIn(stream())
           .ok());
   ASSERT_TRUE(cuda::Gpu(kernels.module(), peer, normalized, residual, peers, w,
                         kRmsNormEps)
                   .GridY(rows)
                   .BlockX(1024)
-                  .CallIn(*stream_)
+                  .CallIn(stream())
                   .ok());
-  const auto pages = map.to_page_locked(*stream_).value();
-  const auto freq = counts.to_page_locked(*stream_).value();
-  EXPECT_EQ(pages.data()[0], 11u);
-  EXPECT_EQ(pages.data()[3], 17u);
-  EXPECT_EQ(freq.data()[2], 2u);
-  EXPECT_EQ(freq.data()[7], 1u);
-  const auto reduced = residual.to_page_locked(*stream_).value();
-  const auto reg_out = registered.to_page_locked(*stream_).value();
-  const auto peer_out = normalized.to_page_locked(*stream_).value();
+  const auto pages = map.to_page_locked(stream()).value();
+  const auto freq = counts.to_page_locked(stream()).value();
+  EXPECT_EQ(pages.data()[0], 11U);
+  EXPECT_EQ(pages.data()[3], 17U);
+  EXPECT_EQ(freq.data()[2], 2U);
+  EXPECT_EQ(freq.data()[7], 1U);
+  const auto reduced = residual.to_page_locked(stream()).value();
+  const auto reg_out = registered.to_page_locked(stream()).value();
+  const auto peer_out = normalized.to_page_locked(stream()).value();
   for (unsigned i = 0; i < rows; ++i) {
-    const auto* x = embedding.data() + std::size_t{input[i].token} * width;
+    const auto x = std::span(embedding).subspan(
+        std::size_t{input[i].token} * width, width);
     float sum = 0;
-    for (unsigned j = 0; j < width; ++j) sum += x[j].ToFloat() * x[j].ToFloat();
+    for (unsigned j = 0; j < width; ++j) {
+      sum += x[j].ToFloat() * x[j].ToFloat();
+    }
     const float rms = std::sqrt(sum / width + kRmsNormEps);
     for (unsigned j = 0; j < width; ++j) {
       const auto idx = i * width + j;
@@ -475,22 +490,22 @@ TEST_P(SharedOpsTest, GemvMatchesTheCpuOracle) {
   const CudaKernels kernels = LoadKernels({launcher.Spec()});
 
   const TensorView<BFloat16> out =
-      TensorView<BFloat16>::calloc(*stream_, runtime::Shape{kRows, kN}).value();
+      TensorView<BFloat16>::calloc(stream(), runtime::Shape{kRows, kN}).value();
   const TensorView<BFloat16> in_view =
-      TensorView<BFloat16>::load(*stream_, input, runtime::Shape{kRows, kK})
+      TensorView<BFloat16>::load(stream(), input, runtime::Shape{kRows, kK})
           .value();
   const TensorView<BFloat16> weight_view =
-      TensorView<BFloat16>::load(*stream_, weight, runtime::Shape{kN, kK})
+      TensorView<BFloat16>::load(stream(), weight, runtime::Shape{kN, kK})
           .value();
-  ASSERT_TRUE(stream_->Sync().ok());
+  ASSERT_TRUE(stream().Sync().ok());
 
   ASSERT_TRUE(
-      launcher.Launch(kernels, *stream_, out, in_view, weight_view, kRows)
+      launcher.Launch(kernels, stream(), out, in_view, weight_view, kRows)
           .ok());
-  ASSERT_TRUE(stream_->Sync().ok());
+  ASSERT_TRUE(stream().Sync().ok());
 
-  const auto result = out.to_page_locked(*stream_).value();
-  ASSERT_TRUE(stream_->Sync().ok());
+  const auto result = out.to_page_locked(stream()).value();
+  ASSERT_TRUE(stream().Sync().ok());
 
   for (std::size_t row = 0; row < kRows; ++row) {
     for (std::size_t o = 0; o < kN; ++o) {

@@ -28,6 +28,18 @@ void BM_RandomRangeInclusiveF32(benchmark::State& state) {
 }
 BENCHMARK(BM_RandomRangeInclusiveF32);
 
+// Compare sequential sampling with seeking to every token independently.
+void BM_SeekAndDraw(benchmark::State& state) {
+  auto rng = ChaCha20Rng::SeedFromU64(100);
+  std::uint64_t pos = 0;
+  for ([[maybe_unused]] auto _ : state) {
+    rng.SetWordPos(pos++);
+    benchmark::DoNotOptimize(RandomRangeInclusiveF32(rng, 0.0F, 1.0F));
+  }
+  state.SetItemsProcessed(state.iterations());
+}
+BENCHMARK(BM_SeekAndDraw);
+
 void BM_SeedFromU64(benchmark::State& state) {
   std::uint64_t seed = 0;
 

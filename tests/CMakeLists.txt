@@ -1,3 +1,14 @@
+# Driver initialization alone leaves process-lifetime allocations on WSL.
+# Share the CUDA platform suppression across GPU callers. Keep LeakSanitizer
+# enabled for project allocations.
+file(WRITE "${CMAKE_BINARY_DIR}/cuda_lsan_suppressions.txt" "leak:libcuda.so\n")
+function(openinfer_cuda_test_environment)
+  if(OPENINFER_SANITIZER STREQUAL "address")
+    set_tests_properties(${ARGN} PROPERTIES ENVIRONMENT
+      "LSAN_OPTIONS=suppressions=${CMAKE_BINARY_DIR}/cuda_lsan_suppressions.txt")
+  endif()
+endfunction()
+
 # Registers `<module>_<subject>` from `<subject>.cc` in the
 # current directory, under the `unit` ctest label. Further arguments
 # are linked PRIVATE. The warning profile and the sanitizer flags apply as for
@@ -31,6 +42,7 @@ function(openinfer_add_gpu_test subject)
   openinfer_target_sanitizers(${name})
   add_test(NAME ${name} COMMAND ${name})
   set_tests_properties(${name} PROPERTIES LABELS "gpu" TIMEOUT 300)
+  openinfer_cuda_test_environment(${name})
 endfunction()
 
 # Registers a GoogleTest executable `name`, built from `<name>.cc` in the

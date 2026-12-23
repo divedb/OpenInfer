@@ -15,16 +15,10 @@ if(NCCL_FOUND)
   openinfer_add_unit_test(nccl_test openinfer_cuda)
 endif()
 
-# The driver allocates one-time internal state that outlives LeakSanitizer's
-# exit check; leaks whose stacks sit inside libcuda are suppressed while
-# everything in our own frames stays checked.
-file(WRITE "${CMAKE_BINARY_DIR}/cuda_lsan_suppressions.txt" "leak:libcuda\n")
-set_tests_properties(
+openinfer_cuda_test_environment(
     cuda_device_test cuda_stream_event_test cuda_memory_test cuda_vmm_test
     cuda_multicast_test cuda_program_module_test cuda_graph_test
-    cuda_tensor_map_test cuda_cublas_lt_test cuda_nvtx_test cuda_multi_gpu_test
-    PROPERTIES ENVIRONMENT
-               "LSAN_OPTIONS=suppressions=${CMAKE_BINARY_DIR}/cuda_lsan_suppressions.txt")
+    cuda_tensor_map_test cuda_cublas_lt_test cuda_nvtx_test cuda_multi_gpu_test)
 if(NCCL_FOUND)
   # NCCL additionally disables the exit leak scan: its one-time
   # allocations report stacks without module names, which no suppression

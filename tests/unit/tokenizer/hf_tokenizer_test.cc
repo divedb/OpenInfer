@@ -166,9 +166,14 @@ void CheckSharedHandle(const HfTokenizer& tokenizer) {
 }
 
 TEST_F(HfTokenizerTest, ConcurrentUseIsSound) {
-  // Only the C++ wrapper serializes shared handle access.
+  // Ordinary text has the same encoding under either special-token setting.
   std::vector<std::thread> threads;
-  threads.reserve(4);
+  threads.reserve(5);
+  threads.emplace_back([this] {
+    for (int i = 0; i < 64; ++i) {
+      ASSERT_TRUE(tokenizer().SetEncodeSpecialTokens(i % 2 == 0).ok());
+    }
+  });
   for (int t = 0; t < 4; ++t) {
     threads.emplace_back([this] {
       for (int i = 0; i < 64; ++i) {

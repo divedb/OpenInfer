@@ -20,6 +20,21 @@ namespace {
 
 using Json = nlohmann::ordered_json;
 
+// Each IO worker formats at most one HTTP date per second. The response
+// owns a copy, so an asynchronous write never borrows the cache.
+std::string HttpDate() {
+  const auto now = absl::Now();
+  const auto second = absl::ToUnixSeconds(now);
+  thread_local std::int64_t cached_second = 0;
+  thread_local std::string cached_date;
+  if (cached_date.empty() || cached_second != second) {
+    cached_date =
+        absl::FormatTime("%a, %d %b %Y %H:%M:%S GMT", now, absl::UTCTimeZone());
+    cached_second = second;
+  }
+  return cached_date;
+}
+
 // The `cf-ai-req-id` header, or the reference's placeholder. An empty
 // header value is indistinguishable from an absent one through the
 // library's lookup, so both fall back here; the id is for logs only.
@@ -97,15 +112,18 @@ Json OpenAITokenChunk(bool chat_shape, std::string_view content) {
 class InferenceHandler::InFlightGuard {
  public:
   explicit InFlightGuard(InferenceHandler* handler) : handler_(handler) {
-    absl::MutexLock lock(handler_->mu_);
+    const absl::MutexLock lock(handler_->mu_);
     ++handler_->active_;
   }
 
   InFlightGuard(const InFlightGuard&) = delete;
   InFlightGuard& operator=(const InFlightGuard&) = delete;
 
+  InFlightGuard(InFlightGuard&&) = delete;
+  InFlightGuard& operator=(InFlightGuard&&) = delete;
+
   ~InFlightGuard() {
-    absl::MutexLock lock(handler_->mu_);
+    const absl::MutexLock lock(handler_->mu_);
     --handler_->active_;
   }
 
@@ -131,12 +149,12 @@ void InferenceHandler::SetAcceptingRequests(bool accepting) {
 bool InferenceHandler::IsAcceptingRequests() const { return accepting_.load(); }
 
 std::size_t InferenceHandler::ActiveRequests() const {
-  absl::MutexLock lock(mu_);
+  const absl::MutexLock lock(mu_);
   return active_;
 }
 
 bool InferenceHandler::WaitUntilIdle(absl::Duration timeout) {
-  absl::MutexLock lock(mu_);
+  const absl::MutexLock lock(mu_);
   return mu_.AwaitWithDeadline(
       absl::Condition(this, &InferenceHandler::IsIdleUnlocked),
       absl::Now() + timeout);
@@ -159,8 +177,7 @@ async_simple::coro::Lazy<void> InferenceHandler::Dispatch(
     cinatra::coro_http_request& req, cinatra::coro_http_response& resp) {
   // Cinatra's gmtime shares storage with the logger's localtime.
   resp.need_date_head(false);
-  resp.add_header("Date", absl::FormatTime("%a, %d %b %Y %H:%M:%S GMT",
-                                           absl::Now(), absl::UTCTimeZone()));
+  resp.add_header("Date", HttpDate());
 
   if (!accepting_.load()) {
     // Shutdown gate: in-flight requests drain, new ones fail fast.
@@ -451,7 +468,10 @@ async_simple::coro::Lazy<void> InferenceHandler::BufferedResponse(
   tokenizer::StreamDecoder decoder;
   std::string response;
   while (true) {
-    const std::optional<std::uint32_t> token = co_await receiver.Next();
+    auto token = receiver.TryNext();
+    if (!token && !receiver.IsFinished()) {
+      token = co_await receiver.Next();
+    }
     if (!resp.get_conn()->tcp_socket().is_open()) {
       resp.set_delay(true);
       co_return;

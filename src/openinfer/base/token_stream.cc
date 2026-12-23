@@ -1,5 +1,6 @@
 #include "openinfer/base/token_stream.h"
 
+#include <atomic>
 #include <cstdint>
 #include <deque>
 #include <memory>
@@ -24,7 +25,7 @@ class TokenStream::State {
     NextAwaiter* resume = nullptr;
     {
       const absl::MutexLock lock(mu_);
-      if (consumer_closed_) {
+      if (ConsumerClosed()) {
         return absl::UnavailableError("token stream closed by the consumer");
       }
       tokens_.push_back(token);
@@ -45,25 +46,23 @@ class TokenStream::State {
   }
 
   void CloseConsumer() {
-    std::deque<std::uint32_t> dropped;
     NextAwaiter* resume = nullptr;
     {
       const absl::MutexLock lock(mu_);
-      consumer_closed_ = true;
-      dropped.swap(tokens_);
+      consumer_closed_.store(true, std::memory_order_relaxed);
+      tokens_.clear();
       resume = std::exchange(pending_, nullptr);
     }
     Resume(resume);
   }
 
   [[nodiscard]] bool ConsumerClosed() const {
-    const absl::MutexLock lock(mu_);
-    return consumer_closed_;
+    return consumer_closed_.load(std::memory_order_relaxed);
   }
 
   [[nodiscard]] bool Closed() const {
     const absl::MutexLock lock(mu_);
-    return producer_closed_ || consumer_closed_;
+    return producer_closed_ || ConsumerClosed();
   }
 
   [[nodiscard]] bool Finished() const {
@@ -95,7 +94,7 @@ class TokenStream::State {
 
  private:
   [[nodiscard]] bool FinishedLocked() const ABSL_SHARED_LOCKS_REQUIRED(mu_) {
-    return tokens_.empty() && (producer_closed_ || consumer_closed_);
+    return tokens_.empty() && (producer_closed_ || ConsumerClosed());
   }
 
   static void Resume(NextAwaiter* awaiter) {
@@ -109,7 +108,9 @@ class TokenStream::State {
   mutable absl::Mutex mu_;
   std::deque<std::uint32_t> tokens_ ABSL_GUARDED_BY(mu_);
   bool producer_closed_ ABSL_GUARDED_BY(mu_) = false;
-  bool consumer_closed_ ABSL_GUARDED_BY(mu_) = false;
+  // The scheduler checks this flag on every token. It publishes no data.
+  // Close still takes mu_ to serialize with Push and pending consumers.
+  std::atomic<bool> consumer_closed_{false};
   NextAwaiter* pending_ ABSL_GUARDED_BY(mu_) = nullptr;
 };
 

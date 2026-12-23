@@ -10,9 +10,10 @@ import time
 from http_diff_test import BUNDLE, launch
 
 
-def run_client(port, streaming, count):
+def run_client(port, streaming, count, tokens):
     body = json.dumps(dict(prompt="hello", raw=True, stream=streaming,
-                           seed=1, max_tokens=5))
+                           seed=1, max_tokens=tokens))
+    usage = f'"completion_tokens":{tokens}'.encode()
     client = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
     try:
         for _ in range(count):
@@ -20,7 +21,7 @@ def run_client(port, streaming, count):
                            {"Content-Type": "application/json"})
             reply = client.getresponse()
             data = reply.read()
-            if reply.status != 200 or b'"completion_tokens":5' not in data:
+            if reply.status != 200 or usage not in data:
                 raise ValueError((reply.status, data))
             if streaming and not data.endswith(b"data: [DONE]\n\n"):
                 raise ValueError("incomplete stream")
@@ -28,19 +29,23 @@ def run_client(port, streaming, count):
         client.close()
 
 
-def measure(pool, servers, clients, streaming, count):
+def measure(pool, servers, clients, streaming, count, tokens):
     # Alternate the order so neither implementation always goes first.
     samples = {name: [] for name, _ in servers}
     for iteration in range(5):
         for name, port in servers[::(-1) ** iteration]:
-            work = [(port, streaming, count)] * clients
+            work = [(port, streaming, count, tokens)] * clients
             start = time.perf_counter()
             pool.starmap(run_client, work, chunksize=1)
             samples[name].append(clients * count / (time.perf_counter() - start))
     kind = "SSE" if streaming else "JSON"
-    rates = "  ".join(f"{name} {statistics.median(values):.0f} req/s"
-                      for name, values in samples.items())
-    print(f"{clients} client(s)  {kind}  {rates}", flush=True)
+    rates = []
+    for name, values in samples.items():
+        low, median, high = statistics.quantiles(values, method="inclusive")
+        rates.append(f"{name} {median:.0f} req/s [{low:.0f}, {high:.0f}]")
+    print(f"{clients} client(s)  {tokens} tokens  {kind}  " + "  ".join(rates),
+          flush=True)
+    return samples
 
 
 def main():
@@ -49,6 +54,9 @@ def main():
     parser.add_argument("--reference", required=True)
     parser.add_argument("--requests", type=int, default=500,
                         help="requests per client in each of five rounds")
+    parser.add_argument("--token-slope", action="store_true",
+                        help="also measure one-token requests and estimate the "
+                             "extra time per token for a single client")
     args = parser.parse_args()
     if args.requests < 1:
         parser.error("--requests must be positive")
@@ -61,10 +69,20 @@ def main():
         servers = [("OpenInfer", cpp), ("Rust", rust)]
         for _, port in servers:
             for streaming in (False, True):
-                run_client(port, streaming, 20)
+                run_client(port, streaming, 20, 5)
         for clients in (1, 8):
             for streaming in (False, True):
-                measure(pool, servers, clients, streaming, args.requests)
+                if args.token_slope and clients == 1:
+                    short = measure(pool, servers, clients, streaming, args.requests, 1)
+                full = measure(pool, servers, clients, streaming, args.requests, 5)
+                if args.token_slope and clients == 1:
+                    # Reciprocal throughput is mean request time with one
+                    # outstanding request. This includes client and model work.
+                    for name, _ in servers:
+                        slopes = [(1 / b - 1 / a) * 1e6 / 4
+                                  for a, b in zip(short[name], full[name])]
+                        print(f"  {name} {statistics.median(slopes):.2f} us/extra token",
+                              flush=True)
 
 
 if __name__ == "__main__":

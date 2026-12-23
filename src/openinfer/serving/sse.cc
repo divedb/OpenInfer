@@ -28,13 +28,12 @@ std::size_t PadLength() {
 
 }  // namespace
 
-absl::StatusOr<std::string> Event(const nlohmann::ordered_json& payload) {
+absl::StatusOr<std::string> Event(nlohmann::ordered_json payload) {
   const std::size_t pad = PadLength();
-  nlohmann::ordered_json event = payload;
-  event["p"] = std::string(kPaddingCharset.substr(0, pad));
+  payload["p"] = std::string(kPaddingCharset.substr(0, pad));
   std::string data;
   try {
-    data = event.dump();
+    data = payload.dump();
   } catch (const nlohmann::json::exception& error) {
     return absl::InternalError(
         absl::StrCat("failed to serialize output: ", error.what()));

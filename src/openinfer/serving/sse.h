@@ -18,14 +18,14 @@ inline constexpr std::string_view kPaddingCharset =
 /// \brief Formats one SSE event frame from a JSON payload.
 ///
 /// The padding member `"p"` — a random prefix of `kPaddingCharset` — is
-/// appended to a copy of `payload`, the object is serialised in member
+/// appended to the owned payload. The object is serialised in member
 /// order and wrapped as `data: <json>\n\n`, exactly as the reference's
 /// `sse::event`.
 ///
 /// \param payload The event's JSON object (never carries `"p"` itself).
 /// \return        The frame, or `InternalError` carrying the serialiser
 ///                message when the payload holds invalid UTF-8.
-absl::StatusOr<std::string> Event(const nlohmann::ordered_json& payload);
+absl::StatusOr<std::string> Event(nlohmann::ordered_json payload);
 
 /// \brief Wraps an already-serialised event as `data: <event>\n\n`.
 ///

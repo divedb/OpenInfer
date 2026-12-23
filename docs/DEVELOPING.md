@@ -252,6 +252,57 @@ of 500 requests per client, alternating server order. Both servers use eight
 IO threads and TCP_NODELAY. These end-to-end rates include the client and
 loopback stack. They do not isolate per-token serialization cost.
 
+### Scheduler and HTTP measurements
+
+Run from the repository root with the Release build and the offline Rust
+environment above. Use the wall-time column for comparison with Rust
+`Instant`. The PP1 mocks retain submission traces and exclude incoming
+request construction and enqueue time.
+
+```sh
+cmake --build --preset host-gcc-release --target scheduler_bench base_chacha_rng_bench
+CARGO_TARGET_DIR="$PWD/build/http-reference" cargo bench --locked --offline \
+  --manifest-path reference/harness/Cargo.toml --bench scheduler
+build/host-gcc-release/benchmarks/scheduler_bench \
+  --benchmark_min_time=128x --benchmark_repetitions=5
+build/host-gcc-release/benchmarks/base_chacha_rng_bench \
+  --benchmark_min_time=0.1s --benchmark_repetitions=5
+```
+
+Local GCC Release and Rust release, 2026-12-23. Cells show median µs per
+forward [Q1, Q3] for five windows of 128 forwards. Prefill adds eight-token
+prompts to one continuing request.
+
+| Workload | OpenInfer | Rust |
+|---|---:|---:|
+| Decode 1 | 0.098 [0.098, 0.118] | 0.088 [0.087, 0.096] |
+| Decode 64 | 2.29 [2.23, 2.31] | 2.75 [2.61, 3.03] |
+| Decode 512 | 18.43 [17.71, 20.27] | 22.86 [22.48, 23.09] |
+| Decode 1024 | 39.19 [37.60, 39.69] | 43.23 [43.14, 43.27] |
+| Decode 1024 with penalties | 62.35 [60.15, 62.54] | 57.81 [57.75, 58.16] |
+| Prefill 64 | 45.77 [45.64, 47.94] | 28.19 [27.84, 28.31] |
+| Prefill 512 | 402.84 [401.74, 406.43] | 927.04 [921.76, 941.37] |
+
+A prompt now moves into the batcher with a cursor. Adjacent finished tasks
+retire together to avoid repeatedly moving the remaining tasks. The 512-task
+decode target passes. A single decode, penalties at 1024 and 64 new prompts
+remain slower. These timings include each mock's tracing and channel costs.
+
+Sequential sampling took 5.73 ns [5.69, 5.75] per draw. Seeking on each draw
+took 232.27 ns [231.32, 232.28]. Full replay rewinds the original request
+stream. For `eviction_recomputes_evicted_task` the frozen Rust scheduler
+advances on recomputation. The differential test checks 529 differing draw
+fields against the first Rust draw at the same position for the same seed.
+It compares all other fields directly and leaves the fixture untouched.
+
+The live Rust comparison matched 240 HTTP responses and 64 concurrent
+requests. With five tokens and eight clients the median rates in requests/s
+were 16,832 [16,390, 16,910] versus Rust 22,168 [21,415, 22,335] for JSON
+and 15,951 [15,886, 16,424] versus Rust 19,506 [19,425, 19,664] for SSE.
+The concurrent target remains open. Pass `--token-slope` to the HTTP load
+driver to compare one and five tokens with one client. The timing difference
+was within run-to-run noise, so no per-token parity claim follows.
+
 ## Repository rules
 
 - `infire/` is the reference submodule — pinned to the `openinfer` fork

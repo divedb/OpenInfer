@@ -2562,6 +2562,7 @@ flowchart LR
 | ADR-017 | Infire architecture, Qwen first | Adopted 2026-12-20 | Keep one Infire-style runtime. Specialise operators and describe weights and state through model plans. | Per-model engine stacks | Use Rust for shared semantics and independent numerical checks for Qwen. Validate the core before Kimi. |
 | ADR-018 | Environment configuration | Adopted 2026-12-20 | Keep `Env` generic. Define `OPENINFER_*` settings, CLI precedence and model policies in `config`. | Individual parsers for Infire flags in `base` | Typed getters reject invalid values consistently. Callers choose missing-value defaults. |
 | ADR-019 | Sampling semantics | Implemented locally 2026-12-22 | Use the portable top-k and renormalized top-p sampler for standard single-GPU draws on both architectures. Retain Infire’s cluster draw in the parity family. | Use the original draw for generation | The original inclusive-prefix index selects only the first candidate at top-k two. See [regression](bugs/M10-sampling.md). |
+| ADR-020 | Sampling position | Implemented locally 2026-12-23 | Keep one ChaCha20 stream per request. Consume one word per logical input row. Seek to the prompt length on PD handoff and rewind to zero for full replay. | Seek independently on each row or consume new draws during replay | Sequential draws are cheaper and preserve the seeded continuation under eviction. See FR-B3 and the [measurements](docs/DEVELOPING.md#scheduler-and-http-measurements). |
 
 ---
 
@@ -2640,10 +2641,7 @@ All six tasks have local implementations. Keep the boxes open until CI and the r
 
 ### M06 — Scheduler
 
-The host batcher passes 47 scheduler tests and all 41 reference traces across six host presets. The [trace timeout investigation](bugs/M06-batch-trace-timeout.md) records the waiting cycle and regression checks. The host implementation uses a request-local ChaCha20 stream. CI, the sampling backend cost comparison, the Rust benchmark comparison and the remaining §24.2 checks are pending. The affected translation units have 23 clang-tidy cognitive complexity warnings.
-
-- GCC Release on 2026-12-21, PP1 mock, median CPU time per forward over three runs with `--benchmark_min_time=0.03s`: 0.11, 2.97, 22.71 and 46.45 µs at 1, 64, 512 and 1,024 active requests. Penalties raised the 1,024-request time to 68.69 µs.
-- One continuing decode plus 64 or 512 new eight-token prompts measured 78.88 µs and 1.83 ms respectively. The timer excludes request creation and queueing.
+The local batcher suite covers 49 tests and 41 trace scenarios. The [trace timeout investigation](bugs/M06-batch-trace-timeout.md) records the waiting cycle and regression checks. The [local comparison](docs/DEVELOPING.md#scheduler-and-http-measurements) covers all seven Rust and C++ workloads and request-local sampling. The 512-request decode target passed. Some workloads, nonfatal static analysis findings, CI and the remaining §24.2 checks are open.
 
 - [ ] M06-T01: Shared standalone and PD batcher and sampling backend selection
 - [ ] M06-T02: Batcher test port and trace differential
@@ -2662,7 +2660,7 @@ The [host HTTP load test](docs/DEVELOPING.md#comparing-host-http-throughput) on 
 | 8 | JSON | 15,370 | 19,835 |
 | 8 | SSE | 14,844 | 18,348 |
 
-The eight-client results fall short of §10.11. Profile scheduler wakeups and HTTP writes separately before closing the milestone. The single-client SSE result does not establish per-token cost.
+The [2026-12-23 follow-up](docs/DEVELOPING.md#scheduler-and-http-measurements) also falls short of §10.11 with eight clients. Profile scheduler wakeups and HTTP writes separately before closing the milestone. The single-client SSE result does not establish per-token cost.
 
 - [ ] M07-T01: Request/response schema and SSE
 - [ ] M07-T02: HTTP inference handler on yalantinglibs
@@ -2761,11 +2759,11 @@ Hopper validation (2026-12-22, 2×H20 SM90, driver R580, CUDA 13.0, NCCL 2.32.7,
 | M03 | In progress | 2026-12-20 | — | Host implementation and offline checks complete. CI and final review pending. |
 | M04 | In progress | 2026-12-20 | — | Tokenizer, streaming decode, chat and prompt rules verified locally. CI and final review pending. |
 | M05 | In progress | 2026-12-21 | — | All six host tasks verified locally. CI and final review pending. |
-| M06 | In progress | 2026-12-21 | — | Host tests, trace replay and C++ benchmarks verified locally. Reference timings and final review pending. |
+| M06 | In progress | 2026-12-21 | — | Rust and C++ benchmarks recorded. Replay preserves sampling. Some performance targets, CI and review remain open. |
 | M07 | In progress | 2026-12-21 | — | All five host tasks tested locally. Concurrent throughput remains below the Rust reference. CI and final review pending. |
 | M08 | In progress | 2026-12-21 | — | T01–T05 green on the SM89 host and on 2×H20 (SM90, release and ASAN): tensor maps, multicast/NVLS, cluster launches, two-rank NCCL and multi-device capture run for real; cuBLASLt heuristics byte-identical to the reference on the same H20. Pending: CI, 4/8-GPU NCCL groups, final review. Carried tidy findings: cognitive complexity only. |
 | M09 | In progress | 2026-12-21 | — | T01–T04 validated on SM89 and two H20s, including NCCL rank setup, device binding and error propagation. CI and final review pending. |
-| M10 | In progress | 2026-12-22 | — | T01–T06 implemented locally. 29 gpu_sm80 cases on SM 8.9, 43 GPU cases on each H20. [GPU evidence](docs/M10.md). Static analysis findings, CI and final review remain open. |
+| M10 | In progress | 2026-12-22 | — | T01–T06 implemented locally. 29 gpu_sm80 cases on SM 8.9, 43 GPU cases on each H20. [GPU evidence](docs/M10.md). The 11 merge translation units pass local static analysis. CI and final review remain open. |
 | M11 | Not started | — | — | 2026 Qwen MoE and GPU handoff. |
 | M12 | Not started | — | — | Distributed Qwen MoE. |
 | M13 | Not started | — | — | Qwen family matrix. |
@@ -2815,3 +2813,4 @@ Hopper validation (2026-12-22, 2×H20 SM90, driver R580, CUDA 13.0, NCCL 2.32.7,
 | 2026-12-22 | M08 validated on 2×H20 (SM90): fixed the `DevBox` pool-free race, the multicast unmap and stream-helper context binding; added two-rank NCCL, multi-device capture, NVLS and cluster tests and an NVRTC option golden; cuBLASLt heuristics match the reference byte for byte. CI and 4/8-GPU groups pending. |
 | 2026-12-22 | M09 runtime core verified on SM89 and 2×H20. The ABI probe uses the device architecture and the pinned kernel declarations. Added checks for const tensor arguments, arena padding, split-stream dependencies and two-rank NCCL contexts with move-only results and failure propagation. All 73 local CTest targets passed. The two H20s passed all 42 M09 cases and 14 NCCL cases. Compute Sanitizer reported 106 CUDA API errors during NCCL setup, matching a standalone ncclCommInitAll run on NCCL 2.32.7 in both error counts and library call sites. No additional memory errors were reported. |
 | 2026-12-22 | M10 T01–T06 implemented. Portable dense and Qwen operators run on SM 8.9 and H20. A PP2 regression checks pinned slot-map reuse before the old scatter completes. The SM90a suite matched all 18 launch records and the largest median timing difference was under 0.09% against frozen CUDA sources. See [M10 validation](docs/M10.md) and [the sampling regression](bugs/M10-sampling.md). |
+| 2026-12-23 | M06 replay preserves sampling position. Added Rust scheduler and HTTP measurements, CUDA sanitizer regression coverage and the M10 static analysis follow-up. |

@@ -98,9 +98,12 @@ TEST(MemoryTest, DroppingABoxRightAfterAsyncWorkIsSafe) {
   // The free is queued behind the box's pending fill on its allocating
   // stream; freeing on an unrelated stream would let the pool reuse the
   // memory under the running memset. A large box keeps the fill in flight.
+  // Keep the primary context and pool alive across iterations so a later
+  // allocation can reuse a freed block. Releasing the context each time
+  // also races driver-internal file descriptor teardown on WSL under TSan.
+  const absl::StatusOr<Device> device = Device::Get(0);
+  ASSERT_TRUE(device.ok()) << device.status();
   for (int iteration = 0; iteration < 20; ++iteration) {
-    const absl::StatusOr<Device> device = Device::Get(0);
-    ASSERT_TRUE(device.ok()) << device.status();
     const absl::StatusOr<Stream> stream = device->NewStream();
     ASSERT_TRUE(stream.ok()) << stream.status();
     {

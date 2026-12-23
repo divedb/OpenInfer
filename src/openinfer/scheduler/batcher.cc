@@ -77,6 +77,9 @@ PrefillTask TaskParams::IntoReplayPrefill() && {
   };
   task.params.replay_tokens_left = processed.size();
   task.params.pos = 0;
+  // Rebuilding the full history consumes one draw per input row. Rewind
+  // the same request stream so recomputation cannot advance future draws.
+  task.params.rng.SetWordPos(0);
   task.params.page_map.clear();
   task.params.processed_tokens = {};
   task.params.processed_tokens.reserve(processed.size());
@@ -86,6 +89,7 @@ PrefillTask TaskParams::IntoReplayPrefill() && {
 void PrefillTask::ResetForReplay() {
   params.replay_tokens_left += params.processed_tokens.size();
   params.pos = 0;
+  params.rng.SetWordPos(0);
   // The replay prompt is the already-processed history followed by the
   // unprocessed tail.
   std::deque<std::uint32_t> replayed(params.processed_tokens.begin(),
@@ -779,18 +783,23 @@ absl::Status Batcher::Forward(CommandQueue& admission) {
   std::size_t t = 0;
   const std::size_t current_batch = forward_iter_;
 
-  // Always attempt to put the decode tasks in the front of the batch.
-  while (t < pipe_[current_batch].decode_tasks.size()) {
-    internal::DecodeTask& task = pipe_[current_batch].decode_tasks[t];
-
-    const bool export_pending = task.pending_kv_export.has_value();
-
-    if (task.eos_reached ||
-        (task.params.tokens_left == 0 && !task.pending_sample.has_value()) ||
-        (!export_pending && task.params.response.IsClosed())) {
-      auto& tasks = pipe_[current_batch].decode_tasks;
-      tasks.erase(tasks.begin() + static_cast<std::ptrdiff_t>(t));
-      ++total_;
+  // Only reclaim tasks when we reach their position in the scheduling
+  // order. Releasing a later task early could change page allocation or
+  // eviction for an earlier live task. Retire adjacent runs in one erase
+  // so a large cohort of one-token requests moves the suffix only once.
+  auto& tasks = pipe_[current_batch].decode_tasks;
+  const auto finished = [](const internal::DecodeTask& task) {
+    return task.eos_reached ||
+           (task.params.tokens_left == 0 && !task.pending_sample) ||
+           (!task.pending_kv_export && task.params.response.IsClosed());
+  };
+  while (t < tasks.size()) {
+    internal::DecodeTask& task = tasks[t];
+    if (finished(task)) {
+      const auto first = tasks.begin() + static_cast<std::ptrdiff_t>(t);
+      const auto last = std::find_if_not(first + 1, tasks.end(), finished);
+      total_ += static_cast<std::size_t>(last - first);
+      tasks.erase(first, last);
       continue;
     }
 

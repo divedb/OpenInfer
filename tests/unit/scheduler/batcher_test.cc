@@ -1409,6 +1409,11 @@ TEST(PartialPrefillAndDecodeSwapsTest, ResetBeforeExactReplay) {
       BatcherAccess::Pipe(*batcher.batcher)[0].decode_tasks.back();
   EXPECT_EQ(decode.params.processed_tokens, prompt);
 
+  // The request uses seed zero. A partial prefill reset must leave it at
+  // the same draw as uninterrupted prefill or a PD handoff.
+  auto uninterrupted = internal::RngAfterPrefill(0, prompt.size());
+  EXPECT_EQ(decode.params.rng, uninterrupted);
+
   const std::uint32_t sampled = 777;
   decode.pending_sample.reset();
   decode.params.processed_tokens.push_back(sampled);
@@ -1446,6 +1451,36 @@ TEST(PartialPrefillAndDecodeSwapsTest, ResetBeforeExactReplay) {
                 .decode_tasks.back()
                 .params.processed_tokens,
             complete_history);
+  // Replaying the full history consumes the first sampled token as input
+  // once. It must not charge the original prompt twice.
+  (void)uninterrupted.NextU32();
+  EXPECT_EQ(
+      BatcherAccess::Pipe(*batcher.batcher)[0].decode_tasks.back().params.rng,
+      uninterrupted);
+}
+
+TEST(BatcherRetirementTest, AdjacentFinishesPreserveBothLiveNeighbors) {
+  auto mock = MockExecutor::Create(1);
+  auto batcher =
+      FinishMock(std::move(mock.first), mock.second, BatcherOptions{});
+  CommandQueue queue(4);
+  std::vector<base::TokenStream::Receiver> responses;
+  for (std::uint32_t i = 0; i < 4; ++i) {
+    auto [request, receiver] = RequestWithReceiver(i, i == 0 || i == 3 ? 3 : 1);
+    responses.push_back(std::move(receiver));
+    ASSERT_TRUE(queue.TrySend(GenerateCommand{std::move(request)}).ok());
+  }
+  ASSERT_TRUE(BatcherAccess::Forward(*batcher.batcher, queue).ok());
+  ASSERT_TRUE(BatcherAccess::Forward(*batcher.batcher, queue).ok());
+  EXPECT_EQ(BatcherAccess::Total(*batcher.batcher), 2U);
+  for (std::size_t i = 0; i < responses.size(); ++i) {
+    EXPECT_EQ(TryRecv(responses[i]).token, GeneratedToken(0, i));
+    EXPECT_EQ(responses[i].IsFinished(), i == 1 || i == 2);
+  }
+  const auto& tasks = BatcherAccess::Pipe(*batcher.batcher)[0].decode_tasks;
+  ASSERT_EQ(tasks.size(), 2U);
+  EXPECT_EQ(tasks[0].params.processed_tokens.front(), 0U);
+  EXPECT_EQ(tasks[1].params.processed_tokens.front(), 3U);
 }
 
 TEST(BatcherDropsTest, EmptyAndZeroTokenRequestsBeforePrefill) {

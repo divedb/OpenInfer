@@ -745,6 +745,41 @@ std::vector<std::string> ScenarioFiles() {
   return files;
 }
 
+// The frozen scheduler consumes fresh random words on recomputation.
+// FR-B3 requires replaying the original draws. In this fixture both tasks
+// have seed zero and the uninterrupted task covers every replayed position.
+// Use its exact f32 bits as the independent oracle, leaving every other
+// field (including call order, page ownership and tokens) unchanged.
+void UseUninterruptedDraws(const json& scenario, std::vector<json>& steps) {
+  ASSERT_EQ(scenario.at("tasks").size(), 2U);
+  for (const auto& task : scenario.at("tasks")) {
+    ASSERT_EQ(task.at("seed"), 0);
+  }
+  std::map<std::size_t, json> draws;
+  std::size_t changed = 0;
+  for (auto& step : steps) {
+    if (step.at("action") != "forward") {
+      continue;
+    }
+    for (auto& call : step.at("calls")) {
+      if (!call.contains("batch")) {
+        continue;
+      }
+      for (auto& row : call.at("batch")) {
+        auto& draw = row.at("rand");
+        const auto position = row.at("position").get<std::size_t>();
+        const auto [it, inserted] = draws.emplace(position, draw);
+        if (!inserted && draw != it->second) {
+          draw = it->second;
+          ++changed;
+        }
+      }
+    }
+  }
+  ASSERT_EQ(draws.size(), 529U);
+  ASSERT_EQ(changed, 529U);
+}
+
 class BatchTraceTest : public ::testing::TestWithParam<std::string> {};
 
 TEST_P(BatchTraceTest, ReplaysReferenceTrace) {
@@ -764,7 +799,10 @@ TEST_P(BatchTraceTest, ReplaysReferenceTrace) {
   ScenarioRunner runner(scenario);
   runner.Run();
 
-  const std::vector<json>& expected = scenario.at("steps");
+  std::vector<json> expected = scenario.at("steps");
+  if (scenario.at("name") == "eviction_recomputes_evicted_task") {
+    ASSERT_NO_FATAL_FAILURE(UseUninterruptedDraws(scenario, expected));
+  }
   const std::vector<json>& actual = runner.steps();
   ASSERT_EQ(actual.size(), expected.size());
   for (std::size_t index = 0; index < expected.size(); ++index) {
